@@ -34,3 +34,4 @@
 - ./init.sh PASS: install, typecheck, lint, 73/73 tests.
 - Live Sky Sports F1 https://cdn.stmify.com/out/v1/SKY_SPORTS_F1/index.m3u8: no declared headers 403; declared UA only 403; declared UA + stmify Referer 200 valid HLS, ACAO:*; page-like frequency.wtf Origin/Referer 403.
 - Follow-up: stmify Referer alone 200; stmify Referer plus frequency.wtf Origin 200. Referrer is sufficient for manifest access in this environment; full playback unverified.
+- Commit 7d860af recorded investigation and verification; no source changes, push, merge or deployment.
