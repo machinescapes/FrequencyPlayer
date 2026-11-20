@@ -65,3 +65,9 @@
 - Review-fix commit cdfe497 pushed. Quality CI passed (44473499414 / 44473506279). Both review threads replied with evidence and resolved: 4625042529 / 4625042538. PR #14 remains open for review/merge.
 
 - PR #14 recheck: no new comments or Claude-authored review output; both previous Codex threads remain resolved with evidence-linked replies. ./init.sh passes 73/73 and head 524c032 Quality is green. No code changes needed.
+
+### Session 2026-11-19: live feed header investigation
+
+- User reports Sky Sports F1 plays in VLC but fails on the page. Current UK M3U contains 308 entries, 10 EXTVLCOPT user-agent and 5 referrer directives. Frequency currently discards these options.
+- Live manifest GET: default or declared user-agent only returns 403; Referer https://stmify.com/ returns 200 valid HLS (also with frequency.wtf Origin); page-like frequency.wtf referrer returns 403. Referrer requirement confirmed for manifest, not full playback.
+- Browser JS cannot forge an unrelated-site referrer; preserving metadata alone cannot fix this on static hosting. No playback implementation changes. ./init.sh passes typecheck/lint/73 tests; no new browser check.
