@@ -36,7 +36,7 @@ pnpm test                   # node --test test/*.test.js
 node --test test/epg.test.js                         # one test file
 node --test --test-name-pattern="timeout" test/playback.test.js   # one test by name
 pnpm run typecheck          # tsc --noEmit (covers app/ and server.ts only)
-pnpm run lint               # eslint app server.ts scripts test
+pnpm run lint               # oxlint app server.ts scripts test (correctness rules are errors)
 pnpm run check              # typecheck + lint + test (this is what CI's Quality workflow runs)
 pnpm run build              # check, then scripts/build.mjs → dist/
 node scripts/sync-epg.mjs  # fetch the Freeview XMLTV guide into public/epg/freeview.json (gitignored)

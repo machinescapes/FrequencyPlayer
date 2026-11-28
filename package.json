@@ -7,7 +7,7 @@
         "dev": "NODE_ENV=development node --watch --import remix/node-tsx server.ts",
         "test": "node --test test/*.test.js",
         "typecheck": "tsc --noEmit",
-        "lint": "eslint app server.ts scripts test eslint.config.js",
+        "lint": "oxlint app server.ts scripts test",
         "check": "pnpm run typecheck && pnpm run lint && pnpm test",
         "build": "pnpm run check && node scripts/build.mjs",
         "sync:epg": "node scripts/sync-epg.mjs",
@@ -23,10 +23,9 @@
     "devDependencies": {
         "@types/node": "^26.6.11",
         "esbuild": "^0.28.2",
-        "eslint": "^10.15.0",
         "fake-indexeddb": "^6.2.8",
         "fast-xml-parser": "^5.12.1",
-        "typescript": "~6.0.3",
-        "typescript-eslint": "^8.74.0"
+        "oxlint": "^1.95.0",
+        "typescript": "7.0.2"
     }
 }

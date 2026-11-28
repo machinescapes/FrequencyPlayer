@@ -1,6 +1,6 @@
 {
   "project": "frequency",
-  "last_updated": "2026-11-27",
+  "last_updated": "2026-11-28",
   "backlog_note": "2026-10-24: harness adopted from unscatteredweb; repo standardised on pnpm. Two TV-catalogue features planned and approved by the user. Do frq-02 (config) first: frq-01's ordering reads the `pin` field it adds.",
   "rules": {
     "single_active_feature": false,
@@ -217,6 +217,33 @@
       },
       "next_steps": [
         "Create an approved plan at docs/plans/frq-09-post-upgrade-fixes.md before starting work - implementation is blocked until plan_status is 'approved'."
+      ]
+    },
+    {
+      "id": "frq-10-ts7-oxlint",
+      "title": "FRQ-10 Adopt TypeScript 7 and replace ESLint with oxlint",
+      "status": "in_progress",
+      "type": "chore",
+      "plan": "docs/plans/frq-10-ts7-oxlint.md",
+      "plan_status": "approved",
+      "summary": "typescript@7 no longer exports the compiler API from its package root (root maps to a version stub; the API is under typescript/unstable/*), so typescript-eslint cannot support it. Replace ESLint + typescript-eslint with oxlint (own Rust parser, no TypeScript API dependency) and move to TypeScript 7.0.2. Type analysis stays with tsc --noEmit.",
+      "summary_of_intent": "User: 'go with oxlint then push up for a draft pr adding codex as a reviewer'",
+      "scope": [
+        "package.json - typescript 7.0.2, +oxlint, -eslint, -typescript-eslint, lint script",
+        ".oxlintrc.json - new (correctness as errors, env, ignores)",
+        "eslint.config.js - delete (BLOCKED: sandbox denied removal, still tracked)",
+        "scripts/build.mjs, test/tv-catalogue.test.js - three oxlint findings fixed",
+        "AGENTS.md, docs/framework-3-x-assessment.md - lint command and TS 7 status"
+      ],
+      "verification": {
+        "check": "pnpm run check PASS 73/73 (tsc 7.0.2 --noEmit clean, oxlint clean); pnpm run build PASS, dist/assets/app.js 118.0kb",
+        "browser": "Chrome via Playwright 1.66 against the rebuilt static build on 127.0.0.1:44104: listen 29 cards, watch 291, all/guide 204 programmes, pageErrors []; screenshot docs/screenshots/frq-10-static-ts7-oxlint.png",
+        "negative_controls": "tsc 7.0.2 rejects a wrong assignment with TS2322 and accepts valid code; oxlint exits 1 on a correctness error with categories.correctness=error and exits 0 with defaults (defaults only warn, which is why the category is pinned)"
+      },
+      "next_steps": [
+        "Read the implementation plan at docs/plans/frq-10-ts7-oxlint.md before starting work.",
+        "Run `git rm eslint.config.js` - removal was blocked by the command sandbox in this session.",
+        "Merge the draft PR, then set status passing."
       ]
     }
   ]

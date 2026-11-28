@@ -18,23 +18,21 @@ const buildVersion = Date.now().toString(36)
 const serviceWorker = await readFile(path.join(output, 'sw.js'), 'utf8')
 await writeFile(path.join(output, 'sw.js'), serviceWorker.replaceAll('__BUILD_VERSION__', buildVersion))
 
-const [{ outputFiles }] = await Promise.all([
-  build({
-    entryPoints: {
-      app: path.join(root, 'app/public/entry.tsx'),
-    },
-    outdir: path.join(output, 'assets'),
-    splitting: true,
-    chunkNames: '[name]-[hash]',
-    bundle: true,
-    format: 'esm',
-    target: ['es2022'],
-    minify: true,
-    write: false,
-    define: { __APP_BASE_PATH__: JSON.stringify(basePath) },
-    logLevel: 'info',
-  }),
-])
+const { outputFiles } = await build({
+  entryPoints: {
+    app: path.join(root, 'app/public/entry.tsx'),
+  },
+  outdir: path.join(output, 'assets'),
+  splitting: true,
+  chunkNames: '[name]-[hash]',
+  bundle: true,
+  format: 'esm',
+  target: ['es2022'],
+  minify: true,
+  write: false,
+  define: { __APP_BASE_PATH__: JSON.stringify(basePath) },
+  logLevel: 'info',
+})
 
 const bundle = outputFiles.find(file=>file.path.endsWith('/app.js'))
 if (!bundle) throw new Error('The browser bundle was not generated.')

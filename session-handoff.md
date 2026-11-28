@@ -2,32 +2,32 @@
 
 ## Verified Now
 
-- What is currently working: feat/frq-08-dependency-upgrade (worktree /Users/dan/workspaces/frequency-frq-08) runs remix 3.3.0, pnpm 12.23.0, current tooling, Node 26 via .node-version. Dev and static builds play radio and TV, guide and programme dialog work. app.js is 24.6% smaller than on 3.0.0.
-- What verification actually ran: PR #16 Quality green on Node 26.13.1 (setup-node logged 'Resolved .node-version as 26'); pnpm run check 73/73 on Node 24.21.0 and 26.13.1; frozen install; build; sync-epg on Node 26; Playwright/Chrome golden paths dev 12/12 (Node 24 and 26), static functional pass; scripts/browser-tv-feeds.mjs (dev+static) and browser-tv-review.mjs (dev) PASS; final ./init.sh (see log).
+- What is currently working: branch chore/frq-10-ts7-oxlint (worktree /Users/dan/workspaces/frequency-frq-08, stacked on feat/frq-08-dependency-upgrade). TypeScript 7.0.2 typechecks the repo; oxlint replaces ESLint; check 73/73; static build boots and renders all three scopes.
+- What verification actually ran: pnpm run check (tsc 7, oxlint, 73/73); pnpm run build; negative controls for tsc 7 (TS2322) and oxlint (exit 1 with correctness=error); Chrome smoke against rebuilt dist on 127.0.0.1:44104 (listen 29 / watch 291 / guide 204, pageErrors []).
 
 ## Changed This Session
 
-- Code or behavior added: No app source changes. Dependency bumps; typescript narrowed to ~6.0.3; engines.node >=26.0.0; docs/framework-3-x-assessment.md; frq-08 passing; frq-09 follow-up pending.
-- Infrastructure or harness changes: .node-version (26); pages/quality/tv-sync workflows use node-version-file: .node-version; packageManager pnpm@12.23.0.
+- Code or behavior added: typescript 6.0.3 -> 7.0.2; oxlint 1.95.0 added, eslint 10.15.0 + typescript-eslint 8.74.0 removed; .oxlintrc.json added; lint script -> `oxlint app server.ts scripts test`; three lint findings fixed (build.mjs Promise.all unwrap, two redundant spreads in test/tv-catalogue.test.js).
+- Infrastructure or harness changes: docs/plans/frq-10-ts7-oxlint.md; AGENTS.md lint command; docs/framework-3-x-assessment.md TS 7 section rewritten as resolved.
 
 ## Broken Or Unverified
 
-- Known defect: Pre-existing (identical on 3.0.0): handle.update() loop error when ~150 imgur logos fail at once; dev /tv returns 500 (relative Response.redirect). Both queued in frq-09.
-- Unverified path: Pages deploy on Node 26 (runs on merge to main); real iOS/Safari.
-- Risk for the next session: Port 44100 is also bound on [::1] by another local app (src/server.ts) - use PORT=44102 or stop it. Main checkout still has the user's uncommitted AGENTS.md prefix on feat/frq-05-tv-feed-management; do not commit or discard it. Parallel unpushed worktree feat/frq-07-compact-browser owns frq-06/frq-07 ids.
+- Known defect: eslint.config.js is still tracked and now imports the removed typescript-eslint. Dead file; needs `git rm eslint.config.js`. The sandbox denied git rm / rm / mv three times.
+- Unverified path: GitHub Actions on this branch; PR review by chatgpt-codex-connector; Pages deploy.
+- Risk for the next session: Do not restore typescript-eslint expecting TS 7 support - typescript@7 root export is lib/version.cjs, API only under typescript/unstable/*. Keep categories.correctness=error in .oxlintrc.json, otherwise oxlint only warns and the lint gate stops failing CI.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: frq-08 awaiting PR #16 review/merge, then frq-09-post-upgrade-fixes (needs plan).
-- Why it is next: CI on Node 26 now passes; the logo update storm can drop renders in production when imgur throttles.
-- What counts as passing: merge PR #16 then set frq-08 passing; for frq-09, zero loop errors in loop-repro on a static build plus /tv 302 in dev.
-- What must not change during that step: remix pinned 3.3.0 exact; typescript ~6.0.3 until typescript-eslint supports TS 7; no updateUrl/prefetch adoption (re-adds frame runtime).
+- Highest-priority unfinished feature: frq-10 draft PR (base feat/frq-08-dependency-upgrade); run `git rm eslint.config.js`; merge; then set frq-10 passing.
+- Why it is next: the branch is functionally complete and verified; only the dead config file and PR flow remain.
+- What counts as passing: eslint.config.js gone, check 73/73, build green, review comments addressed.
+- What must not change during that step: remix pinned 3.3.0; TS 7.0.2; oxlint correctness as error; no updateUrl/prefetch adoption.
 
 ## Commands
 
 - Startup: ./init.sh; PORT=44102 pnpm run dev
-- Verification: pnpm run check; pnpm run build; PLAYWRIGHT_MODULE=<playwright>/index.mjs BROWSER_BASE_URL=http://localhost:44102 node scripts/browser-tv-feeds.mjs
-- Focused debug command: serve dist on 127.0.0.1 and count 'infinite loop detected' console messages on ?scope=watch&view=channels while scrolling
+- Verification: pnpm run check; pnpm run build; node --test test/*.test.js
+- Focused debug command: node_modules/.bin/oxlint -c .oxlintrc.json <file>   # reproduce a lint finding in isolation
 
 ## Session Log
 
@@ -48,3 +48,5 @@
 - Final ./init.sh PASS from clean node_modules (Node 24.21.0: engine WARN only), 73/73.
 - Issue #15 created for frq-08; feature_list records github_issue 15.
 - PR #16 opened for feat/frq-08-dependency-upgrade (Closes #15). Quality check PASS 29s and 21s; CI resolved .node-version to 26 and ran node v26.13.1. No merge requested.
+- 2026-11-28 frq-10: TS 7 probe of typescript@7.0.2 exports confirmed root -> ./lib/version.cjs, API under ./unstable/*. Branched chore/frq-10-ts7-oxlint off feat/frq-08. typescript 7.0.2 + oxlint 1.95.0 installed; eslint/typescript-eslint removed. Found oxlint defaults warn-and-exit-0, so categories.correctness=error pinned. check 73/73, build 118.0kb, static smoke 29/291/204 no page errors.
+- Blocked: `git rm eslint.config.js` denied by sandbox (also rm, mv). File left tracked; flagged for user.
