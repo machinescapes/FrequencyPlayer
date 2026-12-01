@@ -71,3 +71,7 @@
 - User reports Sky Sports F1 plays in VLC but fails on the page. Current UK M3U contains 308 entries, 10 EXTVLCOPT user-agent and 5 referrer directives. Frequency currently discards these options.
 - Live manifest GET: default or declared user-agent only returns 403; Referer https://stmify.com/ returns 200 valid HLS (also with frequency.wtf Origin); page-like frequency.wtf referrer returns 403. Referrer requirement confirmed for manifest, not full playback.
 - Browser JS cannot forge an unrelated-site referrer; preserving metadata alone cannot fix this on static hosting. No playback implementation changes. ./init.sh passes typecheck/lint/73 tests; no new browser check.
+
+### Session 2026-12-01: Copilot configuration question
+
+- No implementation changes. ./init.sh passes typecheck/lint/73 tests. GitHub active account is danr-machinescapes rather than required mintsource; user warned. FRQ-05 remains approved/in_progress; prior referrer limitation and PR status require follow-up.
