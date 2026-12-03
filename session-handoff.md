@@ -35,3 +35,4 @@
 - Unexpected finding: GitHub account danr-machinescapes rather than mintsource; no remote mutations.
 - Production endpoint check: GET https://unscattered.app/mcp returned 404; docs/mcp.md and src/mcp/server.ts in unscatteredweb specify stdio bridge.
 - Commit prepared: docs: record production MCP support investigation; no application changes.
+- Follow-up GitHub investigation: hosted MCP exists in open PR machinescapes/unscatteredweb#197 (issue #196), currently CONFLICTING. Intended URL https://unscattered.app/mcp; production enablement/secrets and deployment still required per PR. Earlier answer covered checked-out branch only.

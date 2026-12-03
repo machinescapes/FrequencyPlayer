@@ -79,3 +79,4 @@
 ### Session 2026-12-02: production MCP endpoint question
 
 - No application changes. ./init.sh passes typecheck/lint/73 tests. Sibling Unscattered docs/source specify local stdio MCP with UNSCATTERED_URL targeting hosted REST; production /mcp returns 404. GitHub account mismatch reported; no remote mutations.
+- Follow-up: hosted Unscattered MCP implementation found in open PR #197; currently conflicting, not merged. Planned /mcp requires production OAuth configuration and enablement.
