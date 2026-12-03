@@ -75,3 +75,7 @@
 ### Session 2026-12-01: Copilot configuration question
 
 - No implementation changes. ./init.sh passes typecheck/lint/73 tests. GitHub active account is danr-machinescapes rather than required mintsource; user warned. FRQ-05 remains approved/in_progress; prior referrer limitation and PR status require follow-up.
+
+### Session 2026-12-02: production MCP endpoint question
+
+- No application changes. ./init.sh passes typecheck/lint/73 tests. Sibling Unscattered docs/source specify local stdio MCP with UNSCATTERED_URL targeting hosted REST; production /mcp returns 404. GitHub account mismatch reported; no remote mutations.

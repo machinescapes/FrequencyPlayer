@@ -2,35 +2,36 @@
 
 ## Verified Now
 
-- What is currently working: Existing FRQ-05 approved implementation on feat/frq-05-tv-feed-management; previous records report PR #14 awaiting merge, not rechecked today.
-- What verification actually ran: ./init.sh PASS: install, typecheck, lint, 73/73 tests.
+- What is currently working: FRQ-05 approved/in_progress on existing feature branch; prior PR #14 status not rechecked.
+- What verification actually ran: ./init.sh PASS: install, typecheck, lint, 73/73 tests. Unscattered production GET /mcp returned 404; local docs and source confirm stdio transport.
 
 ## Changed This Session
 
-- Code or behavior added: None; user asks about VS Code Copilot custom endpoint API types.
+- Code or behavior added: None; answered production MCP endpoint question using sibling unscatteredweb docs/source and HTTP check.
 - Infrastructure or harness changes: Session records refreshed.
 
 ## Broken Or Unverified
 
-- Known defect: Prior Sky Sports F1 referrer restriction remains unresolved; see frequency-progress.md.
-- Unverified path: No new browser, PR or live playback verification.
-- Risk for the next session: GitHub active account is danr-machinescapes, not required mintsource; user warned. Preserve user-owned AGENTS.md changes. Branch already ahead by two commits at startup.
+- Known defect: Prior Sky Sports F1 referrer limitation remains unresolved.
+- Unverified path: No browser or PR check this session.
+- Risk for the next session: GitHub account is danr-machinescapes, not mintsource; user warned. Preserve user-owned AGENTS.md edits and existing ahead commits.
 
 ## Next Best Step
 
 - Highest-priority unfinished feature: frq-05-tv-feed-management (approved/in_progress).
-- Why it is next: Existing feature awaits review/merge; current user question is unrelated.
-- What counts as passing: Follow approved plan and recorded browser/check evidence; recheck PR before merge.
-- What must not change during that step: Do not promise arbitrary browser referrer overrides or deploy without instruction.
+- Why it is next: Prior implementation awaits PR review/merge; current question unrelated.
+- What counts as passing: Follow approved plan and existing evidence; recheck PR before merge.
+- What must not change during that step: Do not claim arbitrary browser referrer support or deploy without instruction.
 
 ## Commands
 
 - Startup: ./init.sh
 - Verification: ./init.sh PASS, 73/73 tests, typecheck/lint clean.
-- Focused debug command: gh auth status
+- Focused debug command: curl -sS -o /dev/null -w '%{http_code}\n' https://unscattered.app/mcp
 
 ## Session Log
 
 - ./init.sh PASS: install, typecheck, lint, 73/73 tests.
-- Unexpected finding: gh auth status reports danr-machinescapes; no remote mutations attempted.
-- Commit created: docs: record baseline check and Copilot support session; no application changes or remote mutations.
+- Unexpected finding: GitHub account danr-machinescapes rather than mintsource; no remote mutations.
+- Production endpoint check: GET https://unscattered.app/mcp returned 404; docs/mcp.md and src/mcp/server.ts in unscatteredweb specify stdio bridge.
+- Commit prepared: docs: record production MCP support investigation; no application changes.
