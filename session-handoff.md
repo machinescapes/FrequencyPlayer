@@ -33,3 +33,4 @@
 
 - ./init.sh PASS: install, typecheck, lint, 73/73 tests.
 - Compatibility finding: screenshot describes XC API login; local app supports M3U import only, rejects HTTP feed URLs and limits inline playback to HTTPS .m3u8 streams.
+- Commit af9dd5f: recorded XC API compatibility investigation; no application changes.
