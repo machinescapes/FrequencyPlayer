@@ -1,6 +1,6 @@
 {
   "project": "frequency",
-  "last_updated": "2026-12-02",
+  "last_updated": "2026-12-05",
   "backlog_note": "2026-10-24: harness adopted from unscatteredweb; repo standardised on pnpm. Two TV-catalogue features planned and approved by the user. Do frq-02 (config) first: frq-01's ordering reads the `pin` field it adds.",
   "rules": {
     "single_active_feature": false,

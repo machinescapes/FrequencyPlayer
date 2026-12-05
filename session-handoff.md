@@ -2,37 +2,34 @@
 
 ## Verified Now
 
-- What is currently working: FRQ-05 approved/in_progress on existing feature branch; prior PR #14 status not rechecked.
-- What verification actually ran: ./init.sh PASS: install, typecheck, lint, 73/73 tests. Unscattered production GET /mcp returned 404; local docs and source confirm stdio transport.
+- What is currently working: Existing FRQ-05 approved/in_progress implementation supports HTTPS M3U URLs and local playlists; no XC API login UI or client.
+- What verification actually ran: ./init.sh PASS: dependency install, typecheck, lint, 73/73 tests. GitHub account danr-machinescapes matches required account.
 
 ## Changed This Session
 
-- Code or behavior added: None; answered production MCP endpoint question using sibling unscatteredweb docs/source and HTTP check.
+- Code or behavior added: None; investigated portal URL plus username/password compatibility from screenshot and local source.
 - Infrastructure or harness changes: Session records refreshed.
 
 ## Broken Or Unverified
 
-- Known defect: Prior Sky Sports F1 referrer limitation remains unresolved.
-- Unverified path: No browser or PR check this session.
-- Risk for the next session: GitHub account is danr-machinescapes, not mintsource; user warned. Preserve user-owned AGENTS.md edits and existing ahead commits.
+- Known defect: Prior arbitrary-referrer playback limitation remains.
+- Unverified path: Provider endpoint, HTTPS, CORS and live playback not tested; no credentials requested. No browser verification or PR status check this session.
+- Risk for the next session: Preserve user edits to AGENTS.md and existing ahead commits. HTTP playlist URL is rejected; only HTTPS HLS plays inline.
 
 ## Next Best Step
 
 - Highest-priority unfinished feature: frq-05-tv-feed-management (approved/in_progress).
-- Why it is next: Prior implementation awaits PR review/merge; current question unrelated.
-- What counts as passing: Follow approved plan and existing evidence; recheck PR before merge.
-- What must not change during that step: Do not claim arbitrary browser referrer support or deploy without instruction.
+- Why it is next: Existing implementation awaits review/merge per previous records; this session only answered compatibility question.
+- What counts as passing: Existing approved plan and browser evidence; recheck PR #14 before merge.
+- What must not change during that step: Do not claim XC API support or provider compatibility without implementation and evidence.
 
 ## Commands
 
 - Startup: ./init.sh
-- Verification: ./init.sh PASS, 73/73 tests, typecheck/lint clean.
-- Focused debug command: curl -sS -o /dev/null -w '%{http_code}\n' https://unscattered.app/mcp
+- Verification: ./init.sh PASS, typecheck/lint clean, 73/73 tests.
+- Focused debug command: rg -n 'importFeed|HTTPS|Playlist URL' app/public/tv-library.ts app/public/tv-manager.tsx
 
 ## Session Log
 
 - ./init.sh PASS: install, typecheck, lint, 73/73 tests.
-- Unexpected finding: GitHub account danr-machinescapes rather than mintsource; no remote mutations.
-- Production endpoint check: GET https://unscattered.app/mcp returned 404; docs/mcp.md and src/mcp/server.ts in unscatteredweb specify stdio bridge.
-- Commit prepared: docs: record production MCP support investigation; no application changes.
-- Follow-up GitHub investigation: hosted MCP exists in open PR machinescapes/unscatteredweb#197 (issue #196), currently CONFLICTING. Intended URL https://unscattered.app/mcp; production enablement/secrets and deployment still required per PR. Earlier answer covered checked-out branch only.
+- Compatibility finding: screenshot describes XC API login; local app supports M3U import only, rejects HTTP feed URLs and limits inline playback to HTTPS .m3u8 streams.

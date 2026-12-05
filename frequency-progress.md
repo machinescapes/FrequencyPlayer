@@ -80,3 +80,8 @@
 
 - No application changes. ./init.sh passes typecheck/lint/73 tests. Sibling Unscattered docs/source specify local stdio MCP with UNSCATTERED_URL targeting hosted REST; production /mcp returns 404. GitHub account mismatch reported; no remote mutations.
 - Follow-up: hosted Unscattered MCP implementation found in open PR #197; currently conflicting, not merged. Planned /mcp requires production OAuth configuration and enablement.
+
+### Session 2026-12-05: XC API compatibility question
+
+- No application changes. XC API portal/username/password login is not implemented; Add channels accepts HTTPS extended M3U URLs or local playlists. HTTP feed URLs are rejected; inline playback requires HTTPS HLS. Provider endpoint/CORS/playback not tested.
+- ./init.sh passes typecheck/lint/73 tests. GitHub account matches danr-machinescapes. Existing FRQ-05 remains approved/in_progress; prior PR status not rechecked.
