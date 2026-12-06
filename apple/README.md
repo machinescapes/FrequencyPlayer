@@ -20,7 +20,7 @@ Run **Frequency iOS** for either iPhone or iPad, **Frequency tvOS** for Apple TV
 2. Enter the portal URL exactly as supplied, including a custom port if present, and add your username and password. If your provider requires a specific User-Agent, paste just its value into **User-Agent (optional)**. Frequency uses it for that account's API, guide and playback requests. On Apple TV, use the remote or the Apple TV keyboard prompt on your iPhone.
 3. Select **Sign in**. Choose **Continue over HTTP** if your provider requires plain HTTP. Frequency requests the provider’s categories before loading channels. Choose a category to import just that group. Use **All channels** to request the provider’s entire lineup. The selected category is saved with the account.
 
-Frequency requests XMLTV separately and stores only listings for imported channels. If full listings are unavailable, select a channel to see its short EPG when the provider supplies one.
+Frequency requests XMLTV separately when the imported channels have EPG IDs, and keeps only matched listings. For a category without EPG IDs, Frequency skips the full XMLTV download. Select a channel to see its short EPG when the provider supplies one.
 
 Frequency saves one XC account per device in Keychain. **Use UK channels** removes that saved sign-in and returns to the bundled list. Sign in again to reload the provider channels and guide. The private targets allow plain HTTP for compatibility after in-app confirmation. A public distribution build needs its own transport policy. User-entered credentials are required only in the app.
 

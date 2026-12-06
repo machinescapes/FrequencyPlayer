@@ -340,17 +340,27 @@ struct XCClient {
         try await download("xmltv.php", stage: .guide, parameters: [], limit: 100_000_000)
     }
 
+    func downloadGuide(for channels: [XCChannel]) async throws -> URL? {
+        guard channels.contains(where: { $0.guideID != nil }) else {
+            Self.log.notice("XC XMLTV skipped because no imported channel has an EPG ID")
+            return nil
+        }
+        return try await downloadGuide()
+    }
+
     func shortGuide(channelID: String, streamID: Int) async throws -> [Programme] {
         let response: XCShortGuide = try await decode("player_api.php", stage: .guide, parameters: [
             URLQueryItem(name: "action", value: "get_short_epg"),
             URLQueryItem(name: "stream_id", value: String(streamID)),
             URLQueryItem(name: "limit", value: "4")
         ])
-        return response.rows.prefix(4).compactMap { row in
+        let listings: [Programme] = response.rows.prefix(4).compactMap { row in
             guard row.end > row.start, !row.title.isEmpty else { return nil }
             return Programme(channelID: channelID, start: row.start, end: row.end,
                              title: row.title, summary: row.summary)
         }.sorted { $0.start < $1.start }
+        Self.log.notice("XC short guide returned \(listings.count, privacy: .public) usable listings")
+        return listings
     }
 
     private func decode<T: Decodable>(_ endpoint: String, stage: XCRequestStage, parameters: [URLQueryItem]) async throws -> T {

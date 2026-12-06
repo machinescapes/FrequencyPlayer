@@ -76,6 +76,8 @@ struct XCProbe {
                                     userAgent: "Frequency Fixture Client/1.0")
         let provider = XCClient(account: account)
         let channels = try await provider.channels()
+        let unusedGuide = try await provider.downloadGuide(for: channels.filter { $0.guideID == nil })
+        precondition(unusedGuide == nil)
         let guide = try await provider.downloadGuide()
         defer { try? FileManager.default.removeItem(at: guide) }
         let store = try GuideStore.provider(for: account)

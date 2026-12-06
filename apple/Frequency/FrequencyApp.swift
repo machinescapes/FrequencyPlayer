@@ -227,7 +227,7 @@ private struct FrequencyRoot: View {
     private func connectProvider(_ credentials: XCAccount) async throws {
         let client = XCClient(account: credentials)
         let channels = try await client.channels()
-        let guide = try? await client.downloadGuide()
+        let guide = try? await client.downloadGuide(for: channels)
         defer { if let guide { try? FileManager.default.removeItem(at: guide) } }
         try Task.checkCancellation()
         let provider = try GuideStore.provider(for: credentials)
