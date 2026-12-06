@@ -42,3 +42,4 @@
 - The updated iPhone test passed touch dragging, saving, re-launch persistence and setup checkbox restoration. Apple TV tests passed Select pickup, arrow movement, Select drop, Done, re-launch persistence and regular preview/playback. Mac build passed.
 - Final iOS, tvOS, and macOS builds succeeded. Installed and relaunched the updated build on the iPad A16 simulator. Final `pnpm run check` passed 73/73.
 - Final iPhone guide round-trip test passed after the ordered-window change.
+- Commit 344698a adds the cascading XC checklist and in-place touch and Siri Remote reordering. No remote changes.
