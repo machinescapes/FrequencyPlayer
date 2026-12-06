@@ -34,3 +34,4 @@
 - Design approval recorded. Web baseline and final web check passed 73/73.
 - Fixed the tvOS focus path from the Channels tab after adding the sidebar. Final iPhone and tvOS suites passed 2/2 each, iPad selection passed 1/1, macOS build passed.
 - Live AVPlayer sample probe passed preview, promotion without restart, and tune cancellation.
+- Commit 162f971 adds preview-first touch and Apple TV browsing with shared full-screen playback. No remote changes.
