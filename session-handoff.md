@@ -52,3 +52,5 @@
 
 - Final `pnpm run check` passed 73/73. iPad final preview and keyboard tests passed 2/2. iPhone final keyboard test, Apple TV suite (2/2), Mac build, XCProbe, the local linked-folder round-trip and GuideProbe passed. Intended-provider playback and cross-device iCloud Drive propagation remain unverified.
 - Installed the updated app on the iPad A16 simulator and relaunched normally for user review.
+
+- Commit f7d40e8 adds the editable XC lineup, password-free sharing, artwork and wordmarks, and preview and keyboard controls. No remote changes.
