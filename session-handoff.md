@@ -36,3 +36,4 @@
 - Native iPhone, iPad landscape and Siri Remote simulator flows passed; captured view transitions and guide scrolling. macOS captured by window after its runner timed out.
 - GuideProbe p95 1.81/2.11 ms at 50K/100K records; late footprint variation 16/0 KiB. Simulator frame-time trace unavailable. Physical signed app and frame-time acceptance remain outstanding.
 - Staged malformed guide import failed safely. The existing SQLite fixture was byte-identical afterwards and passed PRAGMA quick_check.
+- Commit df781f6 contains the native UK prototype, frozen guide, test harness and review screenshots. No remote changes.
