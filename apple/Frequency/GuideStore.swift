@@ -83,6 +83,15 @@ actor GuideStore {
         }
     }
 
+    func streams(for channelID: String) throws -> [URL] {
+        try withDatabase { db in
+            try query(db, "SELECT url FROM channel_stream WHERE channel_id = ? ORDER BY priority",
+                      textBinding: channelID) { row in
+                URL(string: text(row, 0))
+            }.compactMap { $0 }
+        }
+    }
+
     func listings(in window: GuideWindow) throws -> [String: [Programme]] {
         try Task.checkCancellation()
         return try withDatabase { db in
@@ -116,13 +125,18 @@ actor GuideStore {
     }
 
     private func query<T>(
-        _ db: OpaquePointer, _ sql: String, bindings: [Int64] = [],
+        _ db: OpaquePointer, _ sql: String, bindings: [Int64] = [], textBinding: String? = nil,
         decode: (OpaquePointer) -> T
     ) throws -> [T] {
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }
         guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
             throw GuideError.database(String(cString: sqlite3_errmsg(db)))
+        }
+        if let textBinding {
+            textBinding.withCString {
+                _ = sqlite3_bind_text(statement, 1, $0, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            }
         }
         for (offset, value) in bindings.enumerated() {
             sqlite3_bind_int64(statement, Int32(offset + 1), value)

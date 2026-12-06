@@ -182,13 +182,13 @@
       ],
       "verification": {
         "check": "./init.sh and pnpm run check passed 73/73 tests with typecheck and lint.",
-        "native": "iPhone, iPad, and Apple TV 27.2 simulator UI flows passed. Native Mac guide launched and rendered. See docs/apple-uk-design-review.md and docs/screenshots/frq-06/.",
+        "native": "iPhone, iPad, and Apple TV 27.2 simulator flows passed, including preview and full-screen navigation. Mac build passed. AVPlayer reused the active item on promotion in a live HTTPS HLS sample check. See docs/apple-uk-design-review.md and docs/screenshots/frq-06/.",
         "storage": "600 queries per stress fixture. 50,000 and 100,000 stored programme records each returned at most 248 per window. Malformed import preserved the existing database.",
-        "limits": "Physical-device frame pacing, Mac interaction and design approval remain pending."
+        "limits": "Design approved. Physical-device frame pacing, Mac interaction, XC setup and guide refresh remain pending."
       },
       "next_steps": [
         "Read the implementation plan at docs/plans/frq-06-apple-uk-design.md before starting work.",
-        "Review the UK design before implementing live sources."
+        "Continue native XC setup, guide refresh and physical-device verification."
       ]
     }
   ]

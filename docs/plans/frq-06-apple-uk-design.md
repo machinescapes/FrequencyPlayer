@@ -2,7 +2,7 @@
 
 ## Context
 
-Approve a runnable UK-only SwiftUI design before integrating the user's private IPTV feed. The user approved implementation of the staged plan on 2026-12-05 and reserved a separate approval for the design.
+Approve a runnable UK-only SwiftUI design before integrating the user's private IPTV feed. The user approved implementation of the staged plan and approved the UK design on 2026-12-05. Follow-up behavior: Apple TV focus opens the sidebar preview and Select opens full-screen playback. On touch, the first tap opens the preview and a tap on that same channel opens full screen.
 
 ## What Gets Built
 

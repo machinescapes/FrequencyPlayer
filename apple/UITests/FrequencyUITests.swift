@@ -5,6 +5,51 @@ import UIKit
 
 final class FrequencyUITests: XCTestCase {
     @MainActor
+    func testChannelPreviewAndFullScreen() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--offline-review"]
+        app.launch()
+        let first = app.buttons["channel.channel:bbconelondon.uk"]
+        let second = app.buttons["channel.channel:bbctwo.uk"]
+        let preview = app.staticTexts["preview.channel"]
+        let back = app.buttons["player.back"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        #if os(tvOS)
+        let remote = XCUIRemote.shared
+        for _ in 0..<3 where !preview.exists { remote.press(.down) }
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        let initialChannel = preview.label
+        remote.press(.right)
+        XCTAssertNotEqual(preview.label, initialChannel)
+        let watchedChannel = preview.label
+        XCTAssertFalse(back.exists)
+        capture("apple-tv-channel-sidebar")
+        remote.press(.select)
+        #else
+        first.clickOrTap()
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        XCTAssertEqual(preview.label, "BBC One")
+        XCTAssertFalse(back.exists)
+        second.clickOrTap()
+        XCTAssertEqual(preview.label, "BBC Two HD")
+        XCTAssertFalse(back.exists)
+        capture("touch-channel-preview")
+        let watchedChannel = preview.label
+        second.clickOrTap()
+        #endif
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        XCTAssertEqual(back.label, "Back to channels")
+        capture("full-screen-channel")
+        #if os(tvOS)
+        remote.press(.menu)
+        #else
+        back.clickOrTap()
+        #endif
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        XCTAssertEqual(preview.label, watchedChannel)
+    }
+
+    @MainActor
     func testUKGuideRoundTrip() {
         #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .pad {
@@ -12,6 +57,7 @@ final class FrequencyUITests: XCTestCase {
         }
         #endif
         let app = XCUIApplication()
+        app.launchArguments = ["--offline-review"]
         app.launch()
         let guide = app.buttons["nav.guide"]
         XCTAssertTrue(guide.waitForExistence(timeout: 10))

@@ -78,6 +78,10 @@ def write_fixture(db, guide_path, playlist):
           ordinal INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
           category TEXT NOT NULL, guide_id TEXT
         );
+        CREATE TABLE channel_stream (
+          channel_id TEXT NOT NULL REFERENCES channel(id), priority INTEGER NOT NULL,
+          url TEXT NOT NULL, PRIMARY KEY (channel_id, priority)
+        ) WITHOUT ROWID;
         CREATE TABLE programme (
           source TEXT NOT NULL, channel TEXT NOT NULL, start INTEGER NOT NULL,
           end INTEGER NOT NULL, title TEXT NOT NULL, summary TEXT NOT NULL,
@@ -114,6 +118,10 @@ def write_fixture(db, guide_path, playlist):
         (i, row['id'], row['title'], row['category'], row['guideId'])
         for i, row in enumerate(grouped)
     ))
+    db.executemany('INSERT INTO channel_stream VALUES (?, ?, ?)', (
+        (row['id'], priority, url) for row in grouped
+        for priority, url in enumerate(row['streams'])
+    ))
     programmes = db.execute('SELECT count(*) FROM programme').fetchone()[0]
     coverage = sum(bool(row['guideId']) for row in grouped)
     if not (snapshot and programmes and coverage):
@@ -125,6 +133,7 @@ def write_fixture(db, guide_path, playlist):
 def write_stress_fixture(db, count):
     db.executescript("""
         DELETE FROM programme;
+        DELETE FROM channel_stream;
         DELETE FROM channel;
         UPDATE metadata SET value = 1796472000 WHERE key = 'snapshot';
     """)

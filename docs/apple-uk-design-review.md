@@ -6,7 +6,7 @@ The SwiftUI build uses 297 grouped UK channels and a frozen Freeview guide. The 
 | --- | --- |
 | iPhone | [Guide](screenshots/frq-06/iphone-guide.png) and [player preview](screenshots/frq-06/iphone-player.png) |
 | iPad | [Guide](screenshots/frq-06/ipad-guide.png) and [programme details](screenshots/frq-06/ipad-details.png) |
-| Apple TV | [Channels](screenshots/frq-06/tvos-channels.png) and [guide with remote focus](screenshots/frq-06/tvos-guide-remote.png) |
+| Apple TV | [Channels](screenshots/frq-06/tvos-channels.png) and [guide with remote focus](screenshots/frq-06/tvos-guide-remote.png), and [channel sidebar with unavailable-stream fallback](screenshots/frq-06/tvos-channel-sidebar.png) |
 | Mac | [Guide in the running app](screenshots/frq-06/mac-guide.png) |
 
 Local recordings from the simulator runs are under `apple/.build/review/`. Open the [native build guide](../apple/README.md) to run the app and try the flow yourself.
@@ -19,6 +19,6 @@ Local recordings from the simulator runs are under `apple/.build/review/`. Open 
 - Instruments reported that the Animation Hitches template does not support the simulator. Verify full-app frame time and memory on the oldest supported physical device before signing off performance.
 - The web baseline passed typecheck, lint and all 73 tests.
 
-## Review decision
+## Approved follow-up
 
-Check the mobile timeline and Now/Next view, the iPad and Mac layouts, the Apple TV focus treatment, and the return from the player preview. Approve the design before integrating live playback, XC sign-in, or guide refresh.
+Design approved on 2026-12-05. Apple TV focus now opens a muted channel preview in a sidebar. Select opens the channel full screen. On touch, tapping a channel previews it, and tapping that same channel again opens full screen. Selecting a different channel updates the preview. The first playback pass uses HTTPS HLS from the UK fixture. A macOS AVPlayer check used [Apple's HLS sample](https://developer.apple.com/streaming/examples/) to verify advancing playback and reuse of the player item when switching from muted preview to full screen. XC sign-in and live guide refresh remain open.

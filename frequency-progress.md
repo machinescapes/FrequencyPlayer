@@ -2,7 +2,7 @@
 
 ## Current Verified State
 
-- 2026-12-05: FRQ-06 reached the UK design review gate on `codex/frq-06-apple-uk-design`. The native prototype runs on iOS, tvOS, and macOS with a frozen SQLite guide. The iPhone, iPad, and tvOS UI round-trips passed in Simulator. Mac guide was verified in the running app. Live IPTV, XC setup, and guide refresh await design approval. See `docs/apple-uk-design-review.md` for evidence and the pending physical-device performance check.
+- 2026-12-05: FRQ-06 reached the UK design review gate on `codex/frq-06-apple-uk-design`. The native prototype runs on iOS, tvOS, and macOS with a frozen SQLite guide. The iPhone, iPad, and tvOS UI round-trips passed in Simulator. Mac guide was verified in the running app. The user approved the design. Native UK channel focus and first-tap preview, full-screen playback and return passed on iPhone, iPad and Apple TV simulators. XC setup and guide refresh remain queued. See `docs/apple-uk-design-review.md` for evidence and the pending physical-device performance check.
 
 - 2026-11-18: FRQ-05 implemented on `feat/frq-05-tv-feed-management` (issue #13): default IPTV-org UK, Add channels, multiple feed/entry controls, browser verification, grouped stream selection/fallback, custom XMLTV and broader UK EPG, IndexedDB/transfer/offline. Check/build pass with 70 tests. Development and static Chrome desktop/mobile suites pass with 36 screenshots; see `docs/tv-feed-browser-evidence.md`. Optional Free-TV live snapshot check reports upstream drift; default M3U matches upstream. Awaiting PR review/merge; no production deployment claimed.
 
