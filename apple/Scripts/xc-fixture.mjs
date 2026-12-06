@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs'
 
 const port = Number(process.env.FREQUENCY_XC_FIXTURE_PORT ?? '44187')
 const sample = readFileSync(new URL('../../test/fixtures/tv/segment.bin', import.meta.url))
-const now = Math.floor(Date.now() / 1000)
 const timestamp = seconds => new Date(seconds * 1000).toISOString().replace(/[^0-9]/g, '').slice(0, 14) + ' +0000'
 
 createServer((request, response) => {
+  const now = Math.floor(Date.now() / 1000)
   const url = new URL(request.url, 'http://localhost')
   const action = url.searchParams.get('action')
   const [, mode, endpoint] = url.pathname.match(/^\/(agent|action-only|web|playlist|invalid-streams|redirect|large)(\/.*)$/) ?? []

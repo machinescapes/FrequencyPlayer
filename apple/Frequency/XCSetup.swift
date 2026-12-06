@@ -6,7 +6,24 @@ import UniformTypeIdentifiers
 
 struct XCSetup: View {
     private static let log = Logger(subsystem: "wtf.frequency", category: "XC")
-    private enum Action { case signIn, categories }
+    private struct CategoryExpansion: Equatable {
+        let id: String
+        private let attempt = UUID()
+    }
+
+    private enum CheckState: String {
+        case off = "Disabled"
+        case mixed = "Partly enabled"
+        case on = "Enabled"
+
+        var icon: String {
+            switch self {
+            case .off: "square"
+            case .mixed: "minus.square.fill"
+            case .on: "checkmark.square.fill"
+            }
+        }
+    }
     let account: XCAccount?
     let lineup: XCLineup?
     let savedChannels: [Channel]
@@ -20,17 +37,16 @@ struct XCSetup: View {
     @State private var userAgent = ""
     @State private var failure: String?
     @State private var pending: XCAccount?
-    @State private var pendingAction: Action = .signIn
     @State private var categoryAccount: XCAccount?
     @State private var categories: [XCChannelCategory] = []
     @State private var categoryFilter = ""
     @State private var confirmHTTP = false
     @State private var busy = false
     @State private var draft: XCLineup?
-    @State private var group: XCLineup.Group?
-    @State private var groupChannels: [XCChannel] = []
-    @State private var channelNames: [Int: String] = [:]
-    @State private var reviewingOrder = false
+    @State private var expansion: CategoryExpansion?
+    @State private var expandedChannels: [XCChannel]?
+    @State private var expansionError: String?
+    @State private var enabledOnly = false
     @State private var channelSearch = ""
     @State private var showingTransfer = false
     @State private var setupCode = ""
@@ -47,7 +63,7 @@ struct XCSetup: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text(group?.name ?? (reviewingOrder ? "Order channels" : categoryAccount == nil ? "XC sign-in" : "Choose a channel category"))
+                    Text(categoryAccount == nil ? "XC sign-in" : "Choose channels")
                         .font(.title.weight(.semibold))
                     Spacer()
                     Button("Done") { dismiss() }
@@ -60,11 +76,7 @@ struct XCSetup: View {
                         .foregroundStyle(Palette.muted)
                         .accessibilityIdentifier("xc.error")
                 }
-                if let group {
-                    channelPicker(for: group)
-                } else if reviewingOrder {
-                    orderEditor
-                } else if let categoryAccount {
+                if let categoryAccount {
                     categoryPicker(for: categoryAccount)
                 } else {
                     signInFields
@@ -74,6 +86,11 @@ struct XCSetup: View {
             .padding(24)
             .frame(maxWidth: 650, alignment: .leading)
             .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let categoryAccount {
+                lineupActions(for: categoryAccount)
+            }
         }
         .foregroundStyle(Palette.text)
         .background(Palette.background)
@@ -87,10 +104,6 @@ struct XCSetup: View {
             password = account?.password ?? ""
             userAgent = account?.userAgent ?? ""
             draft = lineup
-            channelNames = Dictionary(uniqueKeysWithValues: savedChannels.compactMap { channel in
-                guard channel.id.hasPrefix("xc:"), let id = Int(channel.id.dropFirst(3)) else { return nil }
-                return (id, channel.title)
-            })
         }
         #if !os(tvOS)
         .fileImporter(isPresented: $choosingFile, allowedContentTypes: fileIntent == .folder ? [.folder] : [.json]) { result in
@@ -103,7 +116,7 @@ struct XCSetup: View {
         #endif
         .alert("Use an HTTP portal?", isPresented: $confirmHTTP) {
             Button("Continue over HTTP") {
-                if let pending { start(pending, action: pendingAction) }
+                if let pending { start(pending) }
                 pending = nil
             }
             .accessibilityIdentifier("xc.confirmHTTP")
@@ -122,7 +135,7 @@ struct XCSetup: View {
                 TextField("Provider’s required User-Agent", text: $userAgent)
             }
             HStack {
-                Button("Sign in") { submit(action: .signIn) }
+                Button("Sign in") { submit() }
                     .buttonStyle(ControlStyle(primary: true))
                     .accessibilityIdentifier("xc.submit")
                 if busy { ProgressView().tint(Palette.accent) }
@@ -139,54 +152,177 @@ struct XCSetup: View {
                     .accessibilityIdentifier("xc.useUK")
                 }
             }
-            Button(account == nil ? "Browse channel categories" : "Edit channel list") { submit(action: .categories) }
+            Button(account == nil ? "Browse channel categories" : "Edit channel list") { submit() }
                 .buttonStyle(ControlStyle())
                 .accessibilityIdentifier("xc.categories")
         }
         .disabled(busy)
     }
 
+    private func lineupActions(for account: XCAccount) -> some View {
+        HStack {
+            Button("Save channel list") { save(account) }
+                .buttonStyle(ControlStyle(primary: true))
+                .accessibilityIdentifier("xc.lineup.save")
+            if busy { ProgressView().tint(Palette.accent) }
+        }
+        .disabled(busy || draft?.groups.isEmpty != false)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+        .background(Palette.background)
+    }
+
     private func categoryPicker(for account: XCAccount) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Button("Back to sign-in") {
-                    categoryAccount = nil
-                    failure = nil
-                }
-                .buttonStyle(ControlStyle())
-                if busy { ProgressView().tint(Palette.accent) }
-            }
-            HStack {
-                Button("Review order") { reviewingOrder = true }
-                    .buttonStyle(ControlStyle())
-                    .accessibilityIdentifier("xc.lineup.order")
-                Button("Save channel list") { save(account) }
-                    .buttonStyle(ControlStyle(primary: true))
-                    .disabled(draft?.groups.isEmpty != false)
-                    .accessibilityIdentifier("xc.lineup.save")
-            }
-            TextField("Filter categories", text: $categoryFilter)
-                .accessibilityIdentifier("xc.categoryFilter")
-            LazyVStack(alignment: .leading, spacing: 8) {
-                ForEach(categories.filter {
-                    categoryFilter.isEmpty || $0.name.localizedCaseInsensitiveContains(categoryFilter)
-                }) { category in
-                    Button(category.name) {
-                        failure = nil
-                        openGroup(id: category.id, title: category.name, account: account)
-                    }
-                    .buttonStyle(ControlStyle())
-                    .accessibilityIdentifier("xc.category.\(category.id)")
-                }
-            }
-            Button("All channels") {
+        let selected = Dictionary(uniqueKeysWithValues: (draft?.groups ?? []).map { ($0.id, $0) })
+        let availableIDs = Set(categories.map(\.id))
+        let choices = categories.map { ($0.id, $0.name) }
+            + (draft?.groups ?? []).filter { !$0.id.isEmpty && !availableIDs.contains($0.id) }.map { ($0.id, $0.name) }
+            + [("", "All channels")]
+        return VStack(alignment: .leading, spacing: 12) {
+            Button("Back to sign-in") {
+                categoryAccount = nil
+                collapseCategory()
                 failure = nil
-                openGroup(id: "", title: "All channels", account: account)
             }
             .buttonStyle(ControlStyle())
-            .accessibilityIdentifier("xc.allChannels")
+            HStack {
+                TextField("Filter categories", text: $categoryFilter)
+                    .accessibilityIdentifier("xc.categoryFilter")
+                Button("Enabled only") { enabledOnly.toggle() }
+                    .buttonStyle(ControlStyle(selected: enabledOnly))
+                    .accessibilityAddTraits(enabledOnly ? .isSelected : [])
+            }
+            LazyVStack(alignment: .leading, spacing: 8) {
+                ForEach(choices.filter { id, name in
+                    (!enabledOnly || selected[id] != nil)
+                        && (categoryFilter.isEmpty || name.localizedCaseInsensitiveContains(categoryFilter))
+                }, id: \.0) { id, name in
+                    categoryRow(id: id, name: name, selection: selected[id])
+                    if expansion?.id == id {
+                        expandedRows(id: id, name: name, selection: selected[id])
+                    }
+                }
+            }
         }
         .disabled(busy)
+        .task(id: expansion) {
+            guard let expansion else { return }
+            await loadCategory(expansion, account: account)
+        }
+    }
+
+    private func categoryRow(id: String, name: String, selection: XCLineup.Group?) -> some View {
+        let expanded = expansion?.id == id
+        let check: CheckState = if let selection {
+            selection.included == nil && selection.excluded.isEmpty ? .on : .mixed
+        } else {
+            .off
+        }
+        return HStack(spacing: 8) {
+            Button {
+                let included: Set<Int>? = check == .on ? [] : nil
+                draft?.setGroup(.init(id: id, name: name, included: included))
+            } label: {
+                Image(systemName: check.icon)
+                    .foregroundStyle(check == .off ? Palette.muted : Palette.accent)
+            }
+            .buttonStyle(ControlStyle())
+            .accessibilityLabel(name)
+            .accessibilityValue(check.rawValue)
+            .accessibilityIdentifier("xc.category.check.\(id)")
+
+            Button {
+                collapseCategory()
+                if !expanded { expansion = CategoryExpansion(id: id) }
+            } label: {
+                HStack {
+                    Text(name)
+                        .multilineTextAlignment(.leading)
+                    Spacer()
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .foregroundStyle(Palette.muted)
+                        .accessibilityHidden(true)
+                }
+            }
+            .buttonStyle(ControlStyle())
+            .accessibilityLabel(name)
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            .accessibilityIdentifier(id.isEmpty ? "xc.allChannels" : "xc.category.\(id)")
+        }
+    }
+
+    @ViewBuilder
+    private func expandedRows(id: String, name: String, selection: XCLineup.Group?) -> some View {
+        if let expansionError {
+            Text(expansionError)
+                .foregroundStyle(Palette.muted)
+                .padding(.leading, 24)
+            Button("Retry") {
+                collapseCategory()
+                expansion = CategoryExpansion(id: id)
+            }
+            .buttonStyle(ControlStyle())
+            .padding(.leading, 24)
+        } else if let expandedChannels {
+            TextField("Filter channels", text: $channelSearch)
+                .accessibilityIdentifier("xc.group.filter")
+                .padding(.leading, 24)
+            ForEach(expandedChannels.filter {
+                channelSearch.isEmpty || $0.name.localizedCaseInsensitiveContains(channelSearch)
+            }, id: \.id) { channel in
+                let checked = selection?.contains(channel.id) == true
+                Button {
+                    var group = selection ?? .init(id: id, name: name, included: [])
+                    if group.included == nil {
+                        if checked { group.excluded.insert(channel.id) }
+                        else { group.excluded.remove(channel.id) }
+                    } else if checked {
+                        group.included?.remove(channel.id)
+                    } else {
+                        group.included?.insert(channel.id)
+                    }
+                    draft?.setGroup(group)
+                } label: {
+                    HStack {
+                        Image(systemName: (checked ? CheckState.on : CheckState.off).icon)
+                            .foregroundStyle(checked ? Palette.accent : Palette.muted)
+                            .accessibilityHidden(true)
+                        Text(channel.name)
+                            .multilineTextAlignment(.leading)
+                        Spacer()
+                    }
+                }
+                .buttonStyle(ControlStyle(selected: checked))
+                .accessibilityValue(checked ? CheckState.on.rawValue : CheckState.off.rawValue)
+                .accessibilityIdentifier("xc.stream.\(channel.id)")
+                .padding(.leading, 24)
+            }
+        } else {
+            ProgressView("Loading channels")
+                .tint(Palette.accent)
+                .padding(.leading, 24)
+        }
+    }
+
+    private func collapseCategory() {
+        expansion = nil
+        expandedChannels = nil
+        expansionError = nil
+        channelSearch = ""
+    }
+
+    private func loadCategory(_ request: CategoryExpansion, account: XCAccount) async {
+        guard expandedChannels == nil else { return }
+        do {
+            let client = XCClient(account: account.selectingCategory(request.id.isEmpty ? nil : request.id))
+            let channels = try await client.channels()
+            guard !Task.isCancelled, expansion == request else { return }
+            expandedChannels = channels
+        } catch {
+            guard !Task.isCancelled, expansion == request else { return }
+            expansionError = error.localizedDescription
+        }
     }
 
     private func field<Field: View>(_ title: String, name: String, @ViewBuilder make: () -> Field) -> some View {
@@ -203,7 +339,7 @@ struct XCSetup: View {
         .disabled(busy)
     }
 
-    private func submit(action: Action) {
+    private func submit() {
         failure = nil
         do {
             var candidate = try XCAccount(portal: portal, username: username, password: password,
@@ -211,41 +347,32 @@ struct XCSetup: View {
             if let account, candidate.portal == account.portal, candidate.username == account.username {
                 candidate = candidate.selectingCategory(account.categoryID)
             }
-            let next: Action = .categories
             if candidate.usesHTTP {
                 pending = candidate
-                pendingAction = next
                 confirmHTTP = true
             } else {
-                start(candidate, action: next)
+                start(candidate)
             }
         } catch {
             failure = (error as? XCError)?.localizedDescription ?? XCError.invalidAccount.localizedDescription
         }
     }
 
-    private func start(_ account: XCAccount, action: Action) {
+    private func start(_ account: XCAccount) {
         busy = true
         Task {
             defer { busy = false }
             do {
-                if action == .categories {
-                    let client = XCClient(account: account)
-                    try await client.authenticate()
-                    do {
-                        showCategories(try await client.categories(), for: account)
-                    } catch XCError.noCategories, XCError.http(.categories, 404),
-                            XCError.http(.categories, 405), XCError.response(.categories, .unexpectedData),
-                            XCError.response(.categories, .empty) {
-                        failure = "This provider did not return categories. You can try loading all channels."
-                        showCategories([], for: account)
-                    }
-                    return
+                let client = XCClient(account: account)
+                try await client.authenticate()
+                do {
+                    showCategories(try await client.categories(), for: account)
+                } catch XCError.noCategories, XCError.http(.categories, 404),
+                        XCError.http(.categories, 405), XCError.response(.categories, .unexpectedData),
+                        XCError.response(.categories, .empty) {
+                    failure = "This provider did not return categories. You can try loading all channels."
+                    showCategories([], for: account)
                 }
-                showCategories([], for: account)
-            } catch XCError.selectCategory(let available) {
-                failure = "The full channel list is too large. Choose a category to load."
-                showCategories(available, for: account)
             } catch {
                 let message = (error as? XCError)?.localizedDescription ?? "Frequency could not load this source."
                 failure = message
@@ -255,121 +382,18 @@ struct XCSetup: View {
     }
 
     private func showCategories(_ available: [XCChannelCategory], for account: XCAccount) {
+        collapseCategory()
         categoryFilter = ""
+        enabledOnly = false
         categories = available
         categoryAccount = account
         if draft?.matches(account) != true {
             var initial = XCLineup(account: account)
-            if let id = account.categoryID, !channelNames.isEmpty {
-                let label = available.first(where: { $0.id == id })?.name ?? "Saved category"
-                initial.groups = [XCLineup.Group(id: id, name: label, included: nil)]
-                initial.order = savedChannels.compactMap { Int($0.id.dropFirst(3)) }
+            if let saved = self.account, initial.matches(saved) {
+                initial.restoreSelection(from: savedChannels, categories: available, legacyCategoryID: saved.categoryID)
             }
             draft = initial
         }
-    }
-
-    private func openGroup(id: String, title: String, account: XCAccount) {
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                let rows = try await XCClient(account: account.selectingCategory(id.isEmpty ? nil : id)).channels()
-                for row in rows { channelNames[row.id] = row.name }
-                groupChannels = rows
-                channelSearch = ""
-                group = draft?.groups.first(where: { $0.id == id })
-                    ?? XCLineup.Group(id: id, name: title, included: [])
-            } catch {
-                failure = (error as? LocalizedError)?.errorDescription ?? XCLineupError.invalid.localizedDescription
-            }
-        }
-    }
-
-    private func channelPicker(for group: XCLineup.Group) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Button("Back") { self.group = nil }
-                    .buttonStyle(ControlStyle())
-                Button("Add whole category") {
-                    apply(XCLineup.Group(id: group.id, name: group.name, included: nil))
-                }
-                .buttonStyle(ControlStyle())
-                .accessibilityIdentifier("xc.group.all")
-            }
-            Button("Apply selection") { apply(group) }
-                .buttonStyle(ControlStyle(primary: true))
-                .accessibilityIdentifier("xc.group.apply")
-            if draft?.groups.contains(where: { $0.id == group.id }) == true {
-                Button("Remove category") {
-                    apply(XCLineup.Group(id: group.id, name: group.name, included: []))
-                }
-                .buttonStyle(ControlStyle())
-            }
-            TextField("Filter channels", text: $channelSearch)
-                .accessibilityIdentifier("xc.group.filter")
-            LazyVStack(alignment: .leading, spacing: 8) {
-                ForEach(groupChannels.filter {
-                    channelSearch.isEmpty || $0.name.localizedCaseInsensitiveContains(channelSearch)
-                }, id: \.id) { channel in
-                    Button {
-                        toggle(channel.id)
-                    } label: {
-                        Label(channel.name, systemImage: group.contains(channel.id) ? "checkmark.circle.fill" : "circle")
-                    }
-                    .buttonStyle(ControlStyle(selected: group.contains(channel.id)))
-                    .accessibilityIdentifier("xc.stream.\(channel.id)")
-                }
-            }
-        }
-    }
-
-    private var orderEditor: some View {
-        LazyVStack(alignment: .leading, spacing: 9) {
-            Button("Back") { reviewingOrder = false }
-                .buttonStyle(ControlStyle())
-            ForEach(draft?.order ?? [], id: \.self) { id in
-                HStack(spacing: 8) {
-                    Text(channelNames[id] ?? "Channel \(id)")
-                    Spacer()
-                    orderButton(id, step: -1)
-                    orderButton(id, step: 1)
-                    Button { draft?.remove(id) } label: {
-                        Image(systemName: "minus.circle").accessibilityLabel("Remove channel")
-                    }
-                    .buttonStyle(ControlStyle())
-                }
-            }
-        }
-    }
-
-    private func orderButton(_ id: Int, step: Int) -> some View {
-        Button {
-            guard let index = draft?.order.firstIndex(of: id),
-                  draft?.order.indices.contains(index + step) == true else { return }
-            draft?.order.swapAt(index, index + step)
-        } label: {
-            Image(systemName: step < 0 ? "arrow.up" : "arrow.down")
-                .accessibilityLabel(step < 0 ? "Move up" : "Move down")
-        }
-        .buttonStyle(ControlStyle())
-        .accessibilityIdentifier("xc.order.\(id).\(step)")
-    }
-
-    private func toggle(_ id: Int) {
-        guard var selection = group else { return }
-        if selection.included == nil {
-            if selection.excluded.remove(id) == nil { selection.excluded.insert(id) }
-        } else if selection.included?.remove(id) == nil {
-            selection.included?.insert(id)
-        }
-        group = selection
-    }
-
-    private func apply(_ group: XCLineup.Group) {
-        draft?.setGroup(group, streams: groupChannels.map(\.id))
-        self.group = nil
-        groupChannels = []
     }
 
     private func save(_ account: XCAccount) {

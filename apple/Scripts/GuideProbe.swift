@@ -17,6 +17,11 @@ struct GuideProbe {
         let real = try await stores[0].listings(in: coverage)
         precondition(!real.isEmpty)
         try assertWindow(coverage, listings: real, catalogue: uk)
+        let sparseChannels = uk.channels[coverage.rows].filter { real[$0.id] != nil }.enumerated()
+            .filter { $0.offset.isMultiple(of: 2) }.map(\.element).reversed()
+        let sparse = try await stores[0].listings(in: coverage, ordinals: sparseChannels.map(\.ordinal))
+        let expected = Set(sparseChannels.map(\.id))
+        precondition(sparse == real.filter { expected.contains($0.key) })
         print("UK fixture: \(uk.channels.count) channels, \(real.values.flatMap { $0 }.count) programmes in sampled window")
 
         var maximums: [Int] = []
@@ -33,7 +38,7 @@ struct GuideProbe {
                                              start: catalogue.snapshot + Int64(pass % 5 * 1800) - 7200,
                                              end: catalogue.snapshot + Int64(pass % 5 * 1800) + 7200)
                     let start = DispatchTime.now().uptimeNanoseconds
-                    let results = try await store.listings(in: window)
+                    let results = try await store.listings(in: window, ordinals: catalogue.channels[window.rows].map(\.ordinal))
                     durations.append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000)
                     try assertWindow(window, listings: results, catalogue: catalogue)
                     maxRecords = max(maxRecords, results.values.reduce(0) { $0 + $1.count })

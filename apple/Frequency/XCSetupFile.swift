@@ -24,11 +24,11 @@ actor XCSetupFolder {
     private let filename = "Frequency Setup.json"
 
     static var isConnected: Bool {
-        UserDefaults.standard.data(forKey: bookmarkKey) != nil
+        XCLineupStore.preferences.data(forKey: bookmarkKey) != nil
     }
 
     func disconnect() {
-        UserDefaults.standard.removeObject(forKey: Self.bookmarkKey)
+        XCLineupStore.preferences.removeObject(forKey: Self.bookmarkKey)
     }
 
     func setFolder(_ url: URL) throws {
@@ -40,7 +40,7 @@ actor XCSetupFolder {
         let options: URL.BookmarkCreationOptions = .minimalBookmark
         #endif
         let data = try url.bookmarkData(options: options, includingResourceValuesForKeys: nil, relativeTo: nil)
-        UserDefaults.standard.set(data, forKey: Self.bookmarkKey)
+        XCLineupStore.preferences.set(data, forKey: Self.bookmarkKey)
     }
 
     func newerSetup(than local: XCLineup?) throws -> XCLineup? {
@@ -88,7 +88,7 @@ actor XCSetupFolder {
     }
 
     private func withFile<T>(_ action: (URL) throws -> T?) throws -> T? {
-        guard let data = UserDefaults.standard.data(forKey: Self.bookmarkKey) else { return nil }
+        guard let data = XCLineupStore.preferences.data(forKey: Self.bookmarkKey) else { return nil }
         var stale = false
         #if os(macOS)
         let options: URL.BookmarkResolutionOptions = [.withoutUI, .withSecurityScope]

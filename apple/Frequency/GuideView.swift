@@ -62,7 +62,7 @@ struct GuideView: View {
                         timeline(sidebar: sidebar, width: width, height: height)
                             .task(id: window) {
                                 do {
-                                    let result = try await store.listings(in: window)
+                                    let result = try await store.listings(in: window, ordinals: catalogue.channels[window.rows].map(\.ordinal))
                                     try Task.checkCancellation()
                                     listings = result
                                     loadedWindow = window
@@ -209,7 +209,7 @@ struct GuideView: View {
             // Let the view transition finish before asking the focus engine to move.
             try? await Task.sleep(for: .milliseconds(260))
             guard !Task.isCancelled else { return }
-            if let selectedChannel { focusedRow = selectedChannel.ordinal }
+            if let selectedChannel, let row = catalogue.channels.firstIndex(where: { $0.id == selectedChannel.id }) { focusedRow = row }
             guideFocused = true
         }
         #else
@@ -225,7 +225,7 @@ struct GuideView: View {
             }
         }
         .onChange(of: isActive) { _, active in
-            if active, let selectedChannel { focusedRow = selectedChannel.ordinal }
+            if active, let selectedChannel, let row = catalogue.channels.firstIndex(where: { $0.id == selectedChannel.id }) { focusedRow = row }
         }
         #endif
     }
@@ -329,7 +329,7 @@ struct GuideView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(selectedChannel?.id == channel.id ? Palette.selected : Palette.surface)
         .overlay {
-            if (guideFocused || (keyboardEvent != nil && isActive)) && channel.ordinal == focusedRow && focusedProgramme == nil {
+            if (guideFocused || (keyboardEvent != nil && isActive)) && catalogue.channels[focusedRow].id == channel.id && focusedProgramme == nil {
                 Rectangle().strokeBorder(Palette.accent, lineWidth: 2)
             }
         }
@@ -443,7 +443,7 @@ struct GuideView: View {
             }
             .task(id: nowNextWindow(height: geometry.size.height)) {
                 let window = nowNextWindow(height: geometry.size.height)
-                guard let result = try? await store.listings(in: window), !Task.isCancelled else { return }
+                guard let result = try? await store.listings(in: window, ordinals: catalogue.channels[window.rows].map(\.ordinal)), !Task.isCancelled else { return }
                 listings = result
                 loadedWindow = window
             }

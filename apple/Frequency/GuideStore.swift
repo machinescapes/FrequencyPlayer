@@ -18,6 +18,15 @@ struct Channel: Identifiable, Hashable, Sendable {
     }
 }
 
+extension Array where Element == Channel {
+    func ordered(by ids: [String]) -> Self {
+        guard !ids.isEmpty else { return self }
+        let channels = Dictionary(uniqueKeysWithValues: map { ($0.id, $0) })
+        let ordered = Set(ids)
+        return ids.compactMap { channels[$0] } + filter { !ordered.contains($0.id) }
+    }
+}
+
 struct Programme: Identifiable, Hashable, Sendable {
     let channelID: String
     let start: Int64
@@ -235,18 +244,27 @@ actor GuideStore {
         return short.isEmpty ? cached : short
     }
 
-    func listings(in window: GuideWindow) throws -> [String: [Programme]] {
+    func listings(in window: GuideWindow, ordinals: [Int]? = nil) throws -> [String: [Programme]] {
         try Task.checkCancellation()
+        let predicate: String
+        let rowBindings: [Int64]
+        if let ordinals {
+            guard !ordinals.isEmpty else { return [:] }
+            predicate = "c.ordinal IN (\(ordinals.map { _ in "?" }.joined(separator: ",")))"
+            rowBindings = ordinals.map(Int64.init)
+        } else {
+            predicate = "c.ordinal >= ? AND c.ordinal < ?"
+            rowBindings = [Int64(window.rows.lowerBound), Int64(window.rows.upperBound)]
+        }
         return try withDatabase { db in
             let programmes = try query(db, """
                 SELECT c.id, p.start, p.end, p.title, p.summary
                 FROM channel c
                 JOIN programme p
                   ON p.source = '\(account == nil ? "freeview" : "xc")' AND p.channel = c.guide_id
-                WHERE c.ordinal >= ? AND c.ordinal < ? AND p.start < ? AND p.end > ?
+                WHERE \(predicate) AND p.start < ? AND p.end > ?
                 ORDER BY c.ordinal, p.start
-                """, bindings: [Int64(window.rows.lowerBound), Int64(window.rows.upperBound),
-                                 window.end, window.start]) { row in
+                """, bindings: rowBindings + [window.end, window.start]) { row in
                     Programme(channelID: text(row, 0), start: sqlite3_column_int64(row, 1),
                               end: sqlite3_column_int64(row, 2), title: text(row, 3),
                               summary: text(row, 4))

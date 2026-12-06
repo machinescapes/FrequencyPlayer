@@ -79,20 +79,43 @@ final class FrequencyUITests: XCTestCase {
         let category = app.buttons["xc.category.200"]
         XCTAssertTrue(category.waitForExistence(timeout: 8))
         XCTAssertFalse(app.staticTexts["Provider channels"].exists)
+        let entertainment = app.buttons["xc.category.check.200"]
+        XCTAssertEqual(entertainment.value as? String, "Disabled")
+        entertainment.tap()
+        XCTAssertEqual(entertainment.value as? String, "Enabled")
+        XCTAssertEqual(category.value as? String, "Collapsed")
         category.tap()
-        XCTAssertTrue(app.buttons["xc.group.all"].waitForExistence(timeout: 8))
-        app.buttons["xc.group.all"].tap()
+        let firstStream = app.buttons["xc.stream.910"]
+        let secondStream = app.buttons["xc.stream.911"]
+        XCTAssertTrue(firstStream.waitForExistence(timeout: 8))
+        XCTAssertEqual(firstStream.value as? String, "Enabled")
+        firstStream.tap()
+        XCTAssertEqual(firstStream.value as? String, "Disabled")
+        XCTAssertEqual(secondStream.value as? String, "Enabled")
+        XCTAssertEqual(entertainment.value as? String, "Partly enabled")
+        XCTAssertTrue(app.buttons["xc.category.100"].exists)
+        capture("xc-channel-checklist")
+        firstStream.tap()
+        XCTAssertEqual(entertainment.value as? String, "Enabled")
+        category.tap()
+        let enabledOnly = app.buttons["Enabled only"]
+        enabledOnly.tap()
+        XCTAssertFalse(app.buttons["xc.category.100"].exists)
+        enabledOnly.tap()
         app.buttons["xc.category.100"].tap()
         let sports = app.buttons["xc.stream.912"]
         XCTAssertTrue(sports.waitForExistence(timeout: 8))
         sports.tap()
-        app.buttons["xc.group.apply"].tap()
-        app.buttons["xc.lineup.order"].tap()
-        app.buttons["xc.order.910.1"].tap()
-        app.buttons["Back"].tap()
+        XCTAssertEqual(sports.value as? String, "Enabled")
+        XCTAssertFalse(firstStream.exists)
         app.buttons["xc.lineup.save"].tap()
         XCTAssertTrue(app.staticTexts["Provider channels"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["channel.xc:912"].exists)
+        app.buttons["channels.reorder"].tap()
+        let first = app.buttons["channel.xc:910"]
+        let second = app.buttons["channel.xc:911"]
+        first.press(forDuration: 0.6, thenDragTo: second)
+        app.buttons["channels.reorder.done"].tap()
         XCTAssertLessThan(app.buttons["channel.xc:911"].frame.minX, app.buttons["channel.xc:910"].frame.minX)
         let filter = app.buttons["channels.category"]
         XCTAssertTrue(filter.exists)
@@ -114,10 +137,61 @@ final class FrequencyUITests: XCTestCase {
         app.launchArguments = ["--xc-fixture"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Provider channels"].waitForExistence(timeout: 8))
+        XCTAssertLessThan(app.buttons["channel.xc:911"].frame.minX, app.buttons["channel.xc:910"].frame.minX)
         app.buttons["nav.source"].tap()
         XCTAssertEqual(app.textFields["xc.userAgent"].value as? String, "Frequency Fixture Client/1.0")
+        app.buttons["xc.categories"].tap()
+        XCTAssertTrue(approval.waitForExistence(timeout: 5))
+        approval.tap()
+        XCTAssertTrue(entertainment.waitForExistence(timeout: 8))
+        XCTAssertEqual(entertainment.value as? String, "Enabled")
+        XCTAssertEqual(app.buttons["xc.category.check.100"].value as? String, "Partly enabled")
+        app.buttons["xc.category.100"].tap()
+        XCTAssertTrue(sports.waitForExistence(timeout: 8))
+        XCTAssertEqual(sports.value as? String, "Enabled")
+        app.buttons["Back to sign-in"].tap()
         app.buttons["xc.useUK"].tap()
         XCTAssertTrue(app.staticTexts["UK channels"].waitForExistence(timeout: 8))
+    }
+    #endif
+
+    #if os(tvOS)
+    @MainActor
+    func testRemoteChannelReorder() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--offline-review", "--xc-fixture"]
+        app.launch()
+        let remote = XCUIRemote.shared
+        let first = app.buttons["channel.channel:bbconelondon.uk"]
+        let second = app.buttons["channel.channel:bbctwo.uk"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        let left = first.frame.minX < second.frame.minX ? first : second
+        let right = first.frame.minX < second.frame.minX ? second : first
+        for _ in 0..<4 where !left.hasFocus && !right.hasFocus { remote.press(.down) }
+        if right.hasFocus { remote.press(.left) }
+        XCTAssertTrue(left.hasFocus)
+        remote.press(.select, forDuration: 1.0)
+        remote.press(.select)
+        let done = app.buttons["channels.reorder.done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        if !left.hasFocus { remote.press(.down) }
+        XCTAssertTrue(left.hasFocus)
+        remote.press(.select)
+        XCTAssertEqual(left.value as? String, "Picked up")
+        remote.press(.right)
+        XCTAssertGreaterThan(left.frame.minX, right.frame.minX)
+        XCTAssertTrue(left.hasFocus)
+        remote.press(.select)
+        XCTAssertNotEqual(left.value as? String, "Picked up")
+        for _ in 0..<3 where !done.hasFocus { remote.press(.up) }
+        if !done.hasFocus { remote.press(.right) }
+        XCTAssertTrue(done.hasFocus)
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["channels.reorder"].waitForExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(left.waitForExistence(timeout: 8))
+        XCTAssertGreaterThan(left.frame.minX, right.frame.minX)
     }
     #endif
 

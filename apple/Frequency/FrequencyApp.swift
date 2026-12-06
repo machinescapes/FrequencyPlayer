@@ -1,4 +1,7 @@
 import SwiftUI
+#if !os(tvOS)
+import UniformTypeIdentifiers
+#endif
 
 @main
 struct FrequencyApp: App {
@@ -45,6 +48,13 @@ private struct FrequencyRoot: View {
     @FocusState private var sourceTabFocused: Bool
     @State private var scrollToChannel: String?
     @State private var gridColumns = 1
+    @State private var orderDraft: [Channel]?
+    @State private var movingChannel: String?
+    @State private var orderSelection: String?
+    @State private var orderError: String?
+    @State private var savingOrder = false
+
+    private static let ukOrderKey = "frequency.uk.channelOrder"
     @State private var keyboardTarget: KeyboardTarget = .channelsTab
     @State private var keyboardInUse = false
     @State private var guideKey: GuideKeyEvent?
@@ -157,7 +167,7 @@ private struct FrequencyRoot: View {
         }
         #if os(tvOS)
         .onChange(of: channelFocus) { _, id in
-            if destination == .channels, playing == nil, let id,
+            if destination == .channels, playing == nil, orderDraft == nil, let id,
                let channel = catalogue?.channels.first(where: { $0.id == id }) {
                 previewChannel = channel
             }
@@ -168,7 +178,7 @@ private struct FrequencyRoot: View {
             do {
                 let result = try await store.catalogue()
                 clock = GuideTime(snapshot: result.snapshot)
-                catalogue = result
+                catalogue = orderedCatalogue(result, live: false)
             } catch {
                 failure = error.localizedDescription
             }
@@ -183,7 +193,7 @@ private struct FrequencyRoot: View {
             lineup = XCLineupStore.load(for: saved)
             if let provider = try? GuideStore.provider(for: saved),
                let cached = try? await provider.catalogue() {
-                activate(provider, catalogue: cached, live: true)
+                activate(provider, catalogue: orderedCatalogue(cached, live: true), live: true)
                 if lineup == nil, let categoryID = saved.categoryID,
                    !cached.channels.contains(where: \.hasGuide),
                    let categories = try? await XCClient(account: saved).categories(),
@@ -214,6 +224,8 @@ private struct FrequencyRoot: View {
         .onExitCommand {
             if playing != nil { playing = nil }
             else if detail != nil { detail = nil }
+            else if movingChannel != nil { movingChannel = nil }
+            else if orderDraft != nil { discardOrder() }
             else { destination = .channels }
         }
         #endif
@@ -231,6 +243,7 @@ private struct FrequencyRoot: View {
                 .buttonStyle(ControlStyle(selected: destination == .channels,
                                           keyboardFocus: keyboardInUse && keyboardTarget == .channelsTab))
                 .accessibilityIdentifier("nav.channels")
+                .disabled(orderDraft != nil || savingOrder)
                 #if os(tvOS)
                 .focused($channelsTabFocused)
                 #endif
@@ -246,6 +259,7 @@ private struct FrequencyRoot: View {
                 .buttonStyle(ControlStyle(selected: destination == .guide,
                                           keyboardFocus: keyboardInUse && keyboardTarget == .guideTab))
                 .accessibilityIdentifier("nav.guide")
+                .disabled(orderDraft != nil || savingOrder)
                 #if os(tvOS)
                 .focused($guideTabFocused)
                 #endif
@@ -256,6 +270,7 @@ private struct FrequencyRoot: View {
             }
             .buttonStyle(ControlStyle(keyboardFocus: keyboardInUse && keyboardTarget == .sourceTab))
             .accessibilityIdentifier("nav.source")
+            .disabled(orderDraft != nil || savingOrder)
 
         }
         .padding(.horizontal, margin)
@@ -275,6 +290,7 @@ private struct FrequencyRoot: View {
         try await installProvider(merged, channels: channels)
         try XCLineupStore.save(lineup)
         self.lineup = lineup
+
     }
 
     private func installProvider(_ credentials: XCAccount, channels: [XCChannel]) async throws {
@@ -311,7 +327,7 @@ private struct FrequencyRoot: View {
         selectedChannel = nil
         categoryFilter = nil
         self.store = store
-        self.catalogue = catalogue
+        self.catalogue = live ? catalogue : orderedCatalogue(catalogue, live: false)
         clock = GuideTime(snapshot: catalogue.snapshot, live: live)
         catalogueGeneration = UUID()
         destination = .channels
@@ -358,6 +374,10 @@ private struct FrequencyRoot: View {
 
     private func resumePreview() {
         guard playing == nil else { return }
+        if orderDraft != nil {
+            playback.stop()
+            return
+        }
         let channel = destination == .channels ? previewChannel : detail?.channel
         if let channel {
             playback.tune(channel, store: store, preview: true)
@@ -384,7 +404,25 @@ private struct FrequencyRoot: View {
     #if !os(tvOS)
     private func handleKeyboard(_ key: FrequencyKey) -> Bool {
         guard !showingSetup else { return false }
+        if savingOrder { return true }
         keyboardInUse = true
+        if let orderDraft {
+            if key == .escape { discardOrder(); return true }
+            guard let current = orderDraft.firstIndex(where: { $0.id == (movingChannel ?? orderSelection) }) else { return true }
+            if key == .activate {
+                movingChannel = movingChannel == nil ? orderDraft[current].id : nil
+                return true
+            }
+            let step = key == .up ? -gridColumns : key == .down ? gridColumns : key == .left ? -1 : 1
+            let next = min(max(0, current + step), orderDraft.count - 1)
+            if let movingChannel {
+                moveChannel(movingChannel, to: orderDraft[next].id, scroll: true)
+            } else {
+                orderSelection = orderDraft[next].id
+                scrollToChannel = orderSelection
+            }
+            return true
+        }
         if playing != nil {
             if key == .escape { playing = nil; return true }
             return false
@@ -460,7 +498,7 @@ private struct FrequencyRoot: View {
                         .focusSection()
                         #endif
                     Group {
-                        if let previewChannel, playing == nil {
+                        if let previewChannel, playing == nil, orderDraft == nil {
                             previewSidebar(previewChannel, compact: false)
                         } else {
                             Color.clear
@@ -471,7 +509,7 @@ private struct FrequencyRoot: View {
             } else {
                 VStack(spacing: 0) {
                     channels(catalogue, margin: margin)
-                    if let previewChannel, playing == nil {
+                    if let previewChannel, playing == nil, orderDraft == nil {
                         previewSidebar(previewChannel, compact: true)
                     }
                 }
@@ -538,74 +576,270 @@ private struct FrequencyRoot: View {
         previewProgramme?.channelID == channel.id ? previewProgramme : nil
     }
 
+    private func orderedCatalogue(_ catalogue: Catalogue, live: Bool) -> Catalogue {
+        let ids = live ? (lineup?.order ?? []).map { "xc:\($0)" }
+            : XCLineupStore.preferences.stringArray(forKey: Self.ukOrderKey) ?? []
+        return Catalogue(channels: catalogue.channels.ordered(by: ids), snapshot: catalogue.snapshot)
+    }
+
+    private func startOrder(_ catalogue: Catalogue, startingAt id: String? = nil) {
+        guard orderDraft == nil, !savingOrder else { return }
+        orderError = nil
+        if let account, lineup == nil {
+            savingOrder = true
+            Task {
+                defer { savingOrder = false }
+                do {
+                    let categories = try await XCClient(account: account).categories()
+                    var recovered = XCLineup(account: account)
+                    recovered.restoreSelection(from: catalogue.channels, categories: categories, legacyCategoryID: account.categoryID)
+                    guard !recovered.groups.isEmpty else {
+                        orderError = "Save your channel list in Source setup before reordering."
+                        return
+                    }
+                    try XCLineupStore.save(recovered)
+                    lineup = recovered
+                    editOrder(catalogue, startingAt: id)
+                } catch {
+                    orderError = error.localizedDescription
+                }
+            }
+        } else {
+            editOrder(catalogue, startingAt: id)
+        }
+    }
+
+    private func editOrder(_ catalogue: Catalogue, startingAt id: String?) {
+        categoryFilter = nil
+        orderDraft = catalogue.channels
+        let start = catalogue.channels.first(where: { $0.id == id }) ?? catalogue.channels.first
+        orderSelection = start?.id
+        playback.stop()
+        #if os(tvOS)
+        channelFocus = start?.id
+        #endif
+    }
+
+    private func discardOrder() {
+        guard !savingOrder else { return }
+        orderDraft = nil
+        movingChannel = nil
+        orderSelection = nil
+        orderError = nil
+        resumePreview()
+    }
+
+    private func moveChannel(_ id: String, to target: String, scroll: Bool = false) {
+        guard id != target, var order = orderDraft,
+              let from = order.firstIndex(where: { $0.id == id }),
+              let to = order.firstIndex(where: { $0.id == target }) else { return }
+        order.insert(order.remove(at: from), at: to)
+        withAnimation(animated) { orderDraft = order }
+        if scroll { scrollToChannel = id }
+    }
+
+    private func saveOrder() {
+        guard let orderDraft, let catalogue, !savingOrder else { return }
+        let ids = orderDraft.map(\.id)
+        guard ids != catalogue.channels.map(\.id) else { discardOrder(); return }
+        savingOrder = true
+        orderError = nil
+        Task {
+            do {
+                if var lineup {
+                    #if !os(tvOS)
+                    let newer = try await XCSetupFolder.shared.newerSetup(than: lineup)
+                    if newer != nil { throw XCLineupError.newerSetup }
+                    #endif
+                    lineup.order = ids.compactMap { Int($0.dropFirst(3)) }
+                    lineup.updatedAt = .now
+                    #if !os(tvOS)
+                    try await XCSetupFolder.shared.write(lineup)
+                    #endif
+                    try XCLineupStore.save(lineup)
+                    self.lineup = lineup
+                } else {
+                    XCLineupStore.preferences.set(ids, forKey: Self.ukOrderKey)
+                }
+                self.catalogue = Catalogue(channels: orderDraft, snapshot: catalogue.snapshot)
+                catalogueGeneration = UUID()
+                savingOrder = false
+                discardOrder()
+            } catch {
+                savingOrder = false
+                orderError = error.localizedDescription
+            }
+        }
+    }
+
     private func channels(_ catalogue: Catalogue, margin: CGFloat) -> some View {
-        let visible = visibleChannels(catalogue)
+        let visible = orderDraft ?? visibleChannels(catalogue)
         let categories = Set(catalogue.channels.map(\.category).filter { !$0.isEmpty }).sorted()
         return ScrollViewReader { reader in
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(catalogue.channels.first?.id.hasPrefix("xc:") == true ? "Provider channels" : "UK channels")
-                        .font(.system(.largeTitle, weight: .bold))
-                        .tracking(-0.8)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 8)
-                    Text(visible.count.formatted())
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(Palette.muted)
-                        .accessibilityLabel("\(visible.count) channels")
-                }
-                if categories.count > 1 {
-                    Picker("Category", selection: $categoryFilter) {
-                        Text("All categories").tag(String?.none)
-                        ForEach(categories, id: \.self) { category in
-                            Text(category).tag(Optional(category))
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(catalogue.channels.first?.id.hasPrefix("xc:") == true ? "Provider channels" : "UK channels")
+                            .font(.system(.largeTitle, weight: .bold))
+                            .tracking(-0.8)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer(minLength: 8)
+                        Text(visible.count.formatted())
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(Palette.muted)
+                            .accessibilityLabel("\(visible.count) channels")
                     }
-                    .pickerStyle(.menu)
-                    .accessibilityIdentifier("channels.category")
-                }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: channelCardWidth), spacing: 9)], spacing: 9) {
-                    ForEach(visible) { channel in
-                        Button {
-                            chooseChannel(channel)
-                        } label: {
-                            HStack(spacing: 9) {
-                                ChannelMark(channel: channel)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(channel.title).font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(Palette.text)
-                                    if !["General", "Undefined"].contains(channel.category) {
-                                        Text(channel.category).font(.caption2)
-                                            .foregroundStyle(Palette.muted)
-                                            .lineLimit(1)
-                                    }
-                                }
-                                .lineLimit(2)
-                                Spacer(minLength: 0)
+                    if orderDraft == nil && categories.count > 1 {
+                        Picker("Category", selection: $categoryFilter) {
+                            Text("All categories").tag(String?.none)
+                            ForEach(categories, id: \.self) { category in
+                                Text(category).tag(Optional(category))
                             }
-                            .frame(maxWidth: .infinity, minHeight: channelCardHeight, alignment: .leading)
                         }
-                        .buttonStyle(ControlStyle(selected: previewChannel?.id == channel.id))
-                        #if os(tvOS)
-                        .focused($channelFocus, equals: channel.id)
-                        #endif
-                        .accessibilityIdentifier("channel.\(channel.id)")
-                        .id(channel.id)
+                        .pickerStyle(.menu)
+                        .accessibilityIdentifier("channels.category")
+                    }
+                    if let orderError {
+                        Text(orderError).foregroundStyle(Palette.muted)
+                    }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: channelCardWidth), spacing: 9)], spacing: 9) {
+                        ForEach(visible) { channel in
+                            channelCard(channel, catalogue: catalogue, visible: visible)
+                                .id(channel.id)
+                        }
+                    }
+                    .onGeometryChange(for: Int.self) { proxy in
+                        max(1, Int((proxy.size.width + 9) / (channelCardWidth + 9)))
+                    } action: { gridColumns = $0 }
+                }
+                .padding(.horizontal, margin)
+                .padding(.vertical, 20)
+            }
+            .accessibilityIdentifier("channels.list")
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HStack {
+                    if orderDraft != nil {
+                        Button("Cancel") { discardOrder() }
+                            .buttonStyle(ControlStyle())
+                            .accessibilityIdentifier("channels.reorder.cancel")
+                        Button("Done") { saveOrder() }
+                            .buttonStyle(ControlStyle(primary: true))
+                            .accessibilityIdentifier("channels.reorder.done")
+                            #if !os(tvOS)
+                            .keyboardShortcut(.return, modifiers: .command)
+                            #endif
+                    } else {
+                        Button("Reorder") { startOrder(catalogue, startingAt: previewChannel?.id) }
+                            .buttonStyle(ControlStyle())
+                            .accessibilityIdentifier("channels.reorder")
+                    }
+                    if savingOrder { ProgressView().tint(Palette.accent) }
+                }
+                #if os(tvOS)
+                .disabled(savingOrder || movingChannel != nil)
+                #else
+                .disabled(savingOrder)
+                #endif
+                .padding(.horizontal, margin)
+                .padding(.vertical, 7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.background)
+            }
+            .onChange(of: scrollToChannel) { _, id in
+                if let id { reader.scrollTo(id); scrollToChannel = nil }
+            }
+        }
+    }
+
+    private func channelCard(_ channel: Channel, catalogue: Catalogue, visible: [Channel]) -> some View {
+        let button = Button {
+            if orderDraft == nil { chooseChannel(channel) }
+            else {
+                #if os(tvOS)
+                movingChannel = movingChannel == nil ? channel.id : nil
+                #endif
+            }
+        } label: {
+            HStack(spacing: 9) {
+                ChannelMark(channel: channel)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(channel.title).font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Palette.text)
+                    if !["General", "Undefined"].contains(channel.category) {
+                        Text(channel.category).font(.caption2)
+                            .foregroundStyle(Palette.muted)
+                            .lineLimit(1)
                     }
                 }
-                .onGeometryChange(for: Int.self) { proxy in
-                    max(1, Int((proxy.size.width + 9) / (channelCardWidth + 9)))
-                } action: { gridColumns = $0 }
+                .lineLimit(2)
+                Spacer(minLength: 0)
+                if orderDraft != nil {
+                    Image(systemName: "line.3.horizontal")
+                        .foregroundStyle(Palette.muted)
+                        .accessibilityHidden(true)
+                }
             }
-            .padding(.horizontal, margin)
-            .padding(.vertical, 20)
+            .frame(maxWidth: .infinity, minHeight: channelCardHeight, alignment: .leading)
         }
-        .accessibilityIdentifier("channels.list")
-                .onChange(of: scrollToChannel) { _, id in
-            if let id { reader.scrollTo(id) }
+        .buttonStyle(ControlStyle(
+            selected: orderDraft == nil ? previewChannel?.id == channel.id : movingChannel == channel.id,
+            keyboardFocus: keyboardInUse && orderDraft != nil && orderSelection == channel.id
+        ))
+        .accessibilityIdentifier("channel.\(channel.id)")
+        #if os(tvOS)
+        .focused($channelFocus, equals: channel.id)
+        .disabled(movingChannel != nil && movingChannel != channel.id)
+        #endif
+
+        #if os(tvOS)
+        return button
+            .disabled(savingOrder)
+            .accessibilityValue(movingChannel == channel.id ? "Picked up" : "")
+            .contextMenu {
+                if orderDraft == nil {
+                    Button("Reorder") { startOrder(catalogue, startingAt: channel.id) }
+                }
+            }
+            .onMoveCommand { direction in
+                guard movingChannel == channel.id else { return }
+                switch direction {
+                case .up: moveChannel(channel, by: -gridColumns, in: visible)
+                case .down: moveChannel(channel, by: gridColumns, in: visible)
+                case .left: moveChannel(channel, by: -1, in: visible)
+                case .right: moveChannel(channel, by: 1, in: visible)
+                @unknown default: break
+                }
+            }
+        #else
+        return Group {
+            if orderDraft != nil {
+                button
+                    .onDrag {
+                        movingChannel = channel.id
+                        return NSItemProvider(object: channel.id as NSString)
+                    }
+                    .onDrop(of: [UTType.text], delegate: ChannelOrderDrop(
+                        target: channel.id, moving: $movingChannel,
+                        move: { moveChannel($0, to: channel.id) }
+                    ))
+                    .accessibilityActions {
+                        Button("Move earlier") { moveChannel(channel, by: -1, in: visible) }
+                        Button("Move later") { moveChannel(channel, by: 1, in: visible) }
+                    }
+            } else {
+                button.contextMenu {
+                    Button("Reorder") { startOrder(catalogue, startingAt: channel.id) }
+                }
+            }
         }
-        }
+        .disabled(savingOrder)
+        #endif
+    }
+
+    private func moveChannel(_ channel: Channel, by step: Int, in order: [Channel]) {
+        guard let index = order.firstIndex(where: { $0.id == channel.id }) else { return }
+        let destination = min(max(0, index + step), order.count - 1)
+        moveChannel(channel.id, to: order[destination].id, scroll: true)
     }
 
     private func details(_ selection: Selection, close: Bool) -> some View {
@@ -693,3 +927,26 @@ private struct FrequencyRoot: View {
             .onDisappear { detailPlayFocused = detail != nil }
     }
 }
+
+
+#if !os(tvOS)
+private struct ChannelOrderDrop: DropDelegate {
+    let target: String
+    @Binding var moving: String?
+    let move: (String) -> Void
+
+    func validateDrop(info: DropInfo) -> Bool { moving != nil }
+
+    func dropEntered(info: DropInfo) {
+        if let moving, moving != target { move(moving) }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        guard moving != nil else { return false }
+        moving = nil
+        return true
+    }
+}
+#endif

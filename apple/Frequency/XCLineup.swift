@@ -32,17 +32,43 @@ struct XCLineup: Codable, Equatable {
         portal == account.portal && username == account.username
     }
 
-    mutating func setGroup(_ group: Group, streams: [Int]) {
+    mutating func restoreSelection(from channels: [Channel], categories: [XCChannelCategory], legacyCategoryID: String?) {
+        let available = Dictionary(grouping: categories, by: \.name)
+        var selections: [String: Group] = [:]
+        var groupIDs: [String] = []
+        var restoredOrder: [Int] = []
+        for channel in channels {
+            guard channel.id.hasPrefix("xc:"), let streamID = Int(channel.id.dropFirst(3)) else { return }
+            let matches = available[channel.category] ?? []
+            let categoryID: String
+            if let legacyCategoryID {
+                categoryID = legacyCategoryID
+            } else if matches.count == 1, let category = matches.first {
+                categoryID = category.id
+            } else if channel.category == "All channels" {
+                categoryID = ""
+            } else {
+                return
+            }
+            if selections[categoryID] == nil {
+                groupIDs.append(categoryID)
+                let name = legacyCategoryID.flatMap { id in categories.first { $0.id == id }?.name } ?? channel.category
+                selections[categoryID] = Group(id: categoryID, name: name, included: [])
+            }
+            selections[categoryID]?.included?.insert(streamID)
+            restoredOrder.append(streamID)
+        }
+        groups = groupIDs.compactMap { selections[$0] }
+        order = restoredOrder
+    }
+
+    mutating func setGroup(_ group: Group) {
         if let index = groups.firstIndex(where: { $0.id == group.id }) {
             if group.included?.isEmpty == true { groups.remove(at: index) }
             else { groups[index] = group }
         } else if group.included?.isEmpty != true {
             groups.append(group)
         }
-        let groupIDs = Set(streams)
-        order.removeAll { id in groupIDs.contains(id) && !group.contains(id) }
-        let existing = Set(order)
-        order.append(contentsOf: streams.filter { group.contains($0) && !existing.contains($0) })
     }
 
     mutating func remove(_ id: Int) {
@@ -111,15 +137,24 @@ enum XCLineupError: LocalizedError {
 
 enum XCLineupStore {
     private static let key = "frequency.xc.lineup"
+    static var preferences: UserDefaults {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--xc-fixture"),
+           let fixture = UserDefaults(suiteName: "wtf.frequency.xc.fixture") {
+            return fixture
+        }
+        #endif
+        return .standard
+    }
 
     static func load(for account: XCAccount) -> XCLineup? {
-        guard let data = UserDefaults.standard.data(forKey: key),
+        guard let data = preferences.data(forKey: key),
               let lineup = try? XCLineup.decode(data), lineup.matches(account) else { return nil }
         return lineup
     }
 
     static func save(_ lineup: XCLineup) throws {
-        UserDefaults.standard.set(try lineup.encoded(), forKey: key)
+        preferences.set(try lineup.encoded(), forKey: key)
     }
 }
 

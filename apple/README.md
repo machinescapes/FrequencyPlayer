@@ -18,8 +18,12 @@ Run **Frequency iOS** for either iPhone or iPad, **Frequency tvOS** for Apple TV
 
 1. Open **Source setup** using the person icon beside **Guide**.
 2. Enter the portal URL exactly as supplied, including a custom port if present, and add your username and password. If your provider requires a specific User-Agent, paste just its value into **User-Agent (optional)**. Frequency uses it for that account's API, guide and playback requests. On Apple TV, use the remote or the Apple TV keyboard prompt on your iPhone.
-3. Select **Sign in**. Choose **Continue over HTTP** if your provider requires plain HTTP. Frequency lists provider categories first. Open one to choose individual channels or use **Add whole category**. You can repeat this for more categories.
-4. Use **Review order** to move or remove channels, then **Save channel list**. **Edit channel list** in Source setup reopens your saved selections. The Channels screen offers a **Category** filter when your list contains multiple provider categories.
+3. Select **Sign in**. Choose **Continue over HTTP** if your provider requires plain HTTP. Use a category's checkbox to enable the whole group, or open its chevron to check individual channels underneath. A dash marks a category with individual choices or exclusions. Use **Enabled only** to find categories you've already selected.
+4. Select **Save channel list**. **Edit channel list** in Source setup reopens the checklist with your saved selections. The Channels screen offers a **Category** filter when your list contains multiple provider categories.
+
+### Reorder channels
+
+Open **Channels** and choose **Reorder**, or hold a channel and choose **Reorder** from its menu. Drag channels into place on iPhone or iPad. On Apple TV, focus a channel, press Select to pick it up, use the arrows to move it, and press Select again to drop it. Choose **Done** to save the order in Channels and Guide. XC setup exports include the new order.
 
 Frequency requests XMLTV separately when the imported channels have EPG IDs, and keeps only matched listings. For a category without EPG IDs, Frequency skips the full XMLTV download. Select a channel to see its short EPG when the provider supplies one.
 
