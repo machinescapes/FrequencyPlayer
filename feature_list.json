@@ -184,11 +184,12 @@
         "check": "./init.sh and pnpm run check passed 73/73 tests with typecheck and lint.",
         "native": "iPhone, iPad, and Apple TV 27.2 simulator flows passed, including preview and full-screen navigation. Mac build passed. AVPlayer reused the active item on promotion in a live HTTPS HLS sample check. See docs/apple-uk-design-review.md and docs/screenshots/frq-06/.",
         "storage": "600 queries per stress fixture. 50,000 and 100,000 stored programme records each returned at most 248 per window. Malformed import preserved the existing database.",
-        "limits": "Design approved. Physical-device frame pacing, Mac interaction, XC setup and guide refresh remain pending."
+        "xc": "iPhone fixture sign-in, HTTP confirmation, saved account, full XMLTV, short EPG, and return to UK passed. macOS probe played the authenticated HTTP HLS fixture.",
+        "limits": "Design approved. The intended XC provider, M3U import, live built-in guide refresh, and physical-device verification remain pending."
       },
       "next_steps": [
         "Read the implementation plan at docs/plans/frq-06-apple-uk-design.md before starting work.",
-        "Continue native XC setup, guide refresh and physical-device verification."
+        "Verify the intended XC account locally, then continue guide refresh, M3U import, and physical-device verification."
       ]
     }
   ]

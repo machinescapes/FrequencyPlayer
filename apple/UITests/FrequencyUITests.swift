@@ -4,6 +4,55 @@ import UIKit
 #endif
 
 final class FrequencyUITests: XCTestCase {
+    #if os(iOS)
+    @MainActor
+    func testXCProviderSignInAndGuide() async throws {
+        let portal = "http://127.0.0.1:44187"
+        let url = try XCTUnwrap(URL(string: portal + "/player_api.php"))
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 2
+        guard (try? await URLSession.shared.data(for: request)) != nil else {
+            throw XCTSkip("Start the local XC fixture server to run this test.")
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["--offline-review", "--xc-fixture"]
+        app.launch()
+        let setup = app.buttons["nav.source"]
+        XCTAssertTrue(setup.waitForExistence(timeout: 8))
+        setup.tap()
+        let portalField = app.textFields["xc.portal"]
+        XCTAssertTrue(portalField.waitForExistence(timeout: 5))
+        portalField.tap()
+        portalField.typeText(portal)
+        let username = app.textFields["xc.username"]
+        username.tap()
+        username.typeText("demo")
+        let password = app.secureTextFields["xc.password"]
+        password.tap()
+        password.typeText("demo-pass")
+        app.buttons["xc.submit"].tap()
+        let approval = app.alerts.buttons.matching(identifier: "xc.confirmHTTP").firstMatch
+        XCTAssertTrue(approval.waitForExistence(timeout: 5))
+        approval.tap()
+        XCTAssertTrue(app.staticTexts["Provider channels"].waitForExistence(timeout: 10))
+        let channel = app.buttons["channel.xc:910"]
+        XCTAssertTrue(channel.exists)
+        channel.tap()
+        XCTAssertTrue(app.staticTexts["XC Evening News & Weather"].waitForExistence(timeout: 5))
+        capture("xc-provider-and-guide")
+        app.buttons["channel.xc:911"].tap()
+        XCTAssertTrue(app.staticTexts["XC Now and Next"].waitForExistence(timeout: 6))
+
+        app.terminate()
+        app.launchArguments = ["--xc-fixture"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Provider channels"].waitForExistence(timeout: 8))
+        app.buttons["nav.source"].tap()
+        app.buttons["xc.useUK"].tap()
+        XCTAssertTrue(app.staticTexts["UK channels"].waitForExistence(timeout: 8))
+    }
+    #endif
+
     @MainActor
     func testChannelPreviewAndFullScreen() {
         let app = XCUIApplication()

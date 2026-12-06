@@ -9,6 +9,7 @@ settings:
     SWIFT_VERSION: "5.0"
     GENERATE_INFOPLIST_FILE: YES
     INFOPLIST_KEY_CFBundleDisplayName: Frequency
+    INFOPLIST_FILE: Frequency-Private.plist
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
 targetTemplates:

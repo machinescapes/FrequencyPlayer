@@ -2,36 +2,36 @@
 
 ## Verified Now
 
-- What is currently working: The approved UK SwiftUI build previews a channel on Apple TV focus or first touch, then opens it full screen on Select or a second tap. Returning restores the channel preview. Built-in playback uses compatible HTTPS HLS candidates.
-- What verification actually ran: `./init.sh` and `pnpm run check` passed 73/73. iPhone and Apple TV 27.2 simulator UI suites passed, plus the iPad channel-preview test and macOS build. An AVPlayer probe using Apple's HLS sample verified advancing playback, muting, promotion in place, and cancellation.
+- What is currently working: The native private build opens Source setup from the person icon beside Guide. It accepts one XC portal account per device, confirms before using plain HTTP, loads live channels and XMLTV, and uses the short EPG for selected channels without current listings. Use UK channels removes the saved sign-in.
+- What verification actually ran: `./init.sh` and `pnpm run check` passed 73/73. iOS and tvOS simulator builds and Mac build passed. The focused iPhone XC UI test verified HTTP confirmation, provider XMLTV, short EPG, Keychain restore after relaunch, and return to the bundled UK list. CLI XCProbe authenticated, rejected an invalid login, retained cached guide data on failure, and played credentialed HTTP HLS. GuideProbe stayed at 248 returned programme records at both 50K and 100K stored.
 
 ## Changed This Session
 
-- Code or behavior added: Apple TV channel sidebar, compact touch preview, full-screen channel view, and the shared AVPlayer session with debounced muted preview.
-- Infrastructure or harness changes: SQLite stores stream candidates by channel. UI tests cover changing the preview without opening playback, opening the same channel full screen, and returning to the preview. Screenshot captured in `docs/screenshots/frq-06/tvos-channel-sidebar.png`.
+- Code or behavior added: Native XC setup, Keychain persistence, portal-scoped request redirects, on-disk provider catalogue and XMLTV, and XC playback URLs generated from saved credentials when tuning.
+- Infrastructure or harness changes: Local XC fixture server, standalone probe, iPhone UI sign-in test, screenshots, and private transport settings in the platform plists.
 
 ## Broken Or Unverified
 
-- Known defect: The previous Mac UI test runner timed out in system automation mode. Latest Mac build passed.
-- Unverified path: User's intended XC feed, plain HTTP, provider headers and formats, live guide refresh, and physical-device frame pacing.
-- Risk for the next session: Preserve the user's uncommitted AGENTS.md edits. Device signing remains unavailable on this host.
+- Known defect: macOS UI test automation previously timed out on this host. The latest Mac target built successfully.
+- Unverified path: User's intended portal, physical devices, native M3U import, provider-specific playback formats, built-in Freeview refresh, and background XC refresh.
+- Risk for the next session: Private native targets use a broad transport exception because provider hosts are user-configured. The UI explicitly confirms plain HTTP before sending sign-in credentials. Preserve the user's uncommitted AGENTS.md edits.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: FRQ-06 live integration following design approval.
-- Why it is next: The user wants to enter and verify their own XC feed.
-- What counts as passing: Provider playlist and EPG import, real playback on an authorized source, and refresh without exceeding the guide's memory window.
-- What must not change during that step: Keep first-tap or focus preview, full-screen promotion, and return position stable. Keep the web baseline clean.
+- Highest-priority unfinished feature: FRQ-06 native IPTV, with the user's intended XC provider as the next acceptance case.
+- Why it is next: The source setup is implemented and can now be exercised locally with their account.
+- What counts as passing: The user enters their portal details in the app and verifies channel loading, guide coverage, and representative streams. Complete remaining native source and refresh work separately.
+- What must not change during that step: Keep the web baseline clean, preserve the SQLite window's memory bounds, and keep real credentials out of repository and diagnostic files.
 
 ## Commands
 
 - Startup: `./init.sh`; native project `cd apple && xcodegen generate`.
-- Verification: `pnpm run check` and the iOS/tvOS UI test schemes in `apple/project.yml`.
-- Focused debug command: `xcodebuild -project apple/Frequency.xcodeproj -scheme 'Frequency tvOS' -destination 'platform=tvOS Simulator,name=Apple TV 4K (4th generation) (at 1080p)' -parallel-testing-enabled NO test`.
+- Verification: `pnpm run check`; build all native schemes; start `node apple/Scripts/xc-fixture.mjs` for the iOS XC UI case and XCProbe commands in `apple/README.md`.
+- Focused debug command: `xcodebuild -project apple/Frequency.xcodeproj -scheme 'Frequency iOS' -only-testing:'Frequency iOS UI Tests/FrequencyUITests/testXCProviderSignInAndGuide' test`.
 
 ## Session Log
 
-- Design approval recorded. Web baseline and final web check passed 73/73.
-- Fixed the tvOS focus path from the Channels tab after adding the sidebar. Final iPhone and tvOS suites passed 2/2 each, iPad selection passed 1/1, macOS build passed.
-- Live AVPlayer sample probe passed preview, promotion without restart, and tune cancellation.
-- Commit 162f971 adds preview-first touch and Apple TV browsing with shared full-screen playback. No remote changes.
+- Verified correct GitHub login and approved FRQ-06 branch. Web baseline and final web check passed 73/73.
+- iPhone XC UI test initially encountered duplicate accessibility nodes on the simulator HTTP alert; selector fixed and focused test passed. Apple TV suite passed 2/2; Mac build passed.
+- XCProbe passed authenticated HTTP HLS playback and cached guide retention. GuideProbe passed 50K/100K cases with unchanged result bounds.
+- Final iPhone simulator suite passed 3/3 in a single run, including re-launch with the saved account and return to the bundled UK list.

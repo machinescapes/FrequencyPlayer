@@ -58,9 +58,123 @@ enum GuideError: LocalizedError {
 
 actor GuideStore {
     private let fixture: URL?
+    private let account: XCAccount?
+    private var lastShortGuide: (channelID: String, fetched: Date, programmes: [Programme])?
 
-    init(fixture: URL? = Bundle.main.url(forResource: "UK", withExtension: "sqlite")) {
+    init(fixture: URL? = Bundle.main.url(forResource: "UK", withExtension: "sqlite"), account: XCAccount? = nil) {
         self.fixture = fixture
+        self.account = account
+    }
+
+    static func provider(for account: XCAccount) throws -> GuideStore {
+        let directory = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask,
+                                                    appropriateFor: nil, create: true)
+            .appendingPathComponent("Frequency", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return GuideStore(fixture: directory.appendingPathComponent("xc-\(account.cacheKey).sqlite"), account: account)
+    }
+
+    func installProvider(channels: [XCChannel], guide: URL?) throws {
+        guard let fixture, account != nil else { throw XCError.invalidResponse }
+        try Task.checkCancellation()
+        let staging = fixture.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".sqlite")
+        defer { try? FileManager.default.removeItem(at: staging) }
+        try buildProvider(at: staging, channels: channels, guide: guide, previous: fixture)
+        try Task.checkCancellation()
+        if FileManager.default.fileExists(atPath: fixture.path) {
+            _ = try FileManager.default.replaceItemAt(fixture, withItemAt: staging)
+        } else {
+            try FileManager.default.moveItem(at: staging, to: fixture)
+        }
+    }
+
+    private func buildProvider(at url: URL, channels: [XCChannel], guide: URL?, previous: URL) throws {
+        var connection: OpaquePointer?
+        let status = sqlite3_open_v2(url.path, &connection, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil)
+        defer { sqlite3_close(connection) }
+        guard status == SQLITE_OK, let db = connection else { throw XCError.invalidResponse }
+        try execute(db, """
+            CREATE TABLE metadata(key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+            CREATE TABLE channel(ordinal INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL,
+                                 title TEXT NOT NULL, category TEXT NOT NULL, guide_id TEXT);
+            CREATE TABLE programme(source TEXT NOT NULL, channel TEXT NOT NULL, start INTEGER NOT NULL,
+                                   end INTEGER NOT NULL, title TEXT NOT NULL, summary TEXT NOT NULL,
+                                   PRIMARY KEY(source, channel, start)) WITHOUT ROWID;
+            BEGIN;
+            """)
+        let insertChannel = try prepare(db, "INSERT INTO channel VALUES (?, ?, ?, '', ?)")
+        defer { sqlite3_finalize(insertChannel) }
+        for (index, channel) in channels.enumerated() {
+            try Task.checkCancellation()
+            sqlite3_bind_int64(insertChannel, 1, Int64(index))
+            bind("xc:\(channel.id)", to: insertChannel, at: 2)
+            bind(channel.name, to: insertChannel, at: 3)
+            bind(channel.guideID, to: insertChannel, at: 4)
+            try run(insertChannel)
+        }
+        let snapshot = Int64(Date.now.timeIntervalSince1970)
+        try execute(db, "INSERT INTO metadata VALUES ('snapshot', \(snapshot))")
+        if let guide {
+            try execute(db, "SAVEPOINT guide")
+            do {
+                let listing = try prepare(db, "INSERT OR IGNORE INTO programme VALUES ('xc', ?, ?, ?, ?, ?)")
+                defer { sqlite3_finalize(listing) }
+                let parser = XCGuideParser(channels: Set(channels.compactMap(\.guideID))) { programme in
+                    self.bind(programme.channel, to: listing, at: 1)
+                    sqlite3_bind_int64(listing, 2, programme.start)
+                    sqlite3_bind_int64(listing, 3, programme.end)
+                    self.bind(programme.title, to: listing, at: 4)
+                    self.bind(programme.summary, to: listing, at: 5)
+                    try self.run(listing)
+                }
+                try parser.parse(guide)
+                try execute(db, "RELEASE guide; COMMIT;")
+                return
+            } catch {
+                try Task.checkCancellation()
+                try execute(db, "ROLLBACK TO guide; RELEASE guide;")
+            }
+        }
+        if FileManager.default.fileExists(atPath: previous.path) {
+            let attach = try prepare(db, "ATTACH DATABASE ? AS previous")
+            defer { sqlite3_finalize(attach) }
+            bind(previous.path, to: attach, at: 1)
+            try run(attach)
+            try execute(db, "INSERT INTO programme SELECT * FROM previous.programme")
+        }
+        try execute(db, "COMMIT")
+    }
+
+    private func execute(_ db: OpaquePointer, _ sql: String) throws {
+        guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else {
+            throw GuideError.database("Frequency could not save the provider guide.")
+        }
+    }
+
+    private func prepare(_ db: OpaquePointer, _ sql: String) throws -> OpaquePointer {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
+            throw GuideError.database("Frequency could not write the provider guide.")
+        }
+        return statement
+    }
+
+    private func bind(_ value: String?, to statement: OpaquePointer, at index: Int32) {
+        if let value {
+            value.withCString {
+                _ = sqlite3_bind_text(statement, index, $0, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            }
+        } else {
+            sqlite3_bind_null(statement, index)
+        }
+    }
+
+    private func run(_ statement: OpaquePointer) throws {
+        guard sqlite3_step(statement) == SQLITE_DONE else {
+            throw GuideError.database("Frequency could not import the provider data.")
+        }
+        sqlite3_reset(statement)
+        sqlite3_clear_bindings(statement)
     }
 
     func catalogue() throws -> Catalogue {
@@ -84,12 +198,30 @@ actor GuideStore {
     }
 
     func streams(for channelID: String) throws -> [URL] {
-        try withDatabase { db in
+        if let account, channelID.hasPrefix("xc:"), let id = Int(channelID.dropFirst(3)) {
+            return account.streamURLs(id: id)
+        }
+        return try withDatabase { db in
             try query(db, "SELECT url FROM channel_stream WHERE channel_id = ? ORDER BY priority",
                       textBinding: channelID) { row in
                 URL(string: text(row, 0))
             }.compactMap { $0 }
         }
+    }
+
+    func previewListings(for channel: Channel, now: Int64) async throws -> [Programme] {
+        let window = GuideWindow(rows: channel.ordinal..<(channel.ordinal + 1), start: now, end: now + 21600)
+        let cached = try listings(in: window)[channel.id] ?? []
+        guard !cached.contains(where: { $0.start <= now && now < $0.end }), let account,
+              channel.id.hasPrefix("xc:"), let streamID = Int(channel.id.dropFirst(3)) else { return cached }
+        if let recent = lastShortGuide, recent.channelID == channel.id, Date.now.timeIntervalSince(recent.fetched) < 300 {
+            return recent.programmes
+        }
+        try await Task.sleep(for: .milliseconds(400))
+        let short = try await XCClient(account: account).shortGuide(channelID: channel.id, streamID: streamID)
+        try Task.checkCancellation()
+        lastShortGuide = (channel.id, .now, short)
+        return short.isEmpty ? cached : short
     }
 
     func listings(in window: GuideWindow) throws -> [String: [Programme]] {
@@ -99,7 +231,7 @@ actor GuideStore {
                 SELECT c.id, p.start, p.end, p.title, p.summary
                 FROM channel c
                 JOIN programme p
-                  ON p.source = 'freeview' AND p.channel = c.guide_id
+                  ON p.source = '\(account == nil ? "freeview" : "xc")' AND p.channel = c.guide_id
                 WHERE c.ordinal >= ? AND c.ordinal < ? AND p.start < ? AND p.end > ?
                 ORDER BY c.ordinal, p.start
                 """, bindings: [Int64(window.rows.lowerBound), Int64(window.rows.upperBound),
@@ -164,12 +296,12 @@ struct GuideTime {
     let end: Int64
     let now: Int64
 
-    init(snapshot: Int64, current: Date = .now) {
+    init(snapshot: Int64, current: Date = .now, live: Bool = false) {
         let liveClock = Int64(current.timeIntervalSince1970)
         // Keep the frozen review build useful after its sample week has passed.
         // Replay its captured date using the review device's current UK time of day.
         let demoClock: Int64
-        if abs(liveClock - snapshot) < 86400 {
+        if live || abs(liveClock - snapshot) < 86400 {
             demoClock = liveClock
         } else {
             var calendar = Calendar(identifier: .gregorian)

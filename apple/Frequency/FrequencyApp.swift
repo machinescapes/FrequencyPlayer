@@ -27,6 +27,9 @@ private struct FrequencyRoot: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var store = GuideStore()
+    @State private var account: XCAccount?
+    @State private var showingSetup = false
+    @State private var catalogueGeneration = UUID()
     @State private var catalogue: Catalogue?
     @State private var clock: GuideTime?
     @State private var failure: String?
@@ -34,6 +37,7 @@ private struct FrequencyRoot: View {
     @State private var selectedChannel: Channel?
     @State private var previewChannel: Channel?
     @State private var previewProgramme: Programme?
+    @State private var previewNext: Programme?
     @State private var playback = ChannelPlayback()
     @FocusState private var channelFocus: String?
     @State private var detail: Selection?
@@ -57,6 +61,7 @@ private struct FrequencyRoot: View {
                         Rectangle().fill(Palette.border).frame(height: 1)
                         HStack(spacing: 0) {
                             browser(catalogue: catalogue, clock: clock, margin: margin)
+                                .id(catalogueGeneration)
                             if wide && destination == .guide, let detail {
                                 Rectangle().fill(Palette.border).frame(width: 1)
                                 details(detail, close: true)
@@ -99,6 +104,9 @@ private struct FrequencyRoot: View {
         .animation(animated, value: detail)
         .animation(animated, value: playing)
         .animation(animated, value: previewChannel != nil)
+        .sheet(isPresented: $showingSetup) {
+            XCSetup(account: account, connect: connectProvider, useUK: useBundledChannels)
+        }
         .onDisappear { playback.stop() }
         .onChange(of: playing) { _, selection in
             if let selection {
@@ -113,12 +121,21 @@ private struct FrequencyRoot: View {
         .onChange(of: destination) { _, _ in resumePreview() }
         .task(id: previewChannel?.id) {
             previewProgramme = nil
+            previewNext = nil
             guard let channel = previewChannel, let clock else { return }
             resumePreview()
-            let window = GuideWindow(rows: channel.ordinal..<(channel.ordinal + 1),
-                                     start: clock.now, end: clock.now + 1)
-            guard let listings = try? await store.listings(in: window), !Task.isCancelled else { return }
-            previewProgramme = listings[channel.id]?.first
+            guard let listings = try? await store.previewListings(for: channel, now: clock.now),
+                  !Task.isCancelled else { return }
+            previewProgramme = listings.first { $0.start <= clock.now && $0.end > clock.now }
+            previewNext = listings.first { $0.start > clock.now }
+        }
+        .task(id: detail?.channel.id) {
+            guard let selection = detail, selection.programme == nil, let clock else { return }
+            guard let listings = try? await store.previewListings(for: selection.channel, now: clock.now),
+                  !Task.isCancelled else { return }
+            if let current = listings.first(where: { $0.start <= clock.now && $0.end > clock.now }) {
+                detail = Selection(channel: selection.channel, programme: current)
+            }
         }
         #if os(tvOS)
         .onChange(of: channelFocus) { _, id in
@@ -136,6 +153,15 @@ private struct FrequencyRoot: View {
                 catalogue = result
             } catch {
                 failure = error.localizedDescription
+            }
+            guard !ProcessInfo.processInfo.arguments.contains("--offline-review"),
+                  let saved = try? XCKeychain.load() else { return }
+            account = saved
+            if let provider = try? GuideStore.provider(for: saved),
+               let cached = try? await provider.catalogue() {
+                activate(provider, catalogue: cached, live: true)
+            } else {
+                try? await connectProvider(saved)
             }
         }
         #if os(tvOS)
@@ -179,10 +205,55 @@ private struct FrequencyRoot: View {
                 .accessibilityIdentifier("nav.guide")
                 .focused($guideTabFocused)
                 .accessibilityAddTraits(destination == .guide ? .isSelected : [])
+            Button { showingSetup = true } label: {
+                Image(systemName: "person.crop.circle")
+                    .accessibilityLabel("Source setup")
+            }
+            .buttonStyle(ControlStyle())
+            .accessibilityIdentifier("nav.source")
         }
         .padding(.horizontal, margin)
         .padding(.top, 9)
         .padding(.bottom, 12)
+    }
+
+    private func connectProvider(_ credentials: XCAccount) async throws {
+        let client = XCClient(account: credentials)
+        let channels = try await client.channels()
+        let guide = try? await client.downloadGuide()
+        defer { if let guide { try? FileManager.default.removeItem(at: guide) } }
+        try Task.checkCancellation()
+        let provider = try GuideStore.provider(for: credentials)
+        try await provider.installProvider(channels: channels, guide: guide)
+        let result = try await provider.catalogue()
+        try XCKeychain.save(credentials)
+        account = credentials
+        activate(provider, catalogue: result, live: true)
+    }
+
+    private func useBundledChannels() throws {
+        try XCKeychain.remove()
+        account = nil
+        Task {
+            let builtIn = GuideStore()
+            if let result = try? await builtIn.catalogue() {
+                activate(builtIn, catalogue: result, live: false)
+            }
+        }
+    }
+
+    private func activate(_ store: GuideStore, catalogue: Catalogue, live: Bool) {
+        playback.stop()
+        detail = nil
+        playing = nil
+        previewChannel = nil
+        previewProgramme = nil
+        selectedChannel = nil
+        self.store = store
+        self.catalogue = catalogue
+        clock = GuideTime(snapshot: catalogue.snapshot, live: live)
+        catalogueGeneration = UUID()
+        destination = .channels
     }
 
     private func browser(catalogue: Catalogue, clock: GuideTime, margin: CGFloat) -> some View {
@@ -301,6 +372,12 @@ private struct FrequencyRoot: View {
                     .foregroundStyle(Palette.muted)
                     .lineLimit(2)
             }
+            if let previewNext, previewNext.channelID == channel.id {
+                Text("Next  \(previewNext.title)")
+                    .font(.caption)
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
+            }
         }
         return Group {
             if compact {
@@ -330,7 +407,7 @@ private struct FrequencyRoot: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("UK channels")
+                    Text(catalogue.channels.first?.id.hasPrefix("xc:") == true ? "Provider channels" : "UK channels")
                         .font(.system(.largeTitle, weight: .bold))
                         .tracking(-0.8)
                         .accessibilityAddTraits(.isHeader)

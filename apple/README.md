@@ -2,7 +2,7 @@
 
 Frequency opens the UK channel list and a frozen Freeview guide. On touch, tap a channel once to preview it, then tap the same channel again to watch full screen. On Apple TV, arrow navigation updates the sidebar and Select opens full screen. Previews are muted. Use Guide to browse programmes and select **Watch channel** from the details. **Now** returns the timeline to the review clock. The snapshot replays the current UK time of day on its captured date after the live listings have expired.
 
-## Run the design build
+## Run the private build
 
 Requirements include Xcode, XcodeGen, and iOS 18, iPadOS 18, tvOS 18, or macOS 15 and later.
 
@@ -13,6 +13,22 @@ open Frequency.xcodeproj
 ```
 
 Run **Frequency iOS** for either iPhone or iPad, **Frequency tvOS** for Apple TV, and **Frequency macOS** for Mac. The schemes include UI tests for the channel list, guide, programme details, and preview. To open directly into the guide, add `--guide` to the scheme's launch arguments.
+
+## Sign in to an XC provider
+
+1. Open **Source setup** using the person icon beside **Guide**.
+2. Enter the portal URL exactly as supplied, including a custom port if present, and add your username and password. On Apple TV, use the remote or the Apple TV keyboard prompt on your iPhone.
+3. Select **Sign in**. Choose **Continue over HTTP** if your provider requires plain HTTP. Frequency loads the provider's live channels and XMLTV guide. Selected channels can show the provider's short EPG when full listings are unavailable.
+
+Frequency saves one XC account per device in Keychain. **Use UK channels** removes that saved sign-in and returns to the bundled list. Sign in again to reload the provider channels and guide. The private targets allow plain HTTP for compatibility after in-app confirmation. A public distribution build needs its own transport policy. User-entered credentials are required only in the app.
+
+For a local integration check, run `node apple/Scripts/xc-fixture.mjs` in one terminal and run the iOS `testXCProviderSignInAndGuide` test. The fixture accepts the test-only account `demo` / `demo-pass` at `http://127.0.0.1:44187`. The standalone probe also verifies live playback and persistence of an existing guide through a failed refresh:
+
+```sh
+mkdir -p apple/.build/review
+xcrun swiftc -parse-as-library apple/Frequency/{XCProvider,XCGuide,GuideStore,ChannelPlayback,Theme}.swift apple/Scripts/XCProbe.swift -lsqlite3 -o apple/.build/review/XCProbe
+apple/.build/review/XCProbe
+```
 
 ## Review and profiling
 
@@ -34,7 +50,7 @@ To run the storage probe with 50,000 and 100,000 stored programmes, use:
 mkdir -p apple/.build/review
 python3 apple/Scripts/make-fixture.py --stress 50000 --output apple/.build/review/stress-50k.sqlite
 python3 apple/Scripts/make-fixture.py --stress 100000 --output apple/.build/review/stress-100k.sqlite
-xcrun swiftc -O -parse-as-library apple/Frequency/GuideStore.swift apple/Scripts/GuideProbe.swift -lsqlite3 -o apple/.build/review/GuideProbe
+xcrun swiftc -O -parse-as-library apple/Frequency/{GuideStore,XCProvider,XCGuide}.swift apple/Scripts/GuideProbe.swift -lsqlite3 -o apple/.build/review/GuideProbe
 apple/.build/review/GuideProbe apple/Fixture/UK.sqlite apple/.build/review/stress-50k.sqlite apple/.build/review/stress-100k.sqlite
 ```
 
