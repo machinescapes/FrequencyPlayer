@@ -1,0 +1,27 @@
+# Frequency for Apple Platforms (FRQ-06)
+
+## Context
+
+Approve a runnable UK-only SwiftUI design before integrating the user's private IPTV feed. The user approved implementation of the staged plan on 2026-12-05 and reserved a separate approval for the design.
+
+## What Gets Built
+
+- Native Channels, Guide, programme details and placeholder player on iPhone, iPad, Apple TV and Mac.
+- A frozen UK catalogue and Freeview guide in SQLite. Load only the visible guide window plus an adjacent screen, and keep scrolling and memory use measurable.
+- Screenshots and motion evidence per layout, with a runnable build.
+
+## Implementation Steps
+
+1. Generate the SQLite fixture from the existing UK M3U and Freeview JSON. Stream programme records into a staging database and publish after successful validation.
+2. Build shared SwiftUI views and adapt navigation to touch, remote, and keyboard. Preserve selection, time and scroll when switching views or opening the player.
+3. Profile repeated scrolls and view transitions using the UK fixture and a generated 500-channel / 50,000-programme fixture. Request design approval at this milestone.
+4. After design approval, connect the GitHub Pages Freeview guide, XC full and short EPG, M3U/XMLTV imports, and AVPlayer with a VLCKit fallback if required. Validate the user's intended provider locally. Release privately for iPhone, iPad and Apple TV before macOS.
+
+## Critical Files
+
+- `apple/` contains the native application, UK fixture and build tools.
+- `public/tv/default.m3u` and the published `epg/tv.json` supply the fixture.
+
+## Verification
+
+Run `./init.sh` for the existing web baseline. Build all native targets and verify the golden path, missing-guide behavior, focus preservation, time-window querying, and memory bounds. Record runtime evidence and any device checks still pending before requesting design approval.

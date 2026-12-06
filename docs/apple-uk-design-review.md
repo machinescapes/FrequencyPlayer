@@ -1,0 +1,24 @@
+# Frequency UK design review
+
+The SwiftUI build uses 297 grouped UK channels and a frozen Freeview guide. The snapshot contains 48,965 programme records, with listings matched to 55 channels. The first rows feature familiar UK channels, followed by the rest of the catalogue.
+
+| Layout | Review evidence |
+| --- | --- |
+| iPhone | [Guide](screenshots/frq-06/iphone-guide.png) and [player preview](screenshots/frq-06/iphone-player.png) |
+| iPad | [Guide](screenshots/frq-06/ipad-guide.png) and [programme details](screenshots/frq-06/ipad-details.png) |
+| Apple TV | [Channels](screenshots/frq-06/tvos-channels.png) and [guide with remote focus](screenshots/frq-06/tvos-guide-remote.png) |
+| Mac | [Guide in the running app](screenshots/frq-06/mac-guide.png) |
+
+Local recordings from the simulator runs are under `apple/.build/review/`. Open the [native build guide](../apple/README.md) to run the app and try the flow yourself.
+
+## Verification
+
+- iPhone 18 Pro, iPad Pro 11-inch, and Apple TV 4K on the 27.2 simulators passed the channel list, guide, details, player preview and return flow. The mobile tests scroll the guide in both axes. The tvOS test uses the simulated Siri Remote to navigate rows and time slots.
+- The native macOS build launched and rendered the guide in a resizable window. The XCTest runner timed out enabling macOS automation mode, so the Mac navigation flow still needs hands-on verification.
+- The optimized SQLite probe ran 600 queries at each fixture size. The 50,000- and 100,000-programme datasets each returned at most 248 records for the same buffered window. Query p95 was 1.81 ms and 2.11 ms, respectively. Late process footprint varied by 16 KiB and 0 KiB, respectively. These figures measure the guide store on this Mac.
+- Instruments reported that the Animation Hitches template does not support the simulator. Verify full-app frame time and memory on the oldest supported physical device before signing off performance.
+- The web baseline passed typecheck, lint and all 73 tests.
+
+## Review decision
+
+Check the mobile timeline and Now/Next view, the iPad and Mac layouts, the Apple TV focus treatment, and the return from the player preview. Approve the design before integrating live playback, XC sign-in, or guide refresh.

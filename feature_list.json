@@ -167,6 +167,29 @@
       "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/13",
       "github_pr": 14,
       "github_pr_url": "https://github.com/machinescapes/FrequencyPlayer/pull/14"
+    },
+    {
+      "id": "frq-06-apple-uk-design",
+      "title": "FRQ-06 Frequency for Apple platforms",
+      "status": "in_progress",
+      "type": "feature",
+      "plan": "docs/plans/frq-06-apple-uk-design.md",
+      "plan_status": "approved",
+      "summary": "Build and review the UK-only SwiftUI design with a disk-backed programme guide before enabling live IPTV.",
+      "summary_of_intent": "I would like to get the design confirmed first so maybe it can be mocked up with the channel list and epg before implementing it full.",
+      "scope": [
+        "apple \u2014 SwiftUI prototype, UK fixture, guide queries and verification"
+      ],
+      "verification": {
+        "check": "./init.sh and pnpm run check passed 73/73 tests with typecheck and lint.",
+        "native": "iPhone, iPad, and Apple TV 27.2 simulator UI flows passed. Native Mac guide launched and rendered. See docs/apple-uk-design-review.md and docs/screenshots/frq-06/.",
+        "storage": "600 queries per stress fixture. 50,000 and 100,000 stored programme records each returned at most 248 per window. Malformed import preserved the existing database.",
+        "limits": "Physical-device frame pacing, Mac interaction and design approval remain pending."
+      },
+      "next_steps": [
+        "Read the implementation plan at docs/plans/frq-06-apple-uk-design.md before starting work.",
+        "Review the UK design before implementing live sources."
+      ]
     }
   ]
 }

@@ -2,6 +2,10 @@
 
 A dark, touch-friendly radio listening room built with **Remix 3 SPA APIs**. Uses `remix@3.0.0` and lazily loaded `hls.js` for browsers without native HLS. No React, Vite, UI framework or external fonts.
 
+## Native Apple design review
+
+The UK-only SwiftUI prototype uses the existing channel catalogue and a frozen, disk-backed Freeview guide. See the [native build and verification instructions](apple/README.md).
+
 ## Run
 
 Node **24.3+** is needed only to install dependencies and build the static site. The deployed app runs entirely in the browser from GitHub Pages; it has no application server or runtime backend.
