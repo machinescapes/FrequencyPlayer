@@ -39,3 +39,4 @@
 - User reported an incompatible XC response and suggested a provider-specific User-Agent. Began adding an account-level override shared by portal requests and playback, with separate response diagnostics. ./init.sh passed 73/73 before changes.
 - XCProbe passed User-Agent enforcement on sign-in, channel list, XMLTV, HLS manifest and segment. It also verified the channel-action-only and wrapped/keyed JSON cases, legacy profile decoding, rejection of multiline headers, and sanitized web-page/playlist/redirect errors. Native Mac and tvOS builds passed.
 - Final User-Agent verification passed: iPhone 3/3, Apple TV 2/2, Mac build and web 73/73. The provider’s exact User-Agent and real portal behavior remain unverified.
+- Commit 9fe4076 adds the XC User-Agent override, more tolerant response parsing, and stage-specific diagnostics. No remote changes.
