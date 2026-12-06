@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import OSLog
 import Security
 
 struct XCAccount: Codable, Equatable, Sendable {
@@ -7,6 +8,7 @@ struct XCAccount: Codable, Equatable, Sendable {
     let username: String
     let password: String
     let userAgent: String?
+    private(set) var categoryID: String?
 
     var usesHTTP: Bool { portal.scheme == "http" }
 
@@ -42,6 +44,12 @@ struct XCAccount: Codable, Equatable, Sendable {
         }
     }
 
+    func selectingCategory(_ id: String?) -> XCAccount {
+        var selected = self
+        selected.categoryID = id
+        return selected
+    }
+
     private static let allowedComponent = CharacterSet(charactersIn:
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
 
@@ -70,13 +78,14 @@ struct XCAccount: Codable, Equatable, Sendable {
     }
 
     var cacheKey: String {
-        SHA256.hash(data: Data("\(portal.absoluteString)\n\(username)".utf8))
+        let suffix = categoryID.map { "\n\($0)" } ?? ""
+        return SHA256.hash(data: Data("\(portal.absoluteString)\n\(username)\(suffix)".utf8))
             .map { String(format: "%02x", $0) }.joined()
     }
 }
 
 enum XCRequestStage: String {
-    case signIn = "sign-in", channels = "live channel", guide = "guide"
+    case signIn = "sign-in", channels = "live channel", categories = "channel category", guide = "guide"
 }
 
 enum XCResponseIssue: Equatable {
@@ -89,6 +98,8 @@ enum XCError: LocalizedError {
     case network(XCRequestStage)
     case http(XCRequestStage, Int)
     case redirect(XCRequestStage)
+    case selectCategory([XCChannelCategory])
+    case noCategories
 
     var errorDescription: String? {
         switch self {
@@ -99,6 +110,8 @@ enum XCError: LocalizedError {
         case .noChannels: "This provider returned no live TV channels."
         case .keychain: "Frequency could not access the saved sign-in."
         case .invalidGuide: "The provider did not return a usable XMLTV guide."
+        case .selectCategory: "The full channel list is too large. Choose a category to load."
+        case .noCategories: "The provider did not return any live channel categories."
         case .network(let stage): "Could not complete the XC \(stage.rawValue) request. Check the portal address and your connection."
         case .http(let stage, 403): "The XC \(stage.rawValue) request was denied (HTTP 403). Check whether your provider requires a specific User-Agent."
         case .http(let stage, let status): "The XC \(stage.rawValue) request returned HTTP \(status). Check the portal address, scheme, and port."
@@ -227,25 +240,100 @@ private struct XCChannelList: Decodable {
     }
 }
 
+struct XCChannelCategory: Decodable, Equatable, Identifiable, Sendable {
+    let id: String
+    let name: String
+
+    private enum Keys: String, CodingKey { case id = "category_id", name = "category_name" }
+
+    init(from decoder: Decoder) throws {
+        guard let item = try? decoder.container(keyedBy: Keys.self) else {
+            id = ""
+            name = ""
+            return
+        }
+        id = ((try? item.decode(String.self, forKey: .id))
+            ?? (try? item.decode(Int.self, forKey: .id)).map(String.init) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        name = (try? item.decode(String.self, forKey: .name))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    var isUK: Bool {
+        let words = Set(name.uppercased().split(whereSeparator: { !$0.isLetter }))
+        return !words.isDisjoint(with: ["UK", "GB", "ENGLAND", "SCOTLAND", "WALES", "BRITISH"])
+            || name.localizedCaseInsensitiveContains("United Kingdom")
+            || name.localizedCaseInsensitiveContains("Northern Ireland")
+    }
+}
+
+private struct XCCategoryList: Decodable {
+    let rows: [XCChannelCategory]
+    enum Keys: String, CodingKey { case data, categories, live = "live_categories" }
+
+    init(from decoder: Decoder) throws {
+        if let list = try? decoder.singleValueContainer().decode([XCChannelCategory].self) {
+            rows = list
+            return
+        }
+        let object = try decoder.container(keyedBy: Keys.self)
+        for key in [Keys.data, .categories, .live] {
+            if let list = try? object.decode([XCChannelCategory].self, forKey: key) {
+                rows = list
+                return
+            }
+        }
+        throw XCError.response(.categories, .unexpectedData)
+    }
+}
+
 struct XCClient {
+    private static let log = Logger(subsystem: "wtf.frequency", category: "XC")
     let account: XCAccount
 
-    func channels() async throws -> [XCChannel] {
+    func authenticate() async throws {
         do {
             let auth: XCAuthentication = try await decode("player_api.php", stage: .signIn, parameters: [])
             guard auth.accepted else { throw XCError.rejected }
+            Self.log.notice("XC account accepted")
         } catch XCError.response(.signIn, .unexpectedData), XCError.response(.signIn, .webPage),
                 XCError.response(.signIn, .empty), XCError.http(.signIn, 404), XCError.http(.signIn, 405) {
             // Some XC gateways implement explicit actions without the account-information response.
+            Self.log.notice("XC account response unavailable; attempting the live channel action")
         }
-        let response: XCChannelList = try await decode(
-            "player_api.php", stage: .channels, parameters: [URLQueryItem(name: "action", value: "get_live_streams")]
-        )
+    }
+
+    func channels() async throws -> [XCChannel] {
+        try await authenticate()
+        var parameters = [URLQueryItem(name: "action", value: "get_live_streams")]
+        if let id = account.categoryID { parameters.append(URLQueryItem(name: "category_id", value: id)) }
+        let response: XCChannelList
+        do {
+            response = try await decode("player_api.php", stage: .channels, parameters: parameters)
+        } catch XCError.response(.channels, .tooLarge) where account.categoryID == nil {
+            throw XCError.selectCategory(try await categories())
+        }
         var seen = Set<Int>()
         let live = response.rows.filter { $0.id > 0 && !$0.name.isEmpty && seen.insert($0.id).inserted }
         guard !live.isEmpty else { throw XCError.noChannels }
-        guard live.count <= 20_000 else { throw XCError.response(.channels, .tooLarge) }
+        if live.count > 20_000 {
+            if account.categoryID == nil { throw XCError.selectCategory(try await categories()) }
+            throw XCError.response(.channels, .tooLarge)
+        }
+        Self.log.notice("XC live channels accepted: \(live.count, privacy: .public)")
         return live
+    }
+
+    func categories() async throws -> [XCChannelCategory] {
+        let response: XCCategoryList = try await decode("player_api.php", stage: .categories,
+            parameters: [URLQueryItem(name: "action", value: "get_live_categories")])
+        var seen = Set<String>()
+        let categories = response.rows.filter { !$0.id.isEmpty && !$0.name.isEmpty && seen.insert($0.id).inserted }
+        guard !categories.isEmpty else { throw XCError.noCategories }
+        Self.log.notice("XC live categories accepted: \(categories.count, privacy: .public)")
+        return categories.sorted {
+            if $0.isUK != $1.isUK { return $0.isUK }
+            return $0.name.localizedStandardCompare($1.name) == .orderedAscending
+        }
     }
 
     func downloadGuide() async throws -> URL {
@@ -278,6 +366,7 @@ struct XCClient {
                 .lowercased()
             if prefix.hasPrefix("#extm3u") { throw XCError.response(stage, .playlist) }
             if prefix.hasPrefix("<") { throw XCError.response(stage, .webPage) }
+            Self.log.notice("XC \(stage.rawValue, privacy: .public) response could not be decoded")
             throw XCError.response(stage, .unexpectedData)
         }
     }
@@ -294,13 +383,17 @@ struct XCClient {
         do {
             var request = URLRequest(url: url)
             if let userAgent = account.userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
+            let agent = account.userAgent == nil ? "default" : "custom"
+            Self.log.notice("XC \(stage.rawValue, privacy: .public) request started, \(agent, privacy: .public) User-Agent")
             let (location, response) = try await session.download(for: request)
             guard let http = response as? HTTPURLResponse else { throw XCError.response(stage, .unexpectedData) }
+            Self.log.notice("XC \(stage.rawValue, privacy: .public) received HTTP \(http.statusCode, privacy: .public)")
             if http.statusCode == 401 { throw XCError.rejected }
             if (300..<400).contains(http.statusCode) { throw XCError.redirect(stage) }
             guard http.statusCode == 200 else { throw XCError.http(stage, http.statusCode) }
             let size = try location.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
             guard size > 0 else { throw XCError.response(stage, .empty) }
+            Self.log.notice("XC \(stage.rawValue, privacy: .public) response size: \(size, privacy: .public) bytes")
             guard size <= limit else { throw XCError.response(stage, .tooLarge) }
             let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try FileManager.default.moveItem(at: location, to: copy)
@@ -309,6 +402,8 @@ struct XCClient {
             throw error
         } catch {
             try Task.checkCancellation()
+            // Underlying URL errors can include the full credential-bearing request URL.
+            Self.log.notice("XC \(stage.rawValue, privacy: .public) transport failed, code \((error as NSError).code, privacy: .public)")
             throw XCError.network(stage)
         }
     }

@@ -37,6 +37,10 @@ final class FrequencyUITests: XCTestCase {
         let approval = app.alerts.buttons.matching(identifier: "xc.confirmHTTP").firstMatch
         XCTAssertTrue(approval.waitForExistence(timeout: 5))
         approval.tap()
+        let category = app.buttons["xc.category.200"]
+        XCTAssertTrue(category.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["Provider channels"].exists)
+        category.tap()
         XCTAssertTrue(app.staticTexts["Provider channels"].waitForExistence(timeout: 10))
         let channel = app.buttons["channel.xc:910"]
         XCTAssertTrue(channel.exists)

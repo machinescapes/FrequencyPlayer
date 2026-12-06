@@ -55,6 +55,23 @@ struct XCProbe {
             fatalError("A redirect to a different address was followed")
         } catch XCError.redirect(.signIn) {}
 
+        let large = try client("/large")
+        try await large.authenticate()
+        let categories = try await large.categories()
+        precondition(categories.map(\.id) == ["200", "100"])
+        let groupedAccount = large.account.selectingCategory(categories[0].id)
+        let restricted = try await XCClient(account: groupedAccount).channels()
+        precondition(restricted.map(\.id) == [910])
+        let decoded = try JSONDecoder().decode(XCAccount.self, from: JSONEncoder().encode(groupedAccount))
+        precondition(decoded.categoryID == "200" && decoded.cacheKey != large.account.cacheKey)
+        do {
+            _ = try await large.channels()
+            fatalError("An oversized full lineup was imported")
+        } catch XCError.selectCategory(let available) {
+            precondition(available == categories)
+        }
+        print("Loaded categories before the large lineup, imported only the UK group, and retained the category selection.")
+
         let account = try XCAccount(portal: portal + "/agent", username: "demo", password: "demo-pass",
                                     userAgent: "Frequency Fixture Client/1.0")
         let provider = XCClient(account: account)

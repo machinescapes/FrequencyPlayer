@@ -154,14 +154,21 @@ private struct FrequencyRoot: View {
             } catch {
                 failure = error.localizedDescription
             }
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--xc-live-debug") {
+                showingSetup = true
+            }
+            #endif
             guard !ProcessInfo.processInfo.arguments.contains("--offline-review"),
                   let saved = try? XCKeychain.load() else { return }
             account = saved
             if let provider = try? GuideStore.provider(for: saved),
                let cached = try? await provider.catalogue() {
                 activate(provider, catalogue: cached, live: true)
-            } else {
+            } else if saved.categoryID != nil {
                 try? await connectProvider(saved)
+            } else {
+                showingSetup = true
             }
         }
         #if os(tvOS)

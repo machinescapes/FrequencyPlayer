@@ -9,7 +9,7 @@ const timestamp = seconds => new Date(seconds * 1000).toISOString().replace(/[^0
 createServer((request, response) => {
   const url = new URL(request.url, 'http://localhost')
   const action = url.searchParams.get('action')
-  const [, mode, endpoint] = url.pathname.match(/^\/(agent|action-only|web|playlist|invalid-streams|redirect)(\/.*)$/) ?? []
+  const [, mode, endpoint] = url.pathname.match(/^\/(agent|action-only|web|playlist|invalid-streams|redirect|large)(\/.*)$/) ?? []
   const path = endpoint ?? url.pathname
   const send = (status, type, content) => response.writeHead(status, { 'Content-Type': type }).end(content)
   const json = value => send(200, 'application/json', JSON.stringify(value))
@@ -22,11 +22,21 @@ createServer((request, response) => {
   if (mode === 'redirect') return response.writeHead(302, { Location: 'https://example.invalid/player_api.php' }).end()
   if (path === '/player_api.php' && !authenticated) return json({ user_info: { auth: 0 } })
   if (mode === 'action-only' && !action) return send(200, 'text/html', '<html>Provider landing page</html>')
+  if (path === '/player_api.php' && action === 'get_live_categories') {
+    return json([
+      { category_id: 100, category_name: 'France' },
+      { category_id: '200', category_name: 'UK | Entertainment' }
+    ])
+  }
   if (path === '/player_api.php' && action === 'get_live_streams') {
     const channels = [
       { stream_id: '910', name: 'XC Fixture One', epg_channel_id: 'xc.fixture.one' },
       { stream_id: 911, name: 'XC Fixture Two', epg_channel_id: null }
     ]
+    if (mode === 'large') {
+      if (url.searchParams.get('category_id') === '200') return json([channels[0]])
+      return send(200, 'application/json', Buffer.alloc(30_000_001, 32))
+    }
     if (mode === 'invalid-streams') return json({ user_info: { auth: 1 } })
     if (mode === 'action-only') return json({ data: [channels[0], null, channels[1]] })
     if (mode === 'agent') return json({ 910: channels[0], 911: channels[1] })
