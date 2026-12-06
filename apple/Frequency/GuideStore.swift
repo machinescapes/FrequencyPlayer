@@ -44,6 +44,11 @@ struct GuideWindow: Equatable, Sendable {
     let end: Int64
 }
 
+struct ChannelStream: Sendable {
+    let url: URL
+    var userAgent: String? = nil
+}
+
 enum GuideError: LocalizedError {
     case missingFixture
     case database(String)
@@ -197,15 +202,15 @@ actor GuideStore {
         }
     }
 
-    func streams(for channelID: String) throws -> [URL] {
+    func streams(for channelID: String) throws -> [ChannelStream] {
         if let account, channelID.hasPrefix("xc:"), let id = Int(channelID.dropFirst(3)) {
-            return account.streamURLs(id: id)
+            return account.streamURLs(id: id).map { ChannelStream(url: $0, userAgent: account.userAgent) }
         }
         return try withDatabase { db in
             try query(db, "SELECT url FROM channel_stream WHERE channel_id = ? ORDER BY priority",
                       textBinding: channelID) { row in
                 URL(string: text(row, 0))
-            }.compactMap { $0 }
+            }.compactMap { $0 }.map { ChannelStream(url: $0) }
         }
     }
 

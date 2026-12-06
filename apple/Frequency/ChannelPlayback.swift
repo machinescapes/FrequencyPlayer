@@ -20,7 +20,7 @@ final class ChannelPlayback {
     @ObservationIgnored private var status: NSKeyValueObservation?
     @ObservationIgnored private var playbackFailure: (any NSObjectProtocol)?
     @ObservationIgnored private var timeout: Task<Void, Never>?
-    @ObservationIgnored private var sources: ArraySlice<URL> = []
+    @ObservationIgnored private var sources: ArraySlice<ChannelStream> = []
 
     func tune(_ channel: Channel, store: GuideStore, preview: Bool) {
         player.isMuted = preview
@@ -70,13 +70,14 @@ final class ChannelPlayback {
 
     private func tryNextSource() {
         resetItem()
-        guard let url = sources.popFirst() else {
+        guard let stream = sources.popFirst() else {
             state = .unavailable
             return
         }
 
         state = .connecting
-        let item = AVPlayerItem(url: url)
+        let options = stream.userAgent.map { [AVURLAssetHTTPUserAgentKey: $0] }
+        let item = AVPlayerItem(asset: AVURLAsset(url: stream.url, options: options))
         player.replaceCurrentItem(with: item)
         status = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             Task { @MainActor in

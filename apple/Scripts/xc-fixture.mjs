@@ -9,34 +9,49 @@ const timestamp = seconds => new Date(seconds * 1000).toISOString().replace(/[^0
 createServer((request, response) => {
   const url = new URL(request.url, 'http://localhost')
   const action = url.searchParams.get('action')
+  const [, mode, endpoint] = url.pathname.match(/^\/(agent|action-only|web|playlist|invalid-streams|redirect)(\/.*)$/) ?? []
+  const path = endpoint ?? url.pathname
   const send = (status, type, content) => response.writeHead(status, { 'Content-Type': type }).end(content)
   const json = value => send(200, 'application/json', JSON.stringify(value))
   const authenticated = url.searchParams.get('username') === 'demo' && url.searchParams.get('password') === 'demo-pass'
-  if (url.pathname === '/player_api.php' && !authenticated) return json({ user_info: { auth: 0 } })
-  if (url.pathname === '/player_api.php' && action === 'get_live_streams') {
-    return json([
+  if (mode === 'agent' && request.headers['user-agent'] !== 'Frequency Fixture Client/1.0') {
+    return send(403, 'text/plain', 'User-Agent required')
+  }
+  if (mode === 'web') return send(200, 'text/html', '<html>Provider landing page</html>')
+  if (mode === 'playlist') return send(200, 'text/plain', '#EXTM3U\n')
+  if (mode === 'redirect') return response.writeHead(302, { Location: 'https://example.invalid/player_api.php' }).end()
+  if (path === '/player_api.php' && !authenticated) return json({ user_info: { auth: 0 } })
+  if (mode === 'action-only' && !action) return send(200, 'text/html', '<html>Provider landing page</html>')
+  if (path === '/player_api.php' && action === 'get_live_streams') {
+    const channels = [
       { stream_id: '910', name: 'XC Fixture One', epg_channel_id: 'xc.fixture.one' },
       { stream_id: 911, name: 'XC Fixture Two', epg_channel_id: null }
-    ])
+    ]
+    if (mode === 'invalid-streams') return json({ user_info: { auth: 1 } })
+    if (mode === 'action-only') return json({ data: [channels[0], null, channels[1]] })
+    if (mode === 'agent') return json({ 910: channels[0], 911: channels[1] })
+    return json(channels)
   }
-  if (url.pathname === '/player_api.php' && action === 'get_short_epg') {
+  if (path === '/player_api.php' && action === 'get_short_epg') {
     return json({ epg_listings: [{
       start_timestamp: String(now - 600), stop_timestamp: String(now + 600),
       title: Buffer.from('XC Now and Next').toString('base64')
     }] })
   }
-  if (url.pathname === '/player_api.php') return json({ user_info: { auth: '1', status: 'Active' } })
-  if (url.pathname === '/xmltv.php' && authenticated) {
+  if (path === '/player_api.php' && mode === 'agent') return json({ auth: 'TRUE', status: ' active ' })
+  if (path === '/player_api.php') return json({ user_info: { auth: '1', status: 'Active' } })
+  if (path === '/xmltv.php' && authenticated) {
     return send(200, 'application/xml', `<?xml version="1.0"?>
 <tv><channel id="xc.fixture.one"><display-name>XC Fixture One</display-name></channel>
 <programme channel="xc.fixture.one" start="${timestamp(now - 900)}" stop="${timestamp(now + 1800)}">
 <title>XC Evening News &amp; Weather</title><desc>A test listing from the provider.</desc></programme>
 </tv>`)
   }
-  if (/^\/live\/demo\/demo-pass\/91[01]\.m3u8$/.test(url.pathname)) {
+  if (/^\/live\/demo\/demo-pass\/91[01]\.m3u8$/.test(path)) {
+    const segment = mode === 'agent' ? '/agent/fixture.ts' : '/fixture.ts'
     return send(200, 'application/vnd.apple.mpegurl',
-      '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:10,\n/fixture.ts\n#EXT-X-ENDLIST\n')
+      `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:10,\n${segment}\n#EXT-X-ENDLIST\n`)
   }
-  if (url.pathname === '/fixture.ts') return send(200, 'video/mp2t', sample)
+  if (path === '/fixture.ts') return send(200, 'video/mp2t', sample)
   return send(404, 'text/plain', 'Not found')
 }).listen(port, '127.0.0.1', () => process.stdout.write(`XC fixture listening on port ${port}\n`))

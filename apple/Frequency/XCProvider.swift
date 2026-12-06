@@ -6,11 +6,13 @@ struct XCAccount: Codable, Equatable, Sendable {
     let portal: URL
     let username: String
     let password: String
+    let userAgent: String?
 
     var usesHTTP: Bool { portal.scheme == "http" }
 
-    init(portal value: String, username: String, password: String) throws {
+    init(portal value: String, username: String, password: String, userAgent: String? = nil) throws {
         let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let username = username.trimmingCharacters(in: .whitespacesAndNewlines)
         let candidate = value.contains("://") ? value : "https://\(value)"
         guard !value.isEmpty, !username.isEmpty, !password.isEmpty,
               var components = URLComponents(string: candidate),
@@ -30,6 +32,14 @@ struct XCAccount: Codable, Equatable, Sendable {
         self.portal = portal
         self.username = username
         self.password = password
+        let agent = userAgent?.trimmingCharacters(in: .whitespaces)
+        if let agent, !agent.isEmpty {
+            guard agent.utf8.count <= 512,
+                  agent.utf8.allSatisfy({ (32...126).contains($0) }) else { throw XCError.invalidUserAgent }
+            self.userAgent = agent
+        } else {
+            self.userAgent = nil
+        }
     }
 
     private static let allowedComponent = CharacterSet(charactersIn:
@@ -65,18 +75,39 @@ struct XCAccount: Codable, Equatable, Sendable {
     }
 }
 
+enum XCRequestStage: String {
+    case signIn = "sign-in", channels = "live channel", guide = "guide"
+}
+
+enum XCResponseIssue: Equatable {
+    case webPage, playlist, unexpectedData, empty, tooLarge
+}
+
 enum XCError: LocalizedError {
-    case invalidAccount, rejected, unreachable, invalidResponse, noChannels, keychain, invalidGuide
+    case invalidAccount, invalidUserAgent, rejected, invalidResponse, noChannels, keychain, invalidGuide
+    case response(XCRequestStage, XCResponseIssue)
+    case network(XCRequestStage)
+    case http(XCRequestStage, Int)
+    case redirect(XCRequestStage)
 
     var errorDescription: String? {
         switch self {
         case .invalidAccount: "Enter the portal address, username, and password."
+        case .invalidUserAgent: "Enter a single line of up to 512 plain-text characters for the User-Agent."
         case .rejected: "The provider rejected these credentials or the account is inactive."
-        case .unreachable: "Could not reach the portal. Check its address and your connection."
-        case .invalidResponse: "The server did not return a compatible XC response."
+        case .invalidResponse: "Frequency could not prepare the provider data."
         case .noChannels: "This provider returned no live TV channels."
         case .keychain: "Frequency could not access the saved sign-in."
         case .invalidGuide: "The provider did not return a usable XMLTV guide."
+        case .network(let stage): "Could not complete the XC \(stage.rawValue) request. Check the portal address and your connection."
+        case .http(let stage, 403): "The XC \(stage.rawValue) request was denied (HTTP 403). Check whether your provider requires a specific User-Agent."
+        case .http(let stage, let status): "The XC \(stage.rawValue) request returned HTTP \(status). Check the portal address, scheme, and port."
+        case .redirect(let stage): "The XC \(stage.rawValue) request redirected outside the configured portal. Enter the exact XC portal address supplied by your provider."
+        case .response(let stage, .webPage): "The XC \(stage.rawValue) request returned a web page. Check the portal address, port, and any required User-Agent."
+        case .response(let stage, .playlist): "The XC \(stage.rawValue) request returned an M3U playlist. Use the XC portal address supplied by the provider."
+        case .response(let stage, .unexpectedData): "The XC \(stage.rawValue) request returned an unrecognized response."
+        case .response(let stage, .empty): "The XC \(stage.rawValue) request returned an empty response."
+        case .response(let stage, .tooLarge): "The XC \(stage.rawValue) response is too large to import."
         }
     }
 }
@@ -129,12 +160,20 @@ private struct XCAuthentication: Decodable {
     private enum Keys: String, CodingKey { case userInfo = "user_info", auth, status }
     init(from decoder: Decoder) throws {
         let response = try decoder.container(keyedBy: Keys.self)
-        let user = try response.nestedContainer(keyedBy: Keys.self, forKey: .userInfo)
-        let auth = (try? user.decode(Int.self, forKey: .auth)) == 1
-            || (try? user.decode(String.self, forKey: .auth)) == "1"
-            || (try? user.decode(Bool.self, forKey: .auth)) == true
-        let status = (try? user.decode(String.self, forKey: .status))?.lowercased()
-        accepted = auth && (status == nil || status == "active")
+        let user = (try? response.nestedContainer(keyedBy: Keys.self, forKey: .userInfo)) ?? response
+        let flag = (try? user.decode(String.self, forKey: .auth))?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let status = (try? user.decode(String.self, forKey: .status))?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let status, ["banned", "blocked", "disabled", "expired", "inactive"].contains(status) {
+            accepted = false
+        } else if let auth = try? user.decode(Bool.self, forKey: .auth) {
+            accepted = auth
+        } else if let auth = try? user.decode(Int.self, forKey: .auth) {
+            accepted = auth == 1
+        } else if let flag, ["0", "1", "false", "true"].contains(flag) {
+            accepted = ["1", "true"].contains(flag)
+        } else {
+            throw XCError.response(.signIn, .unexpectedData)
+        }
     }
 }
 
@@ -148,7 +187,12 @@ struct XCChannel: Decodable, Sendable {
     }
 
     init(from decoder: Decoder) throws {
-        let item = try decoder.container(keyedBy: Keys.self)
+        guard let item = try? decoder.container(keyedBy: Keys.self) else {
+            id = 0
+            name = ""
+            guideID = nil
+            return
+        }
         id = (try? item.decode(Int.self, forKey: .id))
             ?? (try? item.decode(String.self, forKey: .id)).flatMap(Int.init) ?? 0
         name = (try? item.decode(String.self, forKey: .name))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -157,28 +201,59 @@ struct XCChannel: Decodable, Sendable {
     }
 }
 
+private struct XCChannelList: Decodable {
+    let rows: [XCChannel]
+
+    enum Keys: String, CodingKey { case data, streams, liveStreams = "live_streams" }
+
+    init(from decoder: Decoder) throws {
+        if let list = try? decoder.singleValueContainer().decode([XCChannel].self) {
+            rows = list
+            return
+        }
+        if let list = try? decoder.singleValueContainer().decode([String: XCChannel].self),
+           !list.isEmpty, list.keys.allSatisfy({ Int($0) != nil }) {
+            rows = list.values.sorted { $0.id < $1.id }
+            return
+        }
+        let object = try decoder.container(keyedBy: Keys.self)
+        for key in [Keys.data, .streams, .liveStreams] {
+            if let list = try? object.decode([XCChannel].self, forKey: key) {
+                rows = list
+                return
+            }
+        }
+        throw XCError.response(.channels, .unexpectedData)
+    }
+}
+
 struct XCClient {
     let account: XCAccount
 
     func channels() async throws -> [XCChannel] {
-        let auth: XCAuthentication = try await decode("player_api.php", parameters: [])
-        guard auth.accepted else { throw XCError.rejected }
-        let rows: [XCChannel] = try await decode(
-            "player_api.php", parameters: [URLQueryItem(name: "action", value: "get_live_streams")]
+        do {
+            let auth: XCAuthentication = try await decode("player_api.php", stage: .signIn, parameters: [])
+            guard auth.accepted else { throw XCError.rejected }
+        } catch XCError.response(.signIn, .unexpectedData), XCError.response(.signIn, .webPage),
+                XCError.response(.signIn, .empty), XCError.http(.signIn, 404), XCError.http(.signIn, 405) {
+            // Some XC gateways implement explicit actions without the account-information response.
+        }
+        let response: XCChannelList = try await decode(
+            "player_api.php", stage: .channels, parameters: [URLQueryItem(name: "action", value: "get_live_streams")]
         )
         var seen = Set<Int>()
-        let live = rows.filter { $0.id > 0 && !$0.name.isEmpty && seen.insert($0.id).inserted }
+        let live = response.rows.filter { $0.id > 0 && !$0.name.isEmpty && seen.insert($0.id).inserted }
         guard !live.isEmpty else { throw XCError.noChannels }
-        guard live.count <= 20_000 else { throw XCError.invalidResponse }
+        guard live.count <= 20_000 else { throw XCError.response(.channels, .tooLarge) }
         return live
     }
 
     func downloadGuide() async throws -> URL {
-        try await download("xmltv.php", parameters: [], limit: 100_000_000)
+        try await download("xmltv.php", stage: .guide, parameters: [], limit: 100_000_000)
     }
 
     func shortGuide(channelID: String, streamID: Int) async throws -> [Programme] {
-        let response: XCShortGuide = try await decode("player_api.php", parameters: [
+        let response: XCShortGuide = try await decode("player_api.php", stage: .guide, parameters: [
             URLQueryItem(name: "action", value: "get_short_epg"),
             URLQueryItem(name: "stream_id", value: String(streamID)),
             URLQueryItem(name: "limit", value: "4")
@@ -190,17 +265,24 @@ struct XCClient {
         }.sorted { $0.start < $1.start }
     }
 
-    private func decode<T: Decodable>(_ endpoint: String, parameters: [URLQueryItem]) async throws -> T {
-        let file = try await download(endpoint, parameters: parameters, limit: 30_000_000)
+    private func decode<T: Decodable>(_ endpoint: String, stage: XCRequestStage, parameters: [URLQueryItem]) async throws -> T {
+        let file = try await download(endpoint, stage: stage, parameters: parameters, limit: 30_000_000)
         defer { try? FileManager.default.removeItem(at: file) }
+        let data = try Data(contentsOf: file, options: .mappedIfSafe)
         do {
-            return try JSONDecoder().decode(T.self, from: Data(contentsOf: file, options: .mappedIfSafe))
+            return try JSONDecoder().decode(T.self, from: data)
         } catch {
-            throw XCError.invalidResponse
+            // Identify formats by their prefix without recording any content or credential-bearing URL.
+            let prefix = String(decoding: data.prefix(2048), as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
+                .lowercased()
+            if prefix.hasPrefix("#extm3u") { throw XCError.response(stage, .playlist) }
+            if prefix.hasPrefix("<") { throw XCError.response(stage, .webPage) }
+            throw XCError.response(stage, .unexpectedData)
         }
     }
 
-    private func download(_ endpoint: String, parameters: [URLQueryItem], limit: Int) async throws -> URL {
+    private func download(_ endpoint: String, stage: XCRequestStage, parameters: [URLQueryItem], limit: Int) async throws -> URL {
         guard let url = account.endpoint(endpoint, parameters: parameters) else { throw XCError.invalidAccount }
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil
@@ -210,12 +292,16 @@ struct XCClient {
         let session = URLSession(configuration: config, delegate: SamePortalRedirects(origin: account.portal), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         do {
-            let (location, response) = try await session.download(from: url)
-            guard let http = response as? HTTPURLResponse else { throw XCError.invalidResponse }
-            if [401, 403].contains(http.statusCode) { throw XCError.rejected }
-            guard http.statusCode == 200 else { throw XCError.unreachable }
+            var request = URLRequest(url: url)
+            if let userAgent = account.userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
+            let (location, response) = try await session.download(for: request)
+            guard let http = response as? HTTPURLResponse else { throw XCError.response(stage, .unexpectedData) }
+            if http.statusCode == 401 { throw XCError.rejected }
+            if (300..<400).contains(http.statusCode) { throw XCError.redirect(stage) }
+            guard http.statusCode == 200 else { throw XCError.http(stage, http.statusCode) }
             let size = try location.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            guard (1...limit).contains(size) else { throw XCError.invalidResponse }
+            guard size > 0 else { throw XCError.response(stage, .empty) }
+            guard size <= limit else { throw XCError.response(stage, .tooLarge) }
             let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try FileManager.default.moveItem(at: location, to: copy)
             return copy
@@ -223,7 +309,7 @@ struct XCClient {
             throw error
         } catch {
             try Task.checkCancellation()
-            throw XCError.unreachable
+            throw XCError.network(stage)
         }
     }
 }

@@ -23,13 +23,16 @@ final class FrequencyUITests: XCTestCase {
         let portalField = app.textFields["xc.portal"]
         XCTAssertTrue(portalField.waitForExistence(timeout: 5))
         portalField.tap()
-        portalField.typeText(portal)
+        portalField.typeText(portal + "/agent")
         let username = app.textFields["xc.username"]
         username.tap()
         username.typeText("demo")
         let password = app.secureTextFields["xc.password"]
         password.tap()
         password.typeText("demo-pass")
+        let agent = app.textFields["xc.userAgent"]
+        agent.tap()
+        agent.typeText("Frequency Fixture Client/1.0")
         app.buttons["xc.submit"].tap()
         let approval = app.alerts.buttons.matching(identifier: "xc.confirmHTTP").firstMatch
         XCTAssertTrue(approval.waitForExistence(timeout: 5))
@@ -48,6 +51,7 @@ final class FrequencyUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Provider channels"].waitForExistence(timeout: 8))
         app.buttons["nav.source"].tap()
+        XCTAssertEqual(app.textFields["xc.userAgent"].value as? String, "Frequency Fixture Client/1.0")
         app.buttons["xc.useUK"].tap()
         XCTAssertTrue(app.staticTexts["UK channels"].waitForExistence(timeout: 8))
     }

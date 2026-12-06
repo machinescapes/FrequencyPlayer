@@ -9,6 +9,7 @@ struct XCSetup: View {
     @State private var portal = ""
     @State private var username = ""
     @State private var password = ""
+    @State private var userAgent = ""
     @State private var failure: String?
     @State private var pending: XCAccount?
     @State private var confirmHTTP = false
@@ -28,6 +29,9 @@ struct XCSetup: View {
                 field("Portal URL", name: "xc.portal") { TextField("https://provider.example:443", text: $portal) }
                 field("Username", name: "xc.username") { TextField("Username", text: $username) }
                 field("Password", name: "xc.password") { SecureField("Password", text: $password) }
+                field("User-Agent (optional)", name: "xc.userAgent") {
+                    TextField("Provider’s required User-Agent", text: $userAgent)
+                }
                 if let failure {
                     Text(failure)
                         .foregroundStyle(Palette.muted)
@@ -67,6 +71,7 @@ struct XCSetup: View {
             portal = account?.portal.absoluteString ?? ""
             username = account?.username ?? ""
             password = account?.password ?? ""
+            userAgent = account?.userAgent ?? ""
         }
         .alert("Use an HTTP portal?", isPresented: $confirmHTTP) {
             Button("Continue over HTTP") {
@@ -97,7 +102,8 @@ struct XCSetup: View {
     private func submit() {
         failure = nil
         do {
-            let candidate = try XCAccount(portal: portal, username: username, password: password)
+            let candidate = try XCAccount(portal: portal, username: username, password: password,
+                                          userAgent: userAgent)
             if candidate.usesHTTP {
                 pending = candidate
                 confirmHTTP = true
@@ -105,7 +111,7 @@ struct XCSetup: View {
                 start(candidate)
             }
         } catch {
-            failure = XCError.invalidAccount.localizedDescription
+            failure = (error as? XCError)?.localizedDescription ?? XCError.invalidAccount.localizedDescription
         }
     }
 

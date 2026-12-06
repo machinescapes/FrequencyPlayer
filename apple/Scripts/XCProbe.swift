@@ -19,7 +19,44 @@ struct XCProbe {
         precondition(escaped.streamURLs(id: 1).first?.absoluteString.contains("/iptv/live/user%2Bname/%2F%2B%26%23/1.m3u8") == true)
         precondition(!SamePortalRedirects(origin: escaped.portal).allows(URL(string: "https://example.org")!))
 
-        let account = try XCAccount(portal: portal, username: "demo", password: "demo-pass")
+        let oldAccount = try JSONDecoder().decode(
+            XCAccount.self, from: Data(#"{"portal":"http://127.0.0.1:44187","username":"demo","password":"demo-pass"}"#.utf8))
+        precondition(oldAccount.userAgent == nil)
+        do {
+            _ = try XCAccount(portal: portal, username: "demo", password: "demo-pass", userAgent: "Demo\nInvalid")
+            fatalError("A multiline User-Agent was accepted")
+        } catch XCError.invalidUserAgent {}
+
+        func client(_ path: String, userAgent: String? = nil) throws -> XCClient {
+            try XCClient(account: XCAccount(portal: portal + path, username: "demo", password: "demo-pass",
+                                            userAgent: userAgent))
+        }
+        let standard = try await client("").channels()
+        let wrapped = try await client("/action-only").channels()
+        precondition(standard.map(\.id) == wrapped.map(\.id))
+        do {
+            _ = try await client("/agent").channels()
+            fatalError("The fixture accepted the wrong User-Agent")
+        } catch XCError.http(.signIn, 403) {}
+        do {
+            _ = try await client("/web").channels()
+            fatalError("A web page was accepted as a channel list")
+        } catch XCError.response(.channels, .webPage) {}
+        do {
+            _ = try await client("/playlist").channels()
+            fatalError("An M3U playlist was accepted as XC")
+        } catch XCError.response(.signIn, .playlist) {}
+        do {
+            _ = try await client("/invalid-streams").channels()
+            fatalError("A JSON response with no channel list was accepted")
+        } catch XCError.response(.channels, .unexpectedData) {}
+        do {
+            _ = try await client("/redirect").channels()
+            fatalError("A redirect to a different address was followed")
+        } catch XCError.redirect(.signIn) {}
+
+        let account = try XCAccount(portal: portal + "/agent", username: "demo", password: "demo-pass",
+                                    userAgent: "Frequency Fixture Client/1.0")
         let provider = XCClient(account: account)
         let channels = try await provider.channels()
         let guide = try await provider.downloadGuide()
@@ -50,7 +87,7 @@ struct XCProbe {
         playback.tune(first, store: store, preview: false)
         precondition(playback.player.currentItem === initial && !playback.player.isMuted)
         playback.stop()
-        print("Played the credentialed HTTP HLS fixture and promoted it to full screen in place.")
+        print("The configured User-Agent passed portal, manifest and segment checks. Playback advanced and promoted in place.")
     }
 
     static func unwrap<T>(_ value: T?) throws -> T {
