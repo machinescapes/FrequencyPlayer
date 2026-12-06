@@ -35,3 +35,4 @@
 - iPhone XC UI test initially encountered duplicate accessibility nodes on the simulator HTTP alert; selector fixed and focused test passed. Apple TV suite passed 2/2; Mac build passed.
 - XCProbe passed authenticated HTTP HLS playback and cached guide retention. GuideProbe passed 50K/100K cases with unchanged result bounds.
 - Final iPhone simulator suite passed 3/3 in a single run, including re-launch with the saved account and return to the bundled UK list.
+- Commit c4c5b22 adds XC sign-in, Keychain, provider XMLTV and short EPG, authenticated playback and local fixture verification. No remote changes.
