@@ -2,32 +2,32 @@
 
 ## Verified Now
 
-- What is currently working: The native private build opens Source setup from the person icon beside Guide. It accepts one XC portal account per device, confirms before using plain HTTP, loads live channels and XMLTV, and uses the short EPG for selected channels without current listings. The optional per-account User-Agent applies to API, guide, and AVPlayer requests. Use UK channels removes the saved sign-in.
-- What verification actually ran: The current User-Agent change passed the iPhone suite 3/3, Apple TV suite 2/2, Mac build, XCProbe, and web check 73/73. Prior XC verification: `./init.sh` and `pnpm run check` passed 73/73. iOS and tvOS simulator builds and Mac build passed. The focused iPhone XC UI test verified HTTP confirmation, provider XMLTV, short EPG, Keychain restore after relaunch, and return to the bundled UK list. CLI XCProbe authenticated, rejected an invalid login, retained cached guide data on failure, and played credentialed HTTP HLS. GuideProbe stayed at 248 returned programme records at both 50K and 100K stored.
+- What is currently working: Source setup discovers XC categories before loading channels. A lineup can combine selected channels and whole categories, be reordered, and be edited after saving. Channels can be filtered by category. The password-free setup can be shared as a file or code and saved to a linked folder on iPhone, iPad and Mac. The channel sidebar shows artwork or a muted preview and an Open full screen action. The selected channel also opens on a second tap.
+- What verification actually ran: `./init.sh` and `pnpm run check` passed 73/73. iPad simulator passed right-sidebar preview, second tap, explicit action and keyboard navigation in Channels and Guide. iPhone simulator passed keyboard navigation in both views and the XC fixture selection, ordering and filter test. Apple TV simulator passed 2/2 tests and Mac built. The XCProbe and local linked-folder round-trip passed. GuideProbe returned at most 248 records with both stress fixture sizes.
 
 ## Changed This Session
 
-- Code or behavior added: Per-account User-Agent and stage-specific portal errors. Native XC setup, Keychain persistence, portal-scoped request redirects, on-disk provider catalogue and XMLTV, and XC playback URLs generated from saved credentials when tuning.
-- Infrastructure or harness changes: Local XC fixture server, standalone probe, iPhone UI sign-in test, screenshots, and private transport settings in the platform plists.
+- Code or behavior added: Persisted editable channel selection, manual order, filtering, source artwork, Frequency wordmark, hardware keyboard navigation, and explicit full-screen action. Setup codes and files omit the provider password. Optional folder sync uses a user-selected folder.
+- Infrastructure or harness changes: Updated XC fixture and probe, added simulator checks for the sidebar and keyboard, and exported the preview screenshot at `docs/screenshots/frq-06/ipad-channel-lineup-preview.png`.
 
 ## Broken Or Unverified
 
-- Known defect: macOS UI test automation previously timed out on this host. The latest Mac target built successfully.
-- Unverified path: User's intended portal, physical devices, native M3U import, provider-specific playback formats, built-in Freeview refresh, and background XC refresh.
-- Risk for the next session: Private native targets use a broad transport exception because provider hosts are user-configured. The UI explicitly confirms plain HTTP before sending sign-in credentials. Preserve the user's uncommitted AGENTS.md edits.
+- Known defect: macOS UI automation previously timed out on this host. The current Mac target built successfully.
+- Unverified path: Playback and guide coverage for the user's XC channels, iCloud Drive propagation across signed-in devices, native M3U import, guide refresh, and physical-device verification.
+- Risk for the next session: The latest live iPad attempt reached playback but did not identify the channel source, and the saved XC account was unavailable in the live smoke test. Some channels may need the user's usual VPN. Preserve the user's uncommitted AGENTS.md edits.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: FRQ-06 native IPTV, with the user's intended XC provider as the next acceptance case.
-- Why it is next: The user reported a generic compatibility error. The updated source setup accepts the working player’s User-Agent and identifies sign-in versus channel-list errors.
-- What counts as passing: The user retries their portal in the updated build with the required User-Agent, then verifies channel loading, guide coverage, and streams. If it fails, collect the redacted stage/status message. Complete remaining native source and refresh work separately.
-- What must not change during that step: Keep the web baseline clean, preserve the SQLite window's memory bounds, and keep real credentials out of repository and diagnostic files.
+- Highest-priority unfinished feature: FRQ-06 native IPTV.
+- Why it is next: The updated app is installed on the iPad A16 simulator. The user can review their saved or re-entered provider setup, custom lineup and player controls.
+- What counts as passing: Confirm first tap previews and the second tap opens a known reachable XC channel. Verify the provider's listings, the edited lineup after relaunch, and the password-free copy on a second device. Then continue the live guide refresh, import, and physical-device work.
+- What must not change during that step: Keep credentials out of configuration exports and traces. Keep the bounded guide queries and the clean web baseline.
 
 ## Commands
 
 - Startup: `./init.sh`; native project `cd apple && xcodegen generate`.
-- Verification: `pnpm run check`; build all native schemes; start `node apple/Scripts/xc-fixture.mjs` for the iOS XC UI case and XCProbe commands in `apple/README.md`.
-- Focused debug command: `xcodebuild -project apple/Frequency.xcodeproj -scheme 'Frequency iOS' -only-testing:'Frequency iOS UI Tests/FrequencyUITests/testXCProviderSignInAndGuide' test`.
+- Verification: `pnpm run check`; native tests and XCProbe commands in `apple/README.md`.
+- Focused debug command: `xcodebuild -project apple/Frequency.xcodeproj -scheme 'Frequency iOS' -only-testing:'Frequency iOS UI Tests/FrequencyUITests/testChannelPreviewAndFullScreen' test` with the iPad simulator destination.
 
 ## Session Log
 
@@ -48,3 +48,7 @@
 - Real provider trace on iPad A16 passed authentication and category discovery (462 categories, 35,259 bytes) before loading the selected group (12 channels, 3,640 bytes). The separate XMLTV response was 248,205,878 bytes and exceeded the guide limit. The selected SQLite catalogue contains 12 channels, none with a provider EPG ID, and no full guide records. Implemented skipping full XMLTV when the selected list has no IDs; per-channel short EPG remains available.
 - Verified the no-ID guide guard with XCProbe and rebuilt the native iPad target. The previous category-first build is left running so the user can browse the successfully imported group. The optimized build is available in apple/.build/ios.
 - Commit 33c5964 adds the no-ID XMLTV guard and records live provider category verification. No remote changes.
+- User requested ordered channel selections by category or individual channel, portable password-free setup, optional Apple iCloud Drive location, genre/category filters, keyboard navigation, and fixes for playback activation and logos. ./init.sh passed 73/73 before the new work.
+
+- Final `pnpm run check` passed 73/73. iPad final preview and keyboard tests passed 2/2. iPhone final keyboard test, Apple TV suite (2/2), Mac build, XCProbe, the local linked-folder round-trip and GuideProbe passed. Intended-provider playback and cross-device iCloud Drive propagation remain unverified.
+- Installed the updated app on the iPad A16 simulator and relaunched normally for user review.

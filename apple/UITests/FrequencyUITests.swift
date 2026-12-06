@@ -6,6 +6,45 @@ import UIKit
 final class FrequencyUITests: XCTestCase {
     #if os(iOS)
     @MainActor
+    func testHardwareKeyboardChannelNavigation() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--offline-review"]
+        app.launch()
+        XCTAssertTrue(app.buttons["nav.channels"].waitForExistence(timeout: 8))
+        app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
+        let preview = app.staticTexts["preview.channel"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        let first = preview.label
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        XCTAssertNotEqual(preview.label, first)
+        app.typeKey(" ", modifierFlags: [])
+        let back = app.buttons["player.back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        back.tap()
+        app.buttons["nav.guide"].tap()
+        XCTAssertTrue(app.buttons["Now"].waitForExistence(timeout: 5))
+        app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(app.buttons["details.player"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testLiveSavedSourceSecondTap() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["FREQUENCY_LIVE_SMOKE"] == "1",
+                          "Opt in on the simulator that has the owner's saved provider.")
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Provider channels"].waitForExistence(timeout: 15))
+        let channel = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "channel.xc:")).firstMatch
+        XCTAssertTrue(channel.waitForExistence(timeout: 8))
+        channel.tap()
+        XCTAssertTrue(app.staticTexts["preview.channel"].waitForExistence(timeout: 5))
+        channel.tap()
+        XCTAssertTrue(app.buttons["player.back"].waitForExistence(timeout: 8))
+    }
+
+    @MainActor
     func testXCProviderSignInAndGuide() async throws {
         let portal = "http://127.0.0.1:44187"
         let url = try XCTUnwrap(URL(string: portal + "/player_api.php"))
@@ -41,7 +80,28 @@ final class FrequencyUITests: XCTestCase {
         XCTAssertTrue(category.waitForExistence(timeout: 8))
         XCTAssertFalse(app.staticTexts["Provider channels"].exists)
         category.tap()
+        XCTAssertTrue(app.buttons["xc.group.all"].waitForExistence(timeout: 8))
+        app.buttons["xc.group.all"].tap()
+        app.buttons["xc.category.100"].tap()
+        let sports = app.buttons["xc.stream.912"]
+        XCTAssertTrue(sports.waitForExistence(timeout: 8))
+        sports.tap()
+        app.buttons["xc.group.apply"].tap()
+        app.buttons["xc.lineup.order"].tap()
+        app.buttons["xc.order.910.1"].tap()
+        app.buttons["Back"].tap()
+        app.buttons["xc.lineup.save"].tap()
         XCTAssertTrue(app.staticTexts["Provider channels"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["channel.xc:912"].exists)
+        XCTAssertLessThan(app.buttons["channel.xc:911"].frame.minX, app.buttons["channel.xc:910"].frame.minX)
+        let filter = app.buttons["channels.category"]
+        XCTAssertTrue(filter.exists)
+        filter.tap()
+        app.buttons["Sports"].tap()
+        XCTAssertTrue(app.buttons["channel.xc:912"].exists)
+        XCTAssertFalse(app.buttons["channel.xc:910"].exists)
+        filter.tap()
+        app.buttons["All categories"].tap()
         let channel = app.buttons["channel.xc:910"]
         XCTAssertTrue(channel.exists)
         channel.tap()
@@ -86,6 +146,10 @@ final class FrequencyUITests: XCTestCase {
         first.clickOrTap()
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
         XCTAssertEqual(preview.label, "BBC One")
+        let open = app.buttons["preview.watch"]
+        XCTAssertTrue(open.exists)
+        XCTAssertEqual(open.label, "Open full screen")
+        XCTAssertGreaterThan(open.frame.midX, app.frame.midX)
         XCTAssertFalse(back.exists)
         second.clickOrTap()
         XCTAssertEqual(preview.label, "BBC Two HD")
@@ -104,6 +168,10 @@ final class FrequencyUITests: XCTestCase {
         #endif
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
         XCTAssertEqual(preview.label, watchedChannel)
+        #if !os(tvOS)
+        app.buttons["preview.watch"].clickOrTap()
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        #endif
     }
 
     @MainActor

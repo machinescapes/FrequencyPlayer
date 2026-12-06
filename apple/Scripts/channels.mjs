@@ -14,5 +14,6 @@ process.stdout.write(JSON.stringify(ordered.map(channel => ({
   title: channel.title,
   category: channel.streams[0].category,
   guideId: channel.guide?.channelId ?? null,
+  logoURL: channel.streams.find(stream => stream.logoUrl)?.logoUrl ?? null,
   streams: channel.streams.filter(stream => stream.playback === 'hls').map(stream => stream.url)
 }))))

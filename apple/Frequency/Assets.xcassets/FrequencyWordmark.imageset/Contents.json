@@ -1,0 +1,12 @@
+{
+  "images": [
+    { "filename": "frequency-black.svg", "idiom": "universal" },
+    {
+      "appearances": [{ "appearance": "luminosity", "value": "dark" }],
+      "filename": "frequency-white.svg",
+      "idiom": "universal"
+    }
+  ],
+  "info": { "author": "xcode", "version": 1 },
+  "properties": { "preserves-vector-representation": true }
+}

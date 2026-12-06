@@ -6,6 +6,7 @@ struct GuideView: View {
     let store: GuideStore
     @Binding var selectedChannel: Channel?
     let isActive: Bool
+    let keyboardEvent: GuideKeyEvent?
     let focusTabs: () -> Void
     let showProgramme: (Channel, Programme?) -> Void
 
@@ -192,7 +193,15 @@ struct GuideView: View {
         .focusSection()
         .defaultFocus($guideFocused, true)
         .onMoveCommand { direction in
-            if guideFocused { move(direction, width: width, height: height) }
+            if guideFocused {
+                switch direction {
+                case .up: move(.up, width: width, height: height)
+                case .down: move(.down, width: width, height: height)
+                case .left: move(.left, width: width, height: height)
+                case .right: move(.right, width: width, height: height)
+                @unknown default: break
+                }
+            }
         }
         .onPlayPauseCommand { if guideFocused { openFocused() } }
         .task(id: isActive) {
@@ -203,13 +212,21 @@ struct GuideView: View {
             if let selectedChannel { focusedRow = selectedChannel.ordinal }
             guideFocused = true
         }
-        #elseif os(macOS)
-        .focusable(interactions: .activate)
-        .focused($guideFocused)
-        .onMoveCommand { direction in
-            move(direction, width: width, height: height)
+        #else
+        .onChange(of: keyboardEvent) { _, event in
+            guard isActive, let event else { return }
+            switch event.key {
+            case .up: move(.up, width: width, height: height)
+            case .down: move(.down, width: width, height: height)
+            case .left: move(.left, width: width, height: height)
+            case .right: move(.right, width: width, height: height)
+            case .activate: openFocused()
+            case .escape: break
+            }
         }
-        .onKeyPress(.return) { openFocused(); return .handled }
+        .onChange(of: isActive) { _, active in
+            if active, let selectedChannel { focusedRow = selectedChannel.ordinal }
+        }
         #endif
     }
 
@@ -312,7 +329,7 @@ struct GuideView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(selectedChannel?.id == channel.id ? Palette.selected : Palette.surface)
         .overlay {
-            if guideFocused && channel.ordinal == focusedRow && focusedProgramme == nil {
+            if (guideFocused || (keyboardEvent != nil && isActive)) && channel.ordinal == focusedRow && focusedProgramme == nil {
                 Rectangle().strokeBorder(Palette.accent, lineWidth: 2)
             }
         }
@@ -366,7 +383,7 @@ struct GuideView: View {
     private func cellLabel(_ programme: Programme, index: Int, width: CGFloat) -> some View {
         let onNow = programme.start <= clock.now && programme.end > clock.now
         let time = focusedTime ?? clock.now
-        let focused = guideFocused && index == focusedRow && programme.start <= time && programme.end > time
+        let focused = (guideFocused || (keyboardEvent != nil && isActive)) && index == focusedRow && programme.start <= time && programme.end > time
         return VStack(alignment: .leading, spacing: 3) {
             if width >= 34 {
                 Text(programme.title).font(.subheadline.weight(.semibold)).lineLimit(1)
@@ -478,8 +495,9 @@ struct GuideView: View {
         }
     }
 
-    #if os(tvOS) || os(macOS)
-    private func move(_ direction: MoveCommandDirection, width: CGFloat, height: CGFloat) {
+    private enum Direction { case up, down, left, right }
+
+    private func move(_ direction: Direction, width: CGFloat, height: CGFloat) {
         var time = focusedTime ?? clock.now
         let programmes = listings[catalogue.channels[focusedRow].id] ?? []
         switch direction {
@@ -492,7 +510,6 @@ struct GuideView: View {
         case .down: focusedRow = min(catalogue.channels.count - 1, focusedRow + 1)
         case .left: time = programmes.last(where: { $0.end <= time })?.start ?? time - 1800
         case .right: time = programmes.first(where: { $0.start > time })?.start ?? time + 1800
-        @unknown default: return
         }
         time = min(clock.end - 1, max(clock.start, time))
         focusedTime = time
@@ -503,7 +520,6 @@ struct GuideView: View {
         let nextY = targetY < offset.y ? targetY : max(offset.y, targetY + rowHeight - height)
         if nextX != offset.x || nextY != offset.y { scroll(x: nextX, y: nextY) }
     }
-    #endif
 
     private var focusedProgramme: Programme? {
         let time = focusedTime ?? clock.now

@@ -28,6 +28,8 @@ private struct FrequencyRoot: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var store = GuideStore()
     @State private var account: XCAccount?
+    @State private var lineup: XCLineup?
+    @State private var categoryFilter: String?
     @State private var showingSetup = false
     @State private var catalogueGeneration = UUID()
     @State private var catalogue: Catalogue?
@@ -40,6 +42,14 @@ private struct FrequencyRoot: View {
     @State private var previewNext: Programme?
     @State private var playback = ChannelPlayback()
     @FocusState private var channelFocus: String?
+    @FocusState private var sourceTabFocused: Bool
+    @State private var scrollToChannel: String?
+    @State private var gridColumns = 1
+    @State private var keyboardTarget: KeyboardTarget = .channelsTab
+    @State private var keyboardInUse = false
+    @State private var guideKey: GuideKeyEvent?
+
+    private enum KeyboardTarget { case channelsTab, guideTab, sourceTab, grid, guide }
     @State private var detail: Selection?
     @State private var playing: Selection?
     @FocusState private var playerClose: Bool
@@ -105,7 +115,8 @@ private struct FrequencyRoot: View {
         .animation(animated, value: playing)
         .animation(animated, value: previewChannel != nil)
         .sheet(isPresented: $showingSetup) {
-            XCSetup(account: account, connect: connectProvider, useUK: useBundledChannels)
+            XCSetup(account: account, lineup: lineup, savedChannels: catalogue?.channels ?? [],
+                    connect: saveLineup, useUK: useBundledChannels)
         }
         .onDisappear { playback.stop() }
         .onChange(of: playing) { _, selection in
@@ -119,6 +130,13 @@ private struct FrequencyRoot: View {
             }
         }
         .onChange(of: destination) { _, _ in resumePreview() }
+        .onChange(of: detail?.channel.id) { _, _ in
+            if destination == .guide { resumePreview() }
+        }
+        .onChange(of: categoryFilter) { _, _ in
+            previewChannel = nil
+            resumePreview()
+        }
         .task(id: previewChannel?.id) {
             previewProgramme = nil
             previewNext = nil
@@ -162,15 +180,35 @@ private struct FrequencyRoot: View {
             guard !ProcessInfo.processInfo.arguments.contains("--offline-review"),
                   let saved = try? XCKeychain.load() else { return }
             account = saved
+            lineup = XCLineupStore.load(for: saved)
             if let provider = try? GuideStore.provider(for: saved),
                let cached = try? await provider.catalogue() {
                 activate(provider, catalogue: cached, live: true)
+                if lineup == nil, let categoryID = saved.categoryID,
+                   !cached.channels.contains(where: \.hasGuide),
+                   let categories = try? await XCClient(account: saved).categories(),
+                   let category = categories.first(where: { $0.id == categoryID }),
+                   !showingSetup, playing == nil {
+                    var migrated = XCLineup(account: saved)
+                    migrated.groups = [.init(id: categoryID, name: category.name, included: nil)]
+                    migrated.order = cached.channels.compactMap { Int($0.id.dropFirst(3)) }
+                    try? await saveLineup(saved, migrated)
+                }
+            } else if let lineup {
+                try? await saveLineup(saved, lineup)
             } else if saved.categoryID != nil {
                 try? await connectProvider(saved)
             } else {
                 showingSetup = true
             }
         }
+        #if !os(tvOS)
+        .background {
+            HardwareKeyboard(active: !showingSetup, handle: handleKeyboard)
+                .frame(width: 1, height: 1)
+                .accessibilityHidden(true)
+        }
+        #endif
         #if os(tvOS)
         .defaultFocus($channelsTabFocused, true)
         .onExitCommand {
@@ -183,22 +221,19 @@ private struct FrequencyRoot: View {
 
     private func header(margin: CGFloat) -> some View {
         HStack(spacing: 9) {
-            HStack(spacing: 7) {
-                Image(systemName: "waveform")
-                    .font(.system(size: 19, weight: .bold))
-                    .foregroundStyle(Palette.accent)
-                    .accessibilityHidden(true)
-                Text("Frequency")
-                    .font(.system(.title3, design: .default, weight: .bold))
-                    .tracking(-0.6)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
+            Image("FrequencyWordmark")
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: 144, maxHeight: 27, alignment: .leading)
+                .accessibilityLabel("Frequency")
             Spacer(minLength: 2)
-            Button("Channels") { destination = .channels; detail = nil }
-                .buttonStyle(ControlStyle(selected: destination == .channels))
+            Button("Channels") { destination = .channels; detail = nil; keyboardTarget = .channelsTab }
+                .buttonStyle(ControlStyle(selected: destination == .channels,
+                                          keyboardFocus: keyboardInUse && keyboardTarget == .channelsTab))
                 .accessibilityIdentifier("nav.channels")
+                #if os(tvOS)
                 .focused($channelsTabFocused)
+                #endif
                 .accessibilityAddTraits(destination == .channels ? .isSelected : [])
                 #if os(tvOS)
                 .onMoveCommand { direction in
@@ -207,17 +242,21 @@ private struct FrequencyRoot: View {
                     }
                 }
                 #endif
-            Button("Guide") { destination = .guide }
-                .buttonStyle(ControlStyle(selected: destination == .guide))
+            Button("Guide") { destination = .guide; keyboardTarget = .guide }
+                .buttonStyle(ControlStyle(selected: destination == .guide,
+                                          keyboardFocus: keyboardInUse && keyboardTarget == .guideTab))
                 .accessibilityIdentifier("nav.guide")
+                #if os(tvOS)
                 .focused($guideTabFocused)
+                #endif
                 .accessibilityAddTraits(destination == .guide ? .isSelected : [])
             Button { showingSetup = true } label: {
                 Image(systemName: "person.crop.circle")
                     .accessibilityLabel("Source setup")
             }
-            .buttonStyle(ControlStyle())
+            .buttonStyle(ControlStyle(keyboardFocus: keyboardInUse && keyboardTarget == .sourceTab))
             .accessibilityIdentifier("nav.source")
+
         }
         .padding(.horizontal, margin)
         .padding(.top, 9)
@@ -227,6 +266,19 @@ private struct FrequencyRoot: View {
     private func connectProvider(_ credentials: XCAccount) async throws {
         let client = XCClient(account: credentials)
         let channels = try await client.channels()
+        try await installProvider(credentials, channels: channels)
+    }
+
+    private func saveLineup(_ credentials: XCAccount, _ lineup: XCLineup) async throws {
+        let merged = credentials.selectingCategory(nil)
+        let channels = try await lineup.resolve(with: merged)
+        try await installProvider(merged, channels: channels)
+        try XCLineupStore.save(lineup)
+        self.lineup = lineup
+    }
+
+    private func installProvider(_ credentials: XCAccount, channels: [XCChannel]) async throws {
+        let client = XCClient(account: credentials)
         let guide = try? await client.downloadGuide(for: channels)
         defer { if let guide { try? FileManager.default.removeItem(at: guide) } }
         try Task.checkCancellation()
@@ -241,6 +293,7 @@ private struct FrequencyRoot: View {
     private func useBundledChannels() throws {
         try XCKeychain.remove()
         account = nil
+        lineup = nil
         Task {
             let builtIn = GuideStore()
             if let result = try? await builtIn.catalogue() {
@@ -256,6 +309,7 @@ private struct FrequencyRoot: View {
         previewChannel = nil
         previewProgramme = nil
         selectedChannel = nil
+        categoryFilter = nil
         self.store = store
         self.catalogue = catalogue
         clock = GuideTime(snapshot: catalogue.snapshot, live: live)
@@ -274,7 +328,8 @@ private struct FrequencyRoot: View {
             GuideView(catalogue: catalogue, clock: clock, store: store,
                       selectedChannel: $selectedChannel,
                       isActive: destination == .guide && detail == nil && playing == nil,
-                      focusTabs: { guideTabFocused = true }) { channel, programme in
+                      keyboardEvent: guideKey,
+                      focusTabs: { guideTabFocused = true; keyboardTarget = .guideTab }) { channel, programme in
                 selectedChannel = channel
                 detail = Selection(channel: channel, programme: programme)
             }
@@ -303,8 +358,9 @@ private struct FrequencyRoot: View {
 
     private func resumePreview() {
         guard playing == nil else { return }
-        if destination == .channels, let previewChannel {
-            playback.tune(previewChannel, store: store, preview: true)
+        let channel = destination == .channels ? previewChannel : detail?.channel
+        if let channel {
+            playback.tune(channel, store: store, preview: true)
         } else {
             playback.stop()
         }
@@ -325,6 +381,76 @@ private struct FrequencyRoot: View {
         #endif
     }
 
+    #if !os(tvOS)
+    private func handleKeyboard(_ key: FrequencyKey) -> Bool {
+        guard !showingSetup else { return false }
+        keyboardInUse = true
+        if playing != nil {
+            if key == .escape { playing = nil; return true }
+            return false
+        }
+        if detail != nil {
+            if key == .escape { detail = nil; return true }
+            if key == .activate, let detail { playing = detail; return true }
+            return false
+        }
+        if keyboardTarget == .guide && destination == .guide {
+            if key == .escape { keyboardTarget = .guideTab }
+            else { guideKey = GuideKeyEvent(key: key) }
+            return true
+        }
+        if keyboardTarget == .grid, destination == .channels, let catalogue {
+            let items = visibleChannels(catalogue)
+            guard !items.isEmpty else { return false }
+            let current = items.firstIndex { $0.id == previewChannel?.id } ?? 0
+            switch key {
+            case .activate: watch(items[current])
+            case .escape:
+                keyboardTarget = .channelsTab
+            case .up where current < gridColumns:
+                keyboardTarget = .channelsTab
+                channelsTabFocused = true
+            default:
+                let step = key == .up ? -gridColumns : key == .down ? gridColumns : key == .left ? -1 : 1
+                let channel = items[min(max(0, current + step), items.count - 1)]
+                previewChannel = channel
+                scrollToChannel = channel.id
+            }
+            return true
+        }
+        switch (keyboardTarget, key) {
+        case (.channelsTab, .right): keyboardTarget = .guideTab; guideTabFocused = true
+        case (.guideTab, .right): keyboardTarget = .sourceTab; sourceTabFocused = true
+        case (.sourceTab, .left): keyboardTarget = .guideTab; guideTabFocused = true
+        case (.guideTab, .left): keyboardTarget = .channelsTab; channelsTabFocused = true
+        case (.channelsTab, .activate): destination = .channels
+        case (.guideTab, .activate), (.guideTab, .down):
+            destination = .guide
+            keyboardTarget = .guide
+        case (.sourceTab, .activate): showingSetup = true
+        case (.channelsTab, .down):
+            destination = .channels
+            guard let catalogue, let first = visibleChannels(catalogue).first else { return false }
+            previewChannel = previewChannel ?? first
+            keyboardTarget = .grid
+            scrollToChannel = previewChannel?.id
+        default: return false
+        }
+        return true
+    }
+    #endif
+
+    private func watch(_ channel: Channel) {
+        selectedChannel = channel
+        previewChannel = channel
+        playing = Selection(channel: channel, programme: currentPreviewProgramme(for: channel))
+    }
+
+    private func visibleChannels(_ catalogue: Catalogue) -> [Channel] {
+        if let categoryFilter { return catalogue.channels.filter { $0.category == categoryFilter } }
+        return catalogue.channels
+    }
+
     private func channelBrowser(_ catalogue: Catalogue, margin: CGFloat) -> some View {
         GeometryReader { geometry in
             if geometry.size.width >= 770 {
@@ -333,16 +459,14 @@ private struct FrequencyRoot: View {
                         #if os(tvOS)
                         .focusSection()
                         #endif
-                    if reserveSidebar || previewChannel != nil {
-                        Group {
-                            if let previewChannel, playing == nil {
-                                previewSidebar(previewChannel, compact: false)
-                            } else {
-                                Color.clear
-                            }
+                    Group {
+                        if let previewChannel, playing == nil {
+                            previewSidebar(previewChannel, compact: false)
+                        } else {
+                            Color.clear
                         }
-                        .frame(width: geometry.size.width >= 1400 ? 405 : 310)
                     }
+                    .frame(width: geometry.size.width >= 1400 ? 405 : 310)
                 }
             } else {
                 VStack(spacing: 0) {
@@ -355,18 +479,18 @@ private struct FrequencyRoot: View {
         }
     }
 
-    private var reserveSidebar: Bool {
-        #if os(tvOS)
-        true
-        #else
-        false
-        #endif
-    }
-
     private func previewSidebar(_ channel: Channel, compact: Bool) -> some View {
         let picture = ChannelPicture(playback: playback, channel: channel)
             .aspectRatio(16 / 9, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 10))
+            .accessibilityIdentifier("preview.thumbnail")
+        let openPlayer = Button {
+            watch(channel)
+        } label: {
+            Label("Open full screen", systemImage: "arrow.up.left.and.arrow.down.right")
+        }
+        .buttonStyle(ControlStyle())
+        .accessibilityIdentifier("preview.watch")
 
         let info = VStack(alignment: .leading, spacing: 6) {
             Text(channel.title)
@@ -389,13 +513,17 @@ private struct FrequencyRoot: View {
         return Group {
             if compact {
                 HStack(spacing: 12) {
-                    picture.frame(width: 143)
                     info
                     Spacer(minLength: 0)
+                    VStack(alignment: .trailing, spacing: 5) {
+                        picture.frame(width: 142)
+                        openPlayer
+                    }
                 }
             } else {
                 VStack(alignment: .leading, spacing: 16) {
                     picture
+                    openPlayer
                     info
                     Spacer(minLength: 0)
                 }
@@ -411,6 +539,9 @@ private struct FrequencyRoot: View {
     }
 
     private func channels(_ catalogue: Catalogue, margin: CGFloat) -> some View {
+        let visible = visibleChannels(catalogue)
+        let categories = Set(catalogue.channels.map(\.category).filter { !$0.isEmpty }).sorted()
+        return ScrollViewReader { reader in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline) {
@@ -419,13 +550,23 @@ private struct FrequencyRoot: View {
                         .tracking(-0.8)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 8)
-                    Text(catalogue.channels.count.formatted())
+                    Text(visible.count.formatted())
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(Palette.muted)
-                        .accessibilityLabel("\(catalogue.channels.count) channels")
+                        .accessibilityLabel("\(visible.count) channels")
+                }
+                if categories.count > 1 {
+                    Picker("Category", selection: $categoryFilter) {
+                        Text("All categories").tag(String?.none)
+                        ForEach(categories, id: \.self) { category in
+                            Text(category).tag(Optional(category))
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("channels.category")
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: channelCardWidth), spacing: 9)], spacing: 9) {
-                    ForEach(catalogue.channels) { channel in
+                    ForEach(visible) { channel in
                         Button {
                             chooseChannel(channel)
                         } label: {
@@ -446,15 +587,25 @@ private struct FrequencyRoot: View {
                             .frame(maxWidth: .infinity, minHeight: channelCardHeight, alignment: .leading)
                         }
                         .buttonStyle(ControlStyle(selected: previewChannel?.id == channel.id))
+                        #if os(tvOS)
                         .focused($channelFocus, equals: channel.id)
+                        #endif
                         .accessibilityIdentifier("channel.\(channel.id)")
+                        .id(channel.id)
                     }
                 }
+                .onGeometryChange(for: Int.self) { proxy in
+                    max(1, Int((proxy.size.width + 9) / (channelCardWidth + 9)))
+                } action: { gridColumns = $0 }
             }
             .padding(.horizontal, margin)
             .padding(.vertical, 20)
         }
         .accessibilityIdentifier("channels.list")
+                .onChange(of: scrollToChannel) { _, id in
+            if let id { reader.scrollTo(id) }
+        }
+        }
     }
 
     private func details(_ selection: Selection, close: Bool) -> some View {
@@ -475,6 +626,21 @@ private struct FrequencyRoot: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 11) {
+                    ChannelPicture(playback: playback, channel: selection.channel)
+                        .aspectRatio(16 / 9, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .accessibilityIdentifier("details.thumbnail")
+                    Button {
+                        playing = selection
+                    } label: {
+                        Label("Open full screen", systemImage: "arrow.up.left.and.arrow.down.right")
+                    }
+                    .buttonStyle(ControlStyle(primary: true))
+                    .accessibilityIdentifier("details.player")
+                    .focused($detailPlayFocused)
+                    #if os(tvOS)
+                    .onAppear { detailPlayFocused = true }
+                    #endif
                     Text(selection.programme?.title ?? selection.channel.title)
                         .font(.title.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
@@ -490,17 +656,6 @@ private struct FrequencyRoot: View {
                     } else {
                         Text("No programme listing").font(.subheadline).foregroundStyle(Palette.muted)
                     }
-                    Button {
-                        playing = selection
-                    } label: {
-                        Label("Watch channel", systemImage: "play.fill")
-                    }
-                    .buttonStyle(ControlStyle(primary: true))
-                    .accessibilityIdentifier("details.player")
-                    .focused($detailPlayFocused)
-                    #if os(tvOS)
-                    .onAppear { detailPlayFocused = true }
-                    #endif
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -523,7 +678,9 @@ private struct FrequencyRoot: View {
                     }
                     .buttonStyle(ControlStyle())
                     .accessibilityIdentifier("player.back")
+                    #if os(tvOS)
                     .focused($playerClose)
+                    #endif
 
                     Text(selection.channel.title)
                         .font(.subheadline.weight(.semibold))

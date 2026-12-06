@@ -1,4 +1,5 @@
 import AVFoundation
+import OSLog
 import SwiftUI
 
 #if os(macOS)
@@ -9,6 +10,7 @@ import UIKit
 
 @MainActor @Observable
 final class ChannelPlayback {
+    private static let log = Logger(subsystem: "wtf.frequency", category: "Playback")
     enum State: Equatable {
         case idle, connecting, available, unavailable
     }
@@ -18,12 +20,14 @@ final class ChannelPlayback {
     private(set) var channelID: String?
     @ObservationIgnored private var request: Task<Void, Never>?
     @ObservationIgnored private var status: NSKeyValueObservation?
+    @ObservationIgnored private var controlStatus: NSKeyValueObservation?
     @ObservationIgnored private var playbackFailure: (any NSObjectProtocol)?
     @ObservationIgnored private var timeout: Task<Void, Never>?
     @ObservationIgnored private var sources: ArraySlice<ChannelStream> = []
 
     func tune(_ channel: Channel, store: GuideStore, preview: Bool) {
         player.isMuted = preview
+        Self.log.notice("Channel activation requested, preview: \(preview, privacy: .public)")
         if channel.id == channelID, state == .available || state == .connecting {
             return
         }
@@ -62,6 +66,8 @@ final class ChannelPlayback {
         timeout?.cancel()
         status?.invalidate()
         status = nil
+        controlStatus?.invalidate()
+        controlStatus = nil
         if let playbackFailure { NotificationCenter.default.removeObserver(playbackFailure) }
         playbackFailure = nil
         player.pause()
@@ -72,13 +78,19 @@ final class ChannelPlayback {
         resetItem()
         guard let stream = sources.popFirst() else {
             state = .unavailable
+            Self.log.notice("No remaining playable stream candidates")
             return
         }
 
+        let format = ["m3u8", "ts"].contains(stream.url.pathExtension) ? stream.url.pathExtension : "unspecified"
+        Self.log.notice("Opening stream candidate, format: \(format, privacy: .public)")
         state = .connecting
         let options = stream.userAgent.map { [AVURLAssetHTTPUserAgentKey: $0] }
         let item = AVPlayerItem(asset: AVURLAsset(url: stream.url, options: options))
         player.replaceCurrentItem(with: item)
+        controlStatus = player.observe(\.timeControlStatus, options: [.new]) { player, _ in
+            if player.timeControlStatus == .playing { Self.log.notice("Player is playing") }
+        }
         status = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             Task { @MainActor in
                 guard let self, self.player.currentItem === item else { return }
@@ -86,7 +98,9 @@ final class ChannelPlayback {
                 case .readyToPlay:
                     self.timeout?.cancel()
                     self.state = .available
+                    Self.log.notice("Player item ready")
                 case .failed:
+                    Self.log.notice("Player item failed, code \((item.error as NSError?)?.code ?? 0, privacy: .public)")
                     self.tryNextSource()
                 default:
                     break

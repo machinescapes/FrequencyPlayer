@@ -1,6 +1,6 @@
 # Frequency for Apple platforms
 
-Frequency opens the UK channel list and a frozen Freeview guide. On touch, tap a channel once to preview it, then tap the same channel again to watch full screen. On Apple TV, arrow navigation updates the sidebar and Select opens full screen. Previews are muted. Use Guide to browse programmes and select **Watch channel** from the details. **Now** returns the timeline to the review clock. The snapshot replays the current UK time of day on its captured date after the live listings have expired.
+Frequency opens the UK channel list and a frozen Freeview guide. Tap a channel once for a muted preview, then tap it again or choose **Open full screen**. On iPad, the preview and action are in the right sidebar. On iPhone, the thumbnail sits on the right of a strip below the channel list. Guide details have the same preview and action. On Apple TV, arrow navigation updates the sidebar and Select opens full screen. With a hardware keyboard, use arrows to move and Escape to go back. Press Space on iPhone or iPad to activate, or Return on Mac. **Now** returns the bundled guide timeline to the review clock.
 
 ## Run the private build
 
@@ -18,11 +18,18 @@ Run **Frequency iOS** for either iPhone or iPad, **Frequency tvOS** for Apple TV
 
 1. Open **Source setup** using the person icon beside **Guide**.
 2. Enter the portal URL exactly as supplied, including a custom port if present, and add your username and password. If your provider requires a specific User-Agent, paste just its value into **User-Agent (optional)**. Frequency uses it for that account's API, guide and playback requests. On Apple TV, use the remote or the Apple TV keyboard prompt on your iPhone.
-3. Select **Sign in**. Choose **Continue over HTTP** if your provider requires plain HTTP. Frequency requests the provider’s categories before loading channels. Choose a category to import just that group. Use **All channels** to request the provider’s entire lineup. The selected category is saved with the account.
+3. Select **Sign in**. Choose **Continue over HTTP** if your provider requires plain HTTP. Frequency lists provider categories first. Open one to choose individual channels or use **Add whole category**. You can repeat this for more categories.
+4. Use **Review order** to move or remove channels, then **Save channel list**. **Edit channel list** in Source setup reopens your saved selections. The Channels screen offers a **Category** filter when your list contains multiple provider categories.
 
 Frequency requests XMLTV separately when the imported channels have EPG IDs, and keeps only matched listings. For a category without EPG IDs, Frequency skips the full XMLTV download. Select a channel to see its short EPG when the provider supplies one.
 
-Frequency saves one XC account per device in Keychain. **Use UK channels** removes that saved sign-in and returns to the bundled list. Sign in again to reload the provider channels and guide. The private targets allow plain HTTP for compatibility after in-app confirmation. A public distribution build needs its own transport policy. User-entered credentials are required only in the app.
+Frequency saves one XC account per device in Keychain. **Use UK channels** removes that saved sign-in and returns to the bundled list. The private targets support plain HTTP after in-app confirmation.
+
+### Share the same setup
+
+**Share or import setup** supports a Frequency JSON file on iPhone, iPad, and Mac. A setup code can also be pasted into Apple TV with the iPhone keyboard prompt. The file contains the portal, username, User-Agent, selected categories and channels, and order. Enter the provider password separately on each device.
+
+For an optional iCloud Drive copy, choose **Choose iCloud Drive folder** in that same panel. Choose the same folder on your other iPhone, iPad, or Mac and use **Sync setup** to load a newer copy. Saving edits writes the setup to the linked folder. Apple TV uses setup codes for sharing.
 
 When sign-in fails, the app identifies whether it happened on the account request or while loading live channels. It distinguishes a web page, an M3U playlist, an unexpected response, and an HTTP error. These messages omit URLs, credentials, and response contents.
 
@@ -37,7 +44,7 @@ For a local integration check, run `node apple/Scripts/xc-fixture.mjs` in one te
 
 ```sh
 mkdir -p apple/.build/review
-xcrun swiftc -parse-as-library apple/Frequency/{XCProvider,XCGuide,GuideStore,ChannelPlayback,Theme}.swift apple/Scripts/XCProbe.swift -lsqlite3 -o apple/.build/review/XCProbe
+xcrun swiftc -parse-as-library apple/Frequency/{XCLineup,XCProvider,XCGuide,GuideStore,ChannelArtwork,ChannelPlayback,Theme}.swift apple/Scripts/XCProbe.swift -lsqlite3 -o apple/.build/review/XCProbe
 apple/.build/review/XCProbe
 ```
 
@@ -53,7 +60,7 @@ The bundled SQLite database is the frozen review snapshot. To recreate it from a
 python3 apple/Scripts/make-fixture.py
 ```
 
-The importer reads each guide record incrementally, validates the staging database, and publishes it with an atomic file replacement. The native timeline requests programme records in the visible time window and nearby rows. Channel marks are rendered from short text inside the app.
+The importer reads each guide record incrementally, validates the staging database, and publishes it with an atomic file replacement. The native timeline requests programme records in the visible time window and nearby rows. Channel marks use the source's artwork when available and fall back to short channel names.
 
 To run the storage probe with 50,000 and 100,000 stored programmes, use:
 
@@ -61,7 +68,7 @@ To run the storage probe with 50,000 and 100,000 stored programmes, use:
 mkdir -p apple/.build/review
 python3 apple/Scripts/make-fixture.py --stress 50000 --output apple/.build/review/stress-50k.sqlite
 python3 apple/Scripts/make-fixture.py --stress 100000 --output apple/.build/review/stress-100k.sqlite
-xcrun swiftc -O -parse-as-library apple/Frequency/{GuideStore,XCProvider,XCGuide}.swift apple/Scripts/GuideProbe.swift -lsqlite3 -o apple/.build/review/GuideProbe
+xcrun swiftc -O -parse-as-library apple/Frequency/{GuideStore,XCProvider,XCGuide,XCLineup}.swift apple/Scripts/GuideProbe.swift -lsqlite3 -o apple/.build/review/GuideProbe
 apple/.build/review/GuideProbe apple/Fixture/UK.sqlite apple/.build/review/stress-50k.sqlite apple/.build/review/stress-100k.sqlite
 ```
 

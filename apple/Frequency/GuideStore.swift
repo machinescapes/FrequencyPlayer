@@ -7,6 +7,7 @@ struct Channel: Identifiable, Hashable, Sendable {
     let title: String
     let category: String
     let hasGuide: Bool
+    var logoURL: URL? = nil
 
     var callSign: String {
         let words = title.split(separator: " ").prefix(3)
@@ -101,20 +102,22 @@ actor GuideStore {
         try execute(db, """
             CREATE TABLE metadata(key TEXT PRIMARY KEY, value INTEGER NOT NULL);
             CREATE TABLE channel(ordinal INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL,
-                                 title TEXT NOT NULL, category TEXT NOT NULL, guide_id TEXT);
+                                 title TEXT NOT NULL, category TEXT NOT NULL, guide_id TEXT, logo_url TEXT);
             CREATE TABLE programme(source TEXT NOT NULL, channel TEXT NOT NULL, start INTEGER NOT NULL,
                                    end INTEGER NOT NULL, title TEXT NOT NULL, summary TEXT NOT NULL,
                                    PRIMARY KEY(source, channel, start)) WITHOUT ROWID;
             BEGIN;
             """)
-        let insertChannel = try prepare(db, "INSERT INTO channel VALUES (?, ?, ?, '', ?)")
+        let insertChannel = try prepare(db, "INSERT INTO channel VALUES (?, ?, ?, ?, ?, ?)")
         defer { sqlite3_finalize(insertChannel) }
         for (index, channel) in channels.enumerated() {
             try Task.checkCancellation()
             sqlite3_bind_int64(insertChannel, 1, Int64(index))
             bind("xc:\(channel.id)", to: insertChannel, at: 2)
             bind(channel.name, to: insertChannel, at: 3)
-            bind(channel.guideID, to: insertChannel, at: 4)
+            bind(channel.category, to: insertChannel, at: 4)
+            bind(channel.guideID, to: insertChannel, at: 5)
+            bind(channel.logoURL?.absoluteString, to: insertChannel, at: 6)
             try run(insertChannel)
         }
         let snapshot = Int64(Date.now.timeIntervalSince1970)
@@ -184,13 +187,16 @@ actor GuideStore {
 
     func catalogue() throws -> Catalogue {
         try withDatabase { db in
+            let columns = try query(db, "PRAGMA table_info(channel)") { text($0, 1) }
+            let logoColumn = columns.contains("logo_url") ? "logo_url" : "NULL"
             let channels = try query(db, """
-                SELECT ordinal, id, title, category, guide_id IS NOT NULL
+                SELECT ordinal, id, title, category, guide_id IS NOT NULL, \(logoColumn)
                 FROM channel ORDER BY ordinal
                 """) { row in
                     Channel(ordinal: Int(sqlite3_column_int64(row, 0)),
                             id: text(row, 1), title: text(row, 2),
-                            category: text(row, 3), hasGuide: sqlite3_column_int(row, 4) != 0)
+                            category: text(row, 3), hasGuide: sqlite3_column_int(row, 4) != 0,
+                            logoURL: ChannelArtworkURL.parse(text(row, 5)))
                 }
             let epochs = try query(db, "SELECT value FROM metadata WHERE key = 'snapshot'") {
                 sqlite3_column_int64($0, 0)

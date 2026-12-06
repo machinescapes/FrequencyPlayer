@@ -194,9 +194,11 @@ struct XCChannel: Decodable, Sendable {
     let id: Int
     let name: String
     let guideID: String?
+    let logoURL: URL?
+    var category = ""
 
     private enum Keys: String, CodingKey {
-        case id = "stream_id", name, guideID = "epg_channel_id"
+        case id = "stream_id", name, guideID = "epg_channel_id", logo = "stream_icon"
     }
 
     init(from decoder: Decoder) throws {
@@ -204,6 +206,7 @@ struct XCChannel: Decodable, Sendable {
             id = 0
             name = ""
             guideID = nil
+            logoURL = nil
             return
         }
         id = (try? item.decode(Int.self, forKey: .id))
@@ -211,6 +214,7 @@ struct XCChannel: Decodable, Sendable {
         name = (try? item.decode(String.self, forKey: .name))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let guide = (try? item.decode(String.self, forKey: .guideID))?.trimmingCharacters(in: .whitespacesAndNewlines)
         guideID = guide.flatMap { $0.isEmpty || $0.lowercased() == "null" ? nil : $0 }
+        logoURL = (try? item.decode(String.self, forKey: .logo)).flatMap(ChannelArtworkURL.parse)
     }
 }
 

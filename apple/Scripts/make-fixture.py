@@ -76,7 +76,7 @@ def write_fixture(db, guide_path, playlist):
         CREATE TABLE metadata (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
         CREATE TABLE channel (
           ordinal INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
-          category TEXT NOT NULL, guide_id TEXT
+          category TEXT NOT NULL, guide_id TEXT, logo_url TEXT
         );
         CREATE TABLE channel_stream (
           channel_id TEXT NOT NULL REFERENCES channel(id), priority INTEGER NOT NULL,
@@ -114,8 +114,8 @@ def write_fixture(db, guide_path, playlist):
         ['node', str(ROOT / 'apple/Scripts/channels.mjs'), str(playlist)],
         input=json.dumps(channels), text=True, capture_output=True, check=True
     ).stdout)
-    db.executemany('INSERT INTO channel VALUES (?, ?, ?, ?, ?)', (
-        (i, row['id'], row['title'], row['category'], row['guideId'])
+    db.executemany('INSERT INTO channel VALUES (?, ?, ?, ?, ?, ?)', (
+        (i, row['id'], row['title'], row['category'], row['guideId'], row['logoURL'])
         for i, row in enumerate(grouped)
     ))
     db.executemany('INSERT INTO channel_stream VALUES (?, ?, ?)', (
@@ -137,8 +137,8 @@ def write_stress_fixture(db, count):
         DELETE FROM channel;
         UPDATE metadata SET value = 1796472000 WHERE key = 'snapshot';
     """)
-    db.executemany('INSERT INTO channel VALUES (?, ?, ?, ?, ?)', (
-        (index, f'fixture-{index}', f'UK channel {index + 1}', 'General', str(index))
+    db.executemany('INSERT INTO channel VALUES (?, ?, ?, ?, ?, ?)', (
+        (index, f'fixture-{index}', f'UK channel {index + 1}', 'General', str(index), None)
         for index in range(500)
     ))
     db.executemany('INSERT INTO programme VALUES (?, ?, ?, ?, ?, ?)', (

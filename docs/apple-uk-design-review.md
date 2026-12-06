@@ -5,7 +5,7 @@ The SwiftUI build uses 297 grouped UK channels and a frozen Freeview guide. The 
 | Layout | Review evidence |
 | --- | --- |
 | iPhone | [Guide](screenshots/frq-06/iphone-guide.png) and [player preview](screenshots/frq-06/iphone-player.png) |
-| iPad | [Guide](screenshots/frq-06/ipad-guide.png) and [programme details](screenshots/frq-06/ipad-details.png) |
+| iPad | [Guide](screenshots/frq-06/ipad-guide.png), [programme details](screenshots/frq-06/ipad-details.png), and [channel preview sidebar](screenshots/frq-06/ipad-channel-lineup-preview.png) |
 | Apple TV | [Channels](screenshots/frq-06/tvos-channels.png) and [guide with remote focus](screenshots/frq-06/tvos-guide-remote.png), and [channel sidebar with unavailable-stream fallback](screenshots/frq-06/tvos-channel-sidebar.png) |
 | Mac | [Guide in the running app](screenshots/frq-06/mac-guide.png) |
 

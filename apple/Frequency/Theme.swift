@@ -13,6 +13,7 @@ enum Palette {
 
 struct ChannelMark: View {
     let channel: Channel
+    @State private var artwork: CGImage?
 
     private var color: Color {
         let shades: [Color] = [.mint, .cyan, .orange, .pink, .purple, .yellow]
@@ -20,25 +21,41 @@ struct ChannelMark: View {
     }
 
     var body: some View {
-        Text(channel.callSign)
-            .font(.system(size: 13, weight: .bold, design: .monospaced))
-            .lineLimit(1)
-            .minimumScaleFactor(0.55)
-            .padding(.horizontal, 5)
-            .frame(width: 49, height: 35)
-            .foregroundStyle(color)
-            .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 7))
-            .accessibilityHidden(true)
+        Group {
+            if let artwork {
+                Image(decorative: artwork, scale: 1)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(3)
+            } else {
+                Text(channel.callSign)
+                    .font(.system(size: 13, weight: .bold, design: .monospaced))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                    .padding(.horizontal, 5)
+                    .foregroundStyle(color)
+            }
+        }
+        .frame(width: 49, height: 35)
+        .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 7))
+        .accessibilityHidden(true)
+        .task(id: channel.logoURL) {
+            artwork = nil
+            guard let url = channel.logoURL else { return }
+            let loaded = await ChannelArtwork.shared.load(url)
+            if !Task.isCancelled { artwork = loaded }
+        }
     }
 }
 
 struct ControlStyle: ButtonStyle {
     var selected = false
     var primary = false
+    var keyboardFocus = false
 
     func makeBody(configuration: Configuration) -> some View {
         ControlBody(content: configuration.label, selected: selected, primary: primary,
-                    pressed: configuration.isPressed)
+                    pressed: configuration.isPressed, keyboardFocus: keyboardFocus)
     }
 
     private struct ControlBody<Content: View>: View {
@@ -47,6 +64,7 @@ struct ControlStyle: ButtonStyle {
         let selected: Bool
         let primary: Bool
         let pressed: Bool
+        let keyboardFocus: Bool
 
         var body: some View {
             content
@@ -55,11 +73,12 @@ struct ControlStyle: ButtonStyle {
                 .padding(.vertical, 8)
                 .frame(minHeight: 44)
                 .foregroundStyle(primary ? Palette.background : (selected ? Palette.accent : Palette.text))
-                .background(primary ? Palette.accent : (selected || focused ? Palette.selected : Palette.surface),
+                .background(primary ? Palette.accent : (selected || focused || keyboardFocus ? Palette.selected : Palette.surface),
                             in: RoundedRectangle(cornerRadius: 9))
                 .overlay {
                     RoundedRectangle(cornerRadius: 9)
-                        .strokeBorder(focused ? Palette.accent : Palette.border, lineWidth: focused ? 2 : 1)
+                        .strokeBorder(focused || keyboardFocus ? Palette.accent : Palette.border,
+                                      lineWidth: focused || keyboardFocus ? 2 : 1)
                 }
                 .opacity(pressed ? 0.75 : 1)
         }
