@@ -31,15 +31,4 @@
 
 ## Session Log
 
-- Startup `./init.sh` passed 73/73 on the approved FRQ-06 branch. Previous session verified XC selection, ordering and filtering, password-free setup, preview and keyboard behavior.
-- The original localhost XC fixture is still listening on port 44187. The iOS simulator build passed. Starting the focused selection and persistence test.
-- Mac and tvOS simulator builds passed. XCProbe hit expired guide times from the previous session’s local fixture process. Restarting that fixture for fresh programme timestamps.
-- Re-run XCProbe passed password-free ordering, guide, authenticated playback and scoped provider fetching with the fresh fixture.
-- Focused iPad checklist test passed. The fixture’s Keychain already had a test namespace. Added separate fixture preferences for the saved lineup and linked folder, and expanded coverage for reopening the saved checklist.
-- The initial fixture run replaced the lineup preferences on the iPad simulator. The normal app still shows 289 provider channels in the existing SQLite cache. The fixture now uses isolated preferences. Recovering the displayed channel IDs, categories and order from that cache.
-- Final web check passed 73/73. iPhone passed the checklist and confirmed the saved states reappear after reopening. Renamed the ordering action to Reorder and added a recovery path for cached channel IDs and order.
-- The first drag simulator tests found that SwiftUI applied the scroll container’s identifier to the reorder toolbar buttons. Moving the identifier onto the scroll view and rerunning both interaction tests. The updated guide probe passed sparse row lookups and capped results at 248 records for both fixture sizes.
-- The updated iPhone test passed touch dragging, saving, re-launch persistence and setup checkbox restoration. Apple TV tests passed Select pickup, arrow movement, Select drop, Done, re-launch persistence and regular preview/playback. Mac build passed.
-- Final iOS, tvOS, and macOS builds succeeded. Installed and relaunched the updated build on the iPad A16 simulator. Final `pnpm run check` passed 73/73.
-- Final iPhone guide round-trip test passed after the ordered-window change.
-- Commit 344698a adds the cascading XC checklist and in-place touch and Siri Remote reordering. No remote changes.
+- 2026-12-11: `./init.sh` passed typecheck, lint and 73/73 tests on the approved FRQ-06 branch. Checked the configured GitHub account and documented XC login behavior. No feature implementation or status change.
