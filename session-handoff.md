@@ -40,3 +40,4 @@
 - AppleScript quit returned user cancelled (-128), launching new Home build in a separate instance.
 - xcodebuild Frequency iOS test -only-testing Home, keyboard and preview on isolated trial simulator passed. Current Mac Home process verified after open -n.
 - pnpm run check passed 73/73. Final xcodebuild -scheme "Frequency tvOS" -destination "generic/platform=tvOS Simulator" build passed. Exported ipad-home-categories and ipad-home-empty from FrequencyHome2.xcresult.
+- d5058f7 added Home favourites, grouped categories, persistence, long-press removal, UI test, screenshots and docs. FRQ-06 remains in_progress.
