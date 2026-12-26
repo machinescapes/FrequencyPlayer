@@ -2,41 +2,41 @@
 
 ## Verified Now
 
-- What is currently working: XC saved sign-in, channel selection and reorder were previously verified on fixtures. Mac app running. Dedicated iPad sign-in screen verified.
-- What verification actually ran: ./init.sh and both native builds passed. See log below.
+- What is currently working: Mac Home launched. iPad fixture favourites persist, filter by category and remove with confirmation.
+- What verification actually ran: ./init.sh, pnpm run check, Mac and tvOS builds, 3/3 iPad tests, Chrome smoke. See log.
 
 ## Changed This Session
 
-- Code or behavior added: Recorded PR #14 merge and FRQ-06 readiness. No application changes.
-- Infrastructure or harness changes: Isolated Frequency Feed Trial iPad and Mac debug build.
+- Code or behavior added: Home, channel selection, grouped favourites, preview and removal. Apple README and plan updated.
+- Infrastructure or harness changes: Home test uses isolated debug fixture storage. Existing channel tests launch with --channels.
 
 ## Broken Or Unverified
 
-- Known defect: Previous iPad fixture displaced lineup preferences. Preserve the 289-channel cache for recovery. Simulator GUI missing on this Mac.
-- Unverified path: New feed playback, guide, persistence with this account, physical devices, iCloud propagation, native M3U and built-in refresh.
-- Risk for the next session: One saved XC account per device. Use UK channels clears it. Keep credentials out of logs. Preserve local AGENTS.md edits.
+- Known defect: Previous Mac app declined quit. Both instances running. Use the Home tab in the new window.
+- Unverified path: Provider playback, listings, physical devices, Apple TV remote removal and Mac long press.
+- Risk for the next session: Protect the original iPad cache. Fixture and live preferences must stay separate.
 
 ## Next Best Step
 
 - Highest-priority unfinished feature: FRQ-06 Apple IPTV.
-- Why it is next: Provider type and target device needed for live validation.
-- What counts as passing: Save a small group, check guide and playback, relaunch and verify saved order.
-- What must not change during that step: Preserve existing iPad data and bounded guide queries.
+- Why it is next: Confirm intended feed playback and listings, then continue native refresh and M3U.
+- What counts as passing: Check live preview, playback, guide and saved favourites after relaunch.
+- What must not change during that step: Keep credentials local, preserve lineup and bounded guide queries. AGENTS.md edits belong to the user.
 
 ## Commands
 
 - Startup: ./init.sh
-- Verification: See exact xcodebuild commands below.
-- Focused debug command: open apple/.build/FeedTrial/Build/Products/Debug/Frequency.app --args --xc-live-debug
+- Verification: pnpm run check and xcodebuild test on Frequency Feed Trial. Evidence in docs/screenshots/frq-06/ipad-home-categories.png and ipad-home-empty.png.
+- Focused debug command: open -n apple/.build/Home/Build/Products/Debug/Frequency.app
 
 ## Session Log
 
-- ./init.sh passed typecheck, lint and 73/73 tests. gh auth status shows danr-machinescapes, guide specifies danr-maschinescapes. PR #14 confirmed merged 2026-11-19.
-- xcodebuild -project apple/Frequency.xcodeproj -scheme "Frequency iOS" -destination "platform=iOS Simulator,id=B68B93E6-EEE9-45BC-BAB7-AF96C2E0485C" -derivedDataPath apple/.build/FeedTrial -quiet build passed with ChannelPlayback.swift:92 actor isolation warning. Created dedicated Frequency Feed Trial simulator.
-- xcrun simctl launch and xcrun simctl io screenshot ran on trial iPad. open -a Simulator failed lookup, retry via Xcode path.
-- Xcode default Simulator.app path missing. Verified XC sign-in fields visually in /tmp/frequency-feed-start.png. Checking alternate paths.
-- Simulator window unavailable by bundle ID and absent from Xcode installation. Checking macOS build as a local sign-in path.
-- xcodebuild -project apple/Frequency.xcodeproj -scheme "Frequency macOS" -destination "platform=macOS" -derivedDataPath apple/.build/FeedTrial -quiet build passed with the same playback logger warning.
-- open apple/.build/FeedTrial/Build/Products/Debug/Frequency.app --args --xc-live-debug succeeded, pgrep -x Frequency confirmed both processes. Awaiting provider format and device.
-- frq-05-tv-feed-management marked passing following confirmed PR #14 merge and prior CI/browser checks. frq-06-apple-uk-design remains in_progress.
-- 1fdab2f recorded tracker, feed trial builds and session handoff. git diff --check -- session-handoff.md frequency-progress.md feature_list.json passed.
+- ./init.sh passed typecheck, lint and 73/73. Relaunched Mac trial build. GitHub login differs from AGENTS.md. FRQ-06 approved, user approved Home and favourite removal.
+- First Mac build exited 0 with keyboard switch warning. Rechecking after cleanup. Fixture has General, News and Entertainment channels.
+- Frequency tvOS simulator build and pnpm run check passed. Running isolated iOS Home UI test.
+- Chrome headless localhost:44100/?scope=watch&view=channels rendered Add channels and BBC One, /tmp/freq-home-web.png. Chrome logged external TLS errors.
+- xcodebuild test -only-testing:"Frequency iOS UI Tests/FrequencyUITests/testHomeFavourites" failed on duplicate Remove accessibility matches after cancel. Target first matching home.remove and isolate initial selection.
+- xcodebuild Frequency macOS -derivedDataPath apple/.build/Home build passed.
+- AppleScript quit returned user cancelled (-128), launching new Home build in a separate instance.
+- xcodebuild Frequency iOS test -only-testing Home, keyboard and preview on isolated trial simulator passed. Current Mac Home process verified after open -n.
+- pnpm run check passed 73/73. Final xcodebuild -scheme "Frequency tvOS" -destination "generic/platform=tvOS Simulator" build passed. Exported ipad-home-categories and ipad-home-empty from FrequencyHome2.xcresult.

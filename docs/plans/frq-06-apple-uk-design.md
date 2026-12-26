@@ -25,3 +25,7 @@ Approve a runnable UK-only SwiftUI design before integrating the user's private 
 ## Verification
 
 Run `./init.sh` for the existing web baseline. Build all native targets and verify the golden path, missing-guide behavior, focus preservation, time-window querying, and memory bounds. Record runtime evidence and any device checks still pending before requesting design approval.
+
+## Approved Home follow-up
+
+Open on Home. Add favourites from a searchable channel picker, group them by category in saved channel order, and filter by category. Confirm removal from Home on long press. Keep per-source favourites locally across launches. Verify empty, filtered, playback, cancel, removal and relaunch flows on an isolated fixture.

@@ -97,3 +97,9 @@
 - FRQ-05 PR #14 confirmed merged on 2026-11-19. Marked passing with prior browser and CI evidence.
 - FRQ-06 remains active. Earlier sessions verified iPad provider category import, saved selections, reordering, fixture playback and guide queries. Preserve the older iPad cache after the prior fixture preference overwrite.
 - ./init.sh passed 73/73. Mac and iPad builds passed with a playback logger isolation warning. XC sign-in visible on isolated Frequency Feed Trial iPad (/tmp/frequency-feed-start.png). Simulator window unavailable. Launched the Mac build for local setup. New feed format, guide, playback and relaunch check pending.
+
+### 2026-12-26 — FRQ-06 Home
+
+- Home opens first with searchable favourites, saved separately per account and UK list. Categories sort alphabetically with saved channel order inside each. Hold to confirm removal from Home.
+- Mac Home build launched from apple/.build/Home/Build/Products/Debug/Frequency.app alongside the earlier trial window. The older instance declined quit. Mac and tvOS builds passed. iPad simulator passed Home, hardware keyboard and preview/full-screen tests (3/3). Screenshots in docs/screenshots/frq-06/ipad-home-categories.png and ipad-home-empty.png. pnpm run check passed 73/73.
+- New provider playback and listings pending. Verify remote removal on Apple TV and physical-device interaction. Preserve the original iPad cache.

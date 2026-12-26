@@ -1,6 +1,6 @@
 # Frequency for Apple platforms
 
-Frequency opens the UK channel list and a frozen Freeview guide. Tap a channel once for a muted preview, then tap it again or choose **Open full screen**. On iPad, the preview and action are in the right sidebar. On iPhone, the thumbnail sits on the right of a strip below the channel list. Guide details have the same preview and action. On Apple TV, arrow navigation updates the sidebar and Select opens full screen. With a hardware keyboard, use arrows to move and Escape to go back. Press Space on iPhone or iPad to activate, or Return on Mac. **Now** returns the bundled guide timeline to the review clock.
+Frequency opens on **Home**. The bundled UK list includes a frozen Freeview guide. Tap a channel once for a muted preview, then tap it again or choose **Open full screen**. On iPad, the preview and action are in the right sidebar. On iPhone, the thumbnail sits on the right of a strip below the channel list. Guide details have the same preview and action. On Apple TV, arrow navigation updates the sidebar and Select opens full screen. With a hardware keyboard, use arrows to move and Escape to go back. Press Space on iPhone or iPad to activate, or Return on Mac. **Now** returns the bundled guide timeline to the review clock.
 
 ## Run the private build
 
@@ -13,6 +13,14 @@ open Frequency.xcodeproj
 ```
 
 Run **Frequency iOS** for either iPhone or iPad, **Frequency tvOS** for Apple TV, and **Frequency macOS** for Mac. The schemes include UI tests for the channel list, guide, programme details, and preview. To open directly into the guide, add `--guide` to the scheme's launch arguments.
+
+## Home and favourites
+
+Choose **Add favourites**, search by channel or category, select the stars you want and choose **Done**. Home groups favourites alphabetically by category and follows the order from **Channels** within each group. Choose **Category** to see one group or **All categories** to restore the full list.
+
+Hold a favourite on Home, then confirm **Remove**. On Mac you can also right-click, and on Apple TV hold Select to open the menu. The channel stays in **Channels** and **Guide**. In Channels, hold a card to add it to favourites or reorder it.
+
+Favourites are saved on this device separately for the UK list and each XC account. The setup export covers your channel list and order. For direct navigation, the schemes accept `--channels` or `--guide`.
 
 ## Sign in to an XC provider
 

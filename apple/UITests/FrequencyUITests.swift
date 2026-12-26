@@ -6,9 +6,57 @@ import UIKit
 final class FrequencyUITests: XCTestCase {
     #if os(iOS)
     @MainActor
+    func testHomeFavourites() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--offline-review", "--xc-fixture", "--reset-home-fixture"]
+        app.launch()
+        let add = app.buttons["home.add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        let one = "channel:bbconelondon.uk"
+        let news = "channel:bbcnews.uk"
+        for id in [news, one] {
+            let row = app.buttons["favourite.\(id)"]
+            XCTAssertTrue(row.waitForExistence(timeout: 4))
+            row.tap()
+        }
+        app.buttons["favourites.done"].tap()
+        let first = app.buttons["channel.\(one)"]
+        let second = app.buttons["channel.\(news)"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertLessThan(first.frame.minY, second.frame.minY)
+        capture("home-categories")
+        app.terminate()
+        app.launchArguments = ["--offline-review", "--xc-fixture"]
+        app.launch()
+        XCTAssertTrue(second.waitForExistence(timeout: 8))
+        let filter = app.buttons["home.category"]
+        filter.tap()
+        app.buttons["News"].tap()
+        XCTAssertFalse(first.exists)
+        second.tap()
+        XCTAssertTrue(app.staticTexts["preview.channel"].waitForExistence(timeout: 4))
+        second.tap()
+        app.buttons["player.back"].tap()
+        second.press(forDuration: 1)
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(second.exists)
+        second.press(forDuration: 1)
+        app.alerts.buttons["home.remove"].firstMatch.tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 4))
+        XCTAssertFalse(second.exists)
+        first.press(forDuration: 1)
+        app.alerts.buttons["home.remove"].firstMatch.tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 4))
+        capture("home-empty")
+        app.buttons["nav.channels"].tap()
+        XCTAssertTrue(second.waitForExistence(timeout: 4))
+    }
+
+    @MainActor
     func testHardwareKeyboardChannelNavigation() {
         let app = XCUIApplication()
-        app.launchArguments = ["--offline-review"]
+        app.launchArguments = ["--channels", "--offline-review"]
         app.launch()
         XCTAssertTrue(app.buttons["nav.channels"].waitForExistence(timeout: 8))
         app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
@@ -34,6 +82,7 @@ final class FrequencyUITests: XCTestCase {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["FREQUENCY_LIVE_SMOKE"] == "1",
                           "Opt in on the simulator that has the owner's saved provider.")
         let app = XCUIApplication()
+        app.launchArguments = ["--channels"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Provider channels"].waitForExistence(timeout: 15))
         let channel = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "channel.xc:")).firstMatch
@@ -54,7 +103,7 @@ final class FrequencyUITests: XCTestCase {
             throw XCTSkip("Start the local XC fixture server to run this test.")
         }
         let app = XCUIApplication()
-        app.launchArguments = ["--offline-review", "--xc-fixture"]
+        app.launchArguments = ["--channels", "--offline-review", "--xc-fixture"]
         app.launch()
         let setup = app.buttons["nav.source"]
         XCTAssertTrue(setup.waitForExistence(timeout: 8))
@@ -134,7 +183,7 @@ final class FrequencyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["XC Now and Next"].waitForExistence(timeout: 6))
 
         app.terminate()
-        app.launchArguments = ["--xc-fixture"]
+        app.launchArguments = ["--channels", "--xc-fixture"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Provider channels"].waitForExistence(timeout: 8))
         XCTAssertLessThan(app.buttons["channel.xc:911"].frame.minX, app.buttons["channel.xc:910"].frame.minX)
@@ -159,7 +208,7 @@ final class FrequencyUITests: XCTestCase {
     @MainActor
     func testRemoteChannelReorder() {
         let app = XCUIApplication()
-        app.launchArguments = ["--offline-review", "--xc-fixture"]
+        app.launchArguments = ["--channels", "--offline-review", "--xc-fixture"]
         app.launch()
         let remote = XCUIRemote.shared
         let first = app.buttons["channel.channel:bbconelondon.uk"]
@@ -198,7 +247,7 @@ final class FrequencyUITests: XCTestCase {
     @MainActor
     func testChannelPreviewAndFullScreen() {
         let app = XCUIApplication()
-        app.launchArguments = ["--offline-review"]
+        app.launchArguments = ["--channels", "--offline-review"]
         app.launch()
         let first = app.buttons["channel.channel:bbconelondon.uk"]
         let second = app.buttons["channel.channel:bbctwo.uk"]
@@ -256,7 +305,7 @@ final class FrequencyUITests: XCTestCase {
         }
         #endif
         let app = XCUIApplication()
-        app.launchArguments = ["--offline-review"]
+        app.launchArguments = ["--channels", "--offline-review"]
         app.launch()
         let guide = app.buttons["nav.guide"]
         XCTAssertTrue(guide.waitForExistence(timeout: 10))
