@@ -39,3 +39,4 @@
 - Documentation helper received an extra terminator (exit 127). Checking the written README for duplicate content and correcting if needed.
 - Apple README local section confirmed once. git diff --check passed. Debug library contains local profile mode. config private and untracked.
 - git diff --cached --check passed. Compared the staged diff with the private values in memory and confirmed neither value nor the local file is staged.
+- 96a4cf7 committed local Mac setup and provider-only startup. FRQ-06 still in progress. User’s private defaults remain local.
