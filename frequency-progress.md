@@ -103,3 +103,9 @@
 - Home opens first with searchable favourites, saved separately per account and UK list. Categories sort alphabetically with saved channel order inside each. Hold to confirm removal from Home.
 - Mac Home build launched from apple/.build/Home/Build/Products/Debug/Frequency.app alongside the earlier trial window. The older instance declined quit. Mac and tvOS builds passed. iPad simulator passed Home, hardware keyboard and preview/full-screen tests (3/3). Screenshots in docs/screenshots/frq-06/ipad-home-categories.png and ipad-home-empty.png. pnpm run check passed 73/73.
 - New provider playback and listings pending. Verify remote removal on Apple TV and physical-device interaction. Preserve the original iPad cache.
+
+### 2026-12-26 — Mac launch actions and XC feed trial
+
+- Run Mac (pnpm run mac) and Watch Mac (pnpm run mac:watch) built and launched the current checkout. The older FeedTrial required a separate TERM after declining normal quit. A Swift save subsequently replaced the debug process cleanly. Only one local Mac instance was running after the final standalone launch.
+- A blank XC agent now sends Frequency/1.0 on the portal, guide and player. XCProbe verified default and custom values using a local source that enforces the headers on playlists and media too. AVPlayer advanced. Login and playback on the user's service need the account available in the app. The Mac probe reported no saved login. The iPad caches had no XC list. Preserve credentials in Keychain and protect the older simulator data.
+- ./init.sh and pnpm run check 73/73 passed. iOS and tvOS simulator builds passed. Browser smoke screenshot /tmp/freq-ua-watch.png.

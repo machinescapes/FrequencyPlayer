@@ -21,7 +21,7 @@ struct XCProbe {
 
         let oldAccount = try JSONDecoder().decode(
             XCAccount.self, from: Data(#"{"portal":"http://127.0.0.1:44187","username":"demo","password":"demo-pass"}"#.utf8))
-        precondition(oldAccount.userAgent == nil)
+        precondition(oldAccount.userAgent == nil && oldAccount.effectiveUserAgent == "Frequency/1.0")
         do {
             _ = try XCAccount(portal: portal, username: "demo", password: "demo-pass", userAgent: "Demo\nInvalid")
             fatalError("A multiline User-Agent was accepted")
@@ -113,6 +113,22 @@ struct XCProbe {
         precondition(retained.first?.title == "XC Evening News & Weather")
         print("Authenticated, imported XMLTV, fetched Now/Next, and kept the guide after an unavailable refresh.")
 
+        let builtIn = try client("/frequency")
+        let defaults = try await builtIn.channels()
+        let defaultGuide = try await builtIn.downloadGuide()
+        defer { try? FileManager.default.removeItem(at: defaultGuide) }
+        let defaultStore = try GuideStore.provider(for: builtIn.account)
+        try await defaultStore.installProvider(channels: defaults, guide: defaultGuide)
+        let defaultCatalogue = try await defaultStore.catalogue()
+        let defaultChannel = try unwrap(defaultCatalogue.channels.first)
+        try await checkPlayback(defaultChannel, store: defaultStore)
+        print("Frequency/1.0 passed portal, XMLTV, HLS manifest and segment checks with advancing playback.")
+        try await checkPlayback(first, store: store)
+        print("The configured User-Agent passed portal, manifest and segment checks. Playback advanced and promoted in place.")
+    }
+
+    @MainActor
+    static func checkPlayback(_ first: Channel, store: GuideStore) async throws {
         let playback = ChannelPlayback()
         playback.tune(first, store: store, preview: true)
         for _ in 0..<45 {
@@ -124,7 +140,6 @@ struct XCProbe {
         playback.tune(first, store: store, preview: false)
         precondition(playback.player.currentItem === initial && !playback.player.isMuted)
         playback.stop()
-        print("The configured User-Agent passed portal, manifest and segment checks. Playback advanced and promoted in place.")
     }
 
     static func unwrap<T>(_ value: T?) throws -> T {

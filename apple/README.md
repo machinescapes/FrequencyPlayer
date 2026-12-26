@@ -6,6 +6,15 @@ Frequency opens on **Home**. The bundled UK list includes a frozen Freeview guid
 
 Requirements include Xcode, XcodeGen, and iOS 18, iPadOS 18, tvOS 18, or macOS 15 and later.
 
+From the project root, use the **Run Mac** or **Watch Mac** action in Codex, or run one of these commands in a terminal.
+
+| Command | Behaviour |
+| --- | --- |
+| `pnpm run mac` | Generate the Xcode project, build the Mac app, then reopen the new version. |
+| `pnpm run mac:watch` | Launch once and rebuild on changes to Apple sources, fixtures, the project spec or the private plist. Press Ctrl-C to stop watching and leave Frequency open. |
+
+The task builds first, so a failed build keeps the current app running. Each successful save in watch mode restarts the app and interrupts playback. Finish any pending edits before saving Swift files. The launcher only asks this checkout’s local debug copies to close. Choose the Xcode scheme below for SwiftUI previews and debugging.
+
 ```sh
 cd apple
 xcodegen generate
@@ -25,7 +34,7 @@ Favourites are saved on this device separately for the UK list and each XC accou
 ## Sign in to an XC provider
 
 1. Open **Source setup** using the person icon beside **Guide**.
-2. Enter the portal URL exactly as supplied, including a custom port if present, and add your username and password. If your provider requires a specific User-Agent, paste just its value into **User-Agent (optional)**. Frequency uses it for that account's API, guide and playback requests. On Apple TV, use the remote or the Apple TV keyboard prompt on your iPhone.
+2. Enter the portal URL exactly as supplied, including a custom port if present, and add your username and password. Leave **User-Agent (optional)** empty to use `Frequency/1.0` for the portal, listings and playback. An explicit provider value overrides this default. On Apple TV, use the remote or the Apple TV keyboard prompt on your iPhone.
 3. Select **Sign in**. Choose **Continue over HTTP** if your provider requires plain HTTP. Use a category's checkbox to enable the whole group, or open its chevron to check individual channels underneath. A dash marks a category with individual choices or exclusions. Use **Enabled only** to find categories you've already selected.
 4. Select **Save channel list**. **Edit channel list** in Source setup reopens the checklist with your saved selections. The Channels screen offers a **Category** filter when your list contains multiple provider categories.
 
@@ -52,7 +61,7 @@ xcrun simctl spawn <device-udid> log stream --style compact --level info \
   --predicate 'subsystem == "wtf.frequency" AND category == "XC"'
 ```
 
-For a local integration check, run `node apple/Scripts/xc-fixture.mjs` in one terminal and run the iOS `testXCProviderSignInAndGuide` test. The fixture accepts the test-only account `demo` / `demo-pass` at `http://127.0.0.1:44187/agent` when the User-Agent is `Frequency Fixture Client/1.0`. The standalone probe also verifies portal response variants, credentialed HLS playback, and persistence of an existing guide through a failed refresh:
+For a local integration check, run `node apple/Scripts/xc-fixture.mjs` in one terminal and run the iOS `testXCProviderSignInAndGuide` test. The fixture accepts the test-only account `demo` / `demo-pass` at `http://127.0.0.1:44187/agent` when the User-Agent is `Frequency Fixture Client/1.0`. The `/frequency` test portal requires the default `Frequency/1.0` on every request, including XMLTV, the HLS playlist and video segments. The standalone probe verifies portal response variants, credentialed HLS playback, and persistence of an existing guide through a failed refresh:
 
 ```sh
 mkdir -p apple/.build/review

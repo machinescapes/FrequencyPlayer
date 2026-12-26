@@ -8,6 +8,8 @@ struct XCAccount: Codable, Equatable, Sendable {
     let username: String
     let password: String
     let userAgent: String?
+    static let defaultUserAgent = "Frequency/1.0"
+    var effectiveUserAgent: String { userAgent ?? Self.defaultUserAgent }
     private(set) var categoryID: String?
 
     var usesHTTP: Bool { portal.scheme == "http" }
@@ -396,7 +398,7 @@ struct XCClient {
         defer { session.finishTasksAndInvalidate() }
         do {
             var request = URLRequest(url: url)
-            if let userAgent = account.userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
+            request.setValue(account.effectiveUserAgent, forHTTPHeaderField: "User-Agent")
             let agent = account.userAgent == nil ? "default" : "custom"
             Self.log.notice("XC \(stage.rawValue, privacy: .public) request started, \(agent, privacy: .public) User-Agent")
             let (location, response) = try await session.download(for: request)

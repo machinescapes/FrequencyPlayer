@@ -29,3 +29,7 @@ Run `./init.sh` for the existing web baseline. Build all native targets and veri
 ## Approved Home follow-up
 
 Open on Home. Add favourites from a searchable channel picker, group them by category in saved channel order, and filter by category. Confirm removal from Home on long press. Keep per-source favourites locally across launches. Verify empty, filtered, playback, cancel, removal and relaunch flows on an isolated fixture.
+
+## Provider playback and local launch follow-up
+
+Add a macOS build-and-launch action and optional rebuild on save. Build before asking local debug copies to quit. Exercise the same explicit default XC User-Agent for portal and playback, preserve custom values, and verify the header through a local manifest and segment plus a saved-source smoke check.

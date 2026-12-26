@@ -10,7 +10,7 @@ import UIKit
 
 @MainActor @Observable
 final class ChannelPlayback {
-    private static let log = Logger(subsystem: "wtf.frequency", category: "Playback")
+    nonisolated private static let log = Logger(subsystem: "wtf.frequency", category: "Playback")
     enum State: Equatable {
         case idle, connecting, available, unavailable
     }
@@ -108,7 +108,7 @@ final class ChannelPlayback {
             }
         }
         playbackFailure = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main
+            forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main
         ) { [weak self, weak item] _ in
             Task { @MainActor in
                 guard let self, let item, self.player.currentItem === item else { return }

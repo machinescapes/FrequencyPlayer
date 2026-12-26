@@ -4,7 +4,7 @@ A dark, touch-friendly radio listening room built with **Remix 3 SPA APIs**. Use
 
 ## Native Apple design review
 
-The UK-only SwiftUI prototype uses the existing channel catalogue and a frozen, disk-backed Freeview guide. See the [native build and verification instructions](apple/README.md).
+The UK-only SwiftUI prototype uses the existing channel catalogue and a frozen, disk-backed Freeview guide. Run the Mac app with `pnpm run mac` or rebuild on save with `pnpm run mac:watch`. See the [native build and verification instructions](apple/README.md).
 
 ## Run
 

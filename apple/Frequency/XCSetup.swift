@@ -132,7 +132,7 @@ struct XCSetup: View {
             field("Username", name: "xc.username") { TextField("Username", text: $username) }
             field("Password", name: "xc.password") { SecureField("Password", text: $password) }
             field("User-Agent (optional)", name: "xc.userAgent") {
-                TextField("Provider’s required User-Agent", text: $userAgent)
+                TextField(XCAccount.defaultUserAgent, text: $userAgent)
             }
             HStack {
                 Button("Sign in") { submit() }

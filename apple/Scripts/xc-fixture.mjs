@@ -9,11 +9,14 @@ createServer((request, response) => {
   const now = Math.floor(Date.now() / 1000)
   const url = new URL(request.url, 'http://localhost')
   const action = url.searchParams.get('action')
-  const [, mode, endpoint] = url.pathname.match(/^\/(agent|action-only|web|playlist|invalid-streams|redirect|large)(\/.*)$/) ?? []
+  const [, mode, endpoint] = url.pathname.match(/^\/(agent|frequency|action-only|web|playlist|invalid-streams|redirect|large)(\/.*)$/) ?? []
   const path = endpoint ?? url.pathname
   const send = (status, type, content) => response.writeHead(status, { 'Content-Type': type }).end(content)
   const json = value => send(200, 'application/json', JSON.stringify(value))
   const authenticated = url.searchParams.get('username') === 'demo' && url.searchParams.get('password') === 'demo-pass'
+  if (mode === 'frequency' && request.headers['user-agent'] !== 'Frequency/1.0') {
+    return send(403, 'text/plain', 'Frequency User-Agent required')
+  }
   if (mode === 'agent' && request.headers['user-agent'] !== 'Frequency Fixture Client/1.0') {
     return send(403, 'text/plain', 'User-Agent required')
   }
@@ -62,7 +65,7 @@ createServer((request, response) => {
 </tv>`)
   }
   if (/^\/live\/demo\/demo-pass\/91[01]\.m3u8$/.test(path)) {
-    const segment = mode === 'agent' ? '/agent/fixture.ts' : '/fixture.ts'
+    const segment = mode ? `/${mode}/fixture.ts` : '/fixture.ts'
     return send(200, 'application/vnd.apple.mpegurl',
       `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:10,\n${segment}\n#EXT-X-ENDLIST\n`)
   }

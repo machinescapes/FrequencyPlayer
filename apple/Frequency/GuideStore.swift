@@ -219,7 +219,7 @@ actor GuideStore {
 
     func streams(for channelID: String) throws -> [ChannelStream] {
         if let account, channelID.hasPrefix("xc:"), let id = Int(channelID.dropFirst(3)) {
-            return account.streamURLs(id: id).map { ChannelStream(url: $0, userAgent: account.userAgent) }
+            return account.streamURLs(id: id).map { ChannelStream(url: $0, userAgent: account.effectiveUserAgent) }
         }
         return try withDatabase { db in
             try query(db, "SELECT url FROM channel_stream WHERE channel_id = ? ORDER BY priority",
