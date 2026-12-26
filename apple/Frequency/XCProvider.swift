@@ -3,6 +3,23 @@ import Foundation
 import OSLog
 import Security
 
+#if os(macOS) && DEBUG
+struct XCLocalProvider: Decodable {
+    let portal: String
+    let username: String
+    let userAgent: String?
+
+    static var file: URL? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard !arguments.contains("--xc-fixture"), !arguments.contains("--offline-review") else { return nil }
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("provider.local.json")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+}
+#endif
+
 struct XCAccount: Codable, Equatable, Sendable {
     let portal: URL
     let username: String

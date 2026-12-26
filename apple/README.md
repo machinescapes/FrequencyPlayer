@@ -31,6 +31,22 @@ Hold a favourite on Home, then confirm **Remove**. On Mac you can also right-cli
 
 Favourites are saved on this device separately for the UK list and each XC account. The setup export covers your channel list and order. For direct navigation, the schemes accept `--channels` or `--guide`.
 
+## Local Mac provider
+
+For development, create `apple/provider.local.json` beside `project.yml` and relaunch with `pnpm run mac`. Use your own values in this example.
+
+```json
+{
+  "portal": "https://provider.example:443",
+  "username": "your-username",
+  "userAgent": ""
+}
+```
+
+The Mac Debug build reads the file directly from this checkout. Git ignores it. Keep the password in the app. A blank or omitted `userAgent` uses `Frequency/1.0`. With this file present, Frequency skips the UK list. If you dismiss setup, select **Source setup** to return. Select only the channels you want, then **Save channel list** to make that source the default. The password goes into Keychain.
+
+A saved account takes precedence on relaunch. **Load local provider** in Source setup rereads the file and clears the password field before switching. **Sign out** returns to the empty setup screen. Removing the local file restores the bundled fallback on the next launch. The simulator fixture, offline review and release builds ignore the file.
+
 ## Sign in to an XC provider
 
 1. Open **Source setup** using the person icon beside **Guide**.

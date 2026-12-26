@@ -33,3 +33,9 @@ Open on Home. Add favourites from a searchable channel picker, group them by cat
 ## Provider playback and local launch follow-up
 
 Add a macOS build-and-launch action and optional rebuild on save. Build before asking local debug copies to quit. Exercise the same explicit default XC User-Agent for portal and playback, preserve custom values, and verify the header through a local manifest and segment plus a saved-source smoke check.
+
+## Local XC development defaults
+
+For Mac debug builds, allow an ignored apple/provider.local.json to prefill Source setup with a portal, username and optional User-Agent. Keep the saved account first, clear any previous password when changing source, and let the user confirm HTTP and save a lineup through the normal UI. Keep passwords in Keychain. Check prefill and missing/malformed files without logging credentials.
+
+When this file exists in the debug Mac checkout, start with Source setup or the saved provider only. Keep the UK catalogue out of Home, Channels and Guide, including on dismissal, sign-out or failed restore. Preserve the existing bundled source for offline reviews and checkouts without a local configuration.

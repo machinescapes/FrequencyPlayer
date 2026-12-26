@@ -28,7 +28,8 @@ struct XCSetup: View {
     let lineup: XCLineup?
     let savedChannels: [Channel]
     let connect: (XCAccount, XCLineup) async throws -> Void
-    let useUK: () throws -> Void
+    let signOut: () throws -> Void
+    let providerOnly: Bool
 
     @Environment(\.dismiss) private var dismiss
     @State private var portal = ""
@@ -104,6 +105,9 @@ struct XCSetup: View {
             password = account?.password ?? ""
             userAgent = account?.userAgent ?? ""
             draft = lineup
+            #if os(macOS) && DEBUG
+            if account == nil, let file = XCLocalProvider.file { loadLocalProvider(file) }
+            #endif
         }
         #if !os(tvOS)
         .fileImporter(isPresented: $choosingFile, allowedContentTypes: fileIntent == .folder ? [.folder] : [.json]) { result in
@@ -126,8 +130,30 @@ struct XCSetup: View {
         }
     }
 
+    #if os(macOS) && DEBUG
+    private func loadLocalProvider(_ file: URL) {
+        do {
+            let source = try JSONDecoder().decode(XCLocalProvider.self, from: Data(contentsOf: file))
+            portal = source.portal
+            username = source.username
+            userAgent = source.userAgent ?? ""
+            password = ""
+            draft = nil
+            failure = nil
+        } catch {
+            failure = "Check portal, username and optional userAgent in apple/provider.local.json."
+        }
+    }
+    #endif
+
     private var signInFields: some View {
         VStack(alignment: .leading, spacing: 16) {
+            #if os(macOS) && DEBUG
+            if account != nil, let file = XCLocalProvider.file {
+                Button("Load local provider") { loadLocalProvider(file) }
+                    .buttonStyle(ControlStyle())
+            }
+            #endif
             field("Portal URL", name: "xc.portal") { TextField("https://provider.example:443", text: $portal) }
             field("Username", name: "xc.username") { TextField("Username", text: $username) }
             field("Password", name: "xc.password") { SecureField("Password", text: $password) }
@@ -140,9 +166,9 @@ struct XCSetup: View {
                     .accessibilityIdentifier("xc.submit")
                 if busy { ProgressView().tint(Palette.accent) }
                 if account != nil {
-                    Button("Use UK channels") {
+                    Button(providerOnly ? "Sign out" : "Use UK channels") {
                         do {
-                            try useUK()
+                            try signOut()
                             dismiss()
                         } catch {
                             failure = XCError.keychain.localizedDescription

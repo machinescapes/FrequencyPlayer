@@ -109,3 +109,8 @@
 - Run Mac (pnpm run mac) and Watch Mac (pnpm run mac:watch) built and launched the current checkout. The older FeedTrial required a separate TERM after declining normal quit. A Swift save subsequently replaced the debug process cleanly. Only one local Mac instance was running after the final standalone launch.
 - A blank XC agent now sends Frequency/1.0 on the portal, guide and player. XCProbe verified default and custom values using a local source that enforces the headers on playlists and media too. AVPlayer advanced. Login and playback on the user's service need the account available in the app. The Mac probe reported no saved login. The iPad caches had no XC list. Preserve credentials in Keychain and protect the older simulator data.
 - ./init.sh and pnpm run check 73/73 passed. iOS and tvOS simulator builds passed. Browser smoke screenshot /tmp/freq-ua-watch.png.
+
+### 2026-12-26 — Provider-only Mac development setup
+
+- A local, ignored apple/provider.local.json prefills the Mac Debug account form. It skips the bundled catalogue before login and on return to setup. Home, Channels and Guide use the saved XC list. The optional User-Agent defaults to Frequency/1.0. Account credentials stay in Keychain after saving channels. See apple/README.md.
+- Verified debug file parsing, offline/fixture isolation, Git exclusion and local permissions. The current Mac app launched with pnpm run mac:watch. pnpm run check 73/73 passed, and iOS and tvOS simulator builds passed. No live sign-in, playback or coverage verification yet. The remaining step is password entry in the app and selection of the desired channels.

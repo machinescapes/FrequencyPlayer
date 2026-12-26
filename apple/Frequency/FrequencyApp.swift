@@ -34,6 +34,14 @@ private struct FrequencyRoot: View {
     @State private var lineup: XCLineup?
     @State private var categoryFilter: String?
     @State private var showingSetup = false
+    private var providerOnly: Bool {
+        #if os(macOS) && DEBUG
+        XCLocalProvider.file != nil
+        #else
+        false
+        #endif
+    }
+    @State private var needsProvider = false
     @State private var catalogueGeneration = UUID()
     @State private var catalogue: Catalogue?
     @State private var clock: GuideTime?
@@ -150,10 +158,20 @@ private struct FrequencyRoot: View {
                             .transition(.opacity.combined(with: .scale(scale: 0.985)))
                             .zIndex(3)
                     }
+                } else if needsProvider {
+                    ContentUnavailableView {
+                        Label("Choose your channels", systemImage: "tv")
+                    } description: {
+                        Text(failure ?? "Sign in to your provider and save a channel list.")
+                    } actions: {
+                        Button("Source setup") { showingSetup = true }
+                            .buttonStyle(ControlStyle(primary: true))
+                            .accessibilityIdentifier("xc.openSetup")
+                    }
                 } else if let failure {
                     ContentUnavailableView("Guide unavailable", systemImage: "tv.slash", description: Text(failure))
                 } else {
-                    ProgressView("Loading UK channels")
+                    ProgressView("Loading channels")
                         .tint(Palette.accent)
                 }
             }
@@ -165,7 +183,7 @@ private struct FrequencyRoot: View {
         .animation(animated, value: previewChannel != nil)
         .sheet(isPresented: $showingSetup) {
             XCSetup(account: account, lineup: lineup, savedChannels: catalogue?.channels ?? [],
-                    connect: saveLineup, useUK: useBundledChannels)
+                    connect: saveLineup, signOut: signOut, providerOnly: providerOnly)
         }
         .sheet(isPresented: $addingFavourites) {
             if let catalogue {
@@ -241,21 +259,30 @@ private struct FrequencyRoot: View {
         #endif
         .task {
             guard catalogue == nil else { return }
-            do {
-                let result = try await store.catalogue()
-                clock = GuideTime(snapshot: result.snapshot)
-                loadFavourites(for: nil)
-                catalogue = orderedCatalogue(result, live: false)
-            } catch {
-                failure = error.localizedDescription
-            }
+            let review = ProcessInfo.processInfo.arguments.contains("--offline-review")
+            let saved = review ? nil : try? XCKeychain.load()
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--xc-live-debug") {
                 showingSetup = true
             }
             #endif
-            guard !ProcessInfo.processInfo.arguments.contains("--offline-review"),
-                  let saved = try? XCKeychain.load() else { return }
+            if !providerOnly {
+                do {
+                    let result = try await store.catalogue()
+                    clock = GuideTime(snapshot: result.snapshot)
+                    loadFavourites(for: nil)
+                    catalogue = orderedCatalogue(result, live: false)
+                } catch {
+                    failure = error.localizedDescription
+                }
+            }
+            guard let saved else {
+                if providerOnly {
+                    needsProvider = true
+                    showingSetup = true
+                }
+                return
+            }
             account = saved
             lineup = XCLineupStore.load(for: saved)
             if let provider = try? GuideStore.provider(for: saved),
@@ -271,12 +298,22 @@ private struct FrequencyRoot: View {
                     migrated.order = cached.channels.compactMap { Int($0.id.dropFirst(3)) }
                     try? await saveLineup(saved, migrated)
                 }
-            } else if let lineup {
-                try? await saveLineup(saved, lineup)
-            } else if saved.categoryID != nil {
-                try? await connectProvider(saved)
             } else {
-                showingSetup = true
+                do {
+                    if let lineup {
+                        try await saveLineup(saved, lineup)
+                    } else if saved.categoryID != nil {
+                        try await connectProvider(saved)
+                    } else {
+                        needsProvider = true
+                        showingSetup = true
+                    }
+                } catch {
+                    if providerOnly {
+                        needsProvider = true
+                        failure = "Could not restore your channel list. Open Source setup to reconnect."
+                    }
+                }
             }
         }
         #if !os(tvOS)
@@ -384,10 +421,19 @@ private struct FrequencyRoot: View {
         activate(provider, catalogue: result, live: true)
     }
 
-    private func useBundledChannels() throws {
+    private func signOut() throws {
         try XCKeychain.remove()
         account = nil
         lineup = nil
+        if providerOnly {
+            playback.stop()
+            catalogue = nil
+            clock = nil
+            store = GuideStore()
+            needsProvider = true
+            failure = nil
+            return
+        }
         Task {
             let builtIn = GuideStore()
             if let result = try? await builtIn.catalogue() {
@@ -397,6 +443,8 @@ private struct FrequencyRoot: View {
     }
 
     private func activate(_ store: GuideStore, catalogue: Catalogue, live: Bool) {
+        needsProvider = false
+        failure = nil
         playback.stop()
         detail = nil
         playing = nil

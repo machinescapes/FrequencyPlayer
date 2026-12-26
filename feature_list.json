@@ -190,11 +190,12 @@
         "limits": "Design approved. Intended-provider sign-in and selected channel import verified on iPad Simulator. Intended-provider stream playback and guide coverage, iCloud Drive propagation, M3U import, live built-in guide refresh, and physical-device verification remain pending.",
         "feed_trial": "2026-12-25: ./init.sh passed 73/73. Frequency iOS and macOS built. Verified empty XC sign-in on a dedicated iPad simulator and launched the Mac app. New provider playback and guide pending.",
         "home": "Home UI on isolated iPad Simulator passed adding two favourites, category grouping, relaunch, filtering, preview and full screen, cancel and confirmed removal, empty Home and retained Channels. Mac and tvOS builds passed. See docs/screenshots/frq-06/ipad-home-categories.png and ipad-home-empty.png.",
-        "mac_launch_and_agent": "2026-12-26: pnpm run mac and pnpm run mac:watch launched a single Mac debug copy. Saving Swift restarted it, verified by PID. XCProbe passed the default Frequency/1.0 and custom agent through portal, guide, HLS and advancing playback. Live test awaits an accessible saved account. iOS and tvOS simulator builds passed. pnpm run check 73/73."
+        "mac_launch_and_agent": "2026-12-26: pnpm run mac and pnpm run mac:watch launched a single Mac debug copy. Saving Swift restarted it, verified by PID. XCProbe passed the default Frequency/1.0 and custom agent through portal, guide, HLS and advancing playback. Live test awaits an accessible saved account. iOS and tvOS simulator builds passed. pnpm run check 73/73.",
+        "local_source": "Mac debug local-source mode compiled and launched via pnpm run mac:watch. A private checkout file prefills sign-in and suppresses the bundled catalogue. LocalSourceCheck validated portal, username, HTTP and built-in agent without sending credentials. Offline review and fixture checks ignored the file. Simulator builds for iOS and tvOS and pnpm run check 73/73 passed. Provider authentication and viewing require the password in the app."
       },
       "next_steps": [
         "Read the implementation plan at docs/plans/frq-06-apple-uk-design.md before starting work.",
-        "Verify the provider locally from Source setup with a blank User-Agent. Confirm playback clock and guide using the user-selected XC account. Preserve the original iPad cache and custom agent overrides. Continue native refresh, M3U and device checks."
+        "Complete sign-in in the local Mac app and save only the intended groups or channels. Verify stream playback, current listings, and relaunch with the saved lineup. Preserve earlier simulator data. Continue native refresh, M3U and physical-device tests."
       ]
     }
   ]
