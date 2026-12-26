@@ -41,3 +41,4 @@
 - pnpm run mac:watch rebuilt and replaced PID 26926 with sole Frequency debug process 27056 on Swift save. Saved Mac XC probe recheck still reports no account.
 - xcodebuild Frequency iOS and Frequency tvOS generic simulator builds passed with default agent. Chrome headless localhost:44100/?scope=watch&view=channels rendered Add channels, /tmp/freq-ua-watch.png. node --check passed launcher and fixture.
 - Standalone pnpm run mac passed after the launch-on-save trial.
+- a890ed7 committed launch actions, watch scripts, explicit XC default, tests, verification and docs. FRQ-06 remains in progress.
