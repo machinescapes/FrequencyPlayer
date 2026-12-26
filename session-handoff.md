@@ -39,3 +39,4 @@
 - xcodebuild -project apple/Frequency.xcodeproj -scheme "Frequency macOS" -destination "platform=macOS" -derivedDataPath apple/.build/FeedTrial -quiet build passed with the same playback logger warning.
 - open apple/.build/FeedTrial/Build/Products/Debug/Frequency.app --args --xc-live-debug succeeded, pgrep -x Frequency confirmed both processes. Awaiting provider format and device.
 - frq-05-tv-feed-management marked passing following confirmed PR #14 merge and prior CI/browser checks. frq-06-apple-uk-design remains in_progress.
+- 1fdab2f recorded tracker, feed trial builds and session handoff. git diff --check -- session-handoff.md frequency-progress.md feature_list.json passed.
