@@ -91,3 +91,9 @@
 
 - No application changes. XC API portal/username/password login is not implemented; Add channels accepts HTTPS extended M3U URLs or local playlists. HTTP feed URLs are rejected; inline playback requires HTTPS HLS. Provider endpoint/CORS/playback not tested.
 - ./init.sh passes typecheck/lint/73 tests. GitHub account matches danr-machinescapes. Existing FRQ-05 remains approved/in_progress; prior PR status not rechecked.
+
+### 2026-12-25 — Feed readiness
+
+- FRQ-05 PR #14 confirmed merged on 2026-11-19. Marked passing with prior browser and CI evidence.
+- FRQ-06 remains active. Earlier sessions verified iPad provider category import, saved selections, reordering, fixture playback and guide queries. Preserve the older iPad cache after the prior fixture preference overwrite.
+- ./init.sh passed 73/73. Mac and iPad builds passed with a playback logger isolation warning. XC sign-in visible on isolated Frequency Feed Trial iPad (/tmp/frequency-feed-start.png). Simulator window unavailable. Launched the Mac build for local setup. New feed format, guide, playback and relaunch check pending.

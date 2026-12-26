@@ -1,6 +1,6 @@
 {
   "project": "frequency",
-  "last_updated": "2026-12-05",
+  "last_updated": "2026-12-25",
   "backlog_note": "2026-10-24: harness adopted from unscatteredweb; repo standardised on pnpm. Two TV-catalogue features planned and approved by the user. Do frq-02 (config) first: frq-01's ordering reads the `pin` field it adds.",
   "rules": {
     "single_active_feature": false,
@@ -137,7 +137,7 @@
     {
       "id": "frq-05-tv-feed-management",
       "title": "FRQ-05 TV feeds, channel verification and XMLTV",
-      "status": "in_progress",
+      "status": "passing",
       "type": "feature",
       "plan": "docs/plans/frq-05-tv-feed-management.md",
       "plan_status": "approved",
@@ -157,11 +157,11 @@
         "limits": "Not every live upstream channel verified; real iOS Safari, physical controller/TV not checked.",
         "ci": "Quality passed on head 524c032: runs 44473789622 and 44473795189; ./init.sh recheck passes 73/73.",
         "review": "Rechecked all review/inline/conversation comments: no new findings or Claude output. Both Codex threads valid, fixed in cdfe497, replied and resolved: 4625042529 and 4625042538.",
-        "live_header_investigation": "2026-11-19: Sky Sports F1 manifest returns 403 with default/UA-only/page referrer, 200 valid HLS with declared stmify.com Referer (even with frequency.wtf Origin). Parser discards http-* metadata/EXTVLCOPT. Browser referrer restrictions prevent a frontend-only arbitrary-referrer fix. Full live playback unverified; ./init.sh passes 73/73."
+        "live_header_investigation": "2026-11-19: Sky Sports F1 manifest returns 403 with default/UA-only/page referrer, 200 valid HLS with declared stmify.com Referer (even with frequency.wtf Origin). Parser discards http-* metadata/EXTVLCOPT. Browser referrer restrictions prevent a frontend-only arbitrary-referrer fix. Full live playback unverified; ./init.sh passes 73/73.",
+        "merge": "gh pr view 14 confirmed merge on 2026-11-19. Browser and CI evidence above."
       },
       "next_steps": [
-        "Both available review threads are resolved and fix CI is green; review/merge PR #14.",
-        "Keep in_progress until merge, then update status to passing per developer-workflow."
+        "PR #14 merged on 2026-11-19."
       ],
       "github_issue": 13,
       "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/13",
@@ -175,7 +175,7 @@
       "type": "feature",
       "plan": "docs/plans/frq-06-apple-uk-design.md",
       "plan_status": "approved",
-      "summary": "Build and review the UK-only SwiftUI design with a disk-backed programme guide before enabling live IPTV.",
+      "summary": "Native Apple player with a bundled UK guide, XC sign-in, saved channel selections, reordering and setup transfer.",
       "summary_of_intent": "I would like to get the design confirmed first so maybe it can be mocked up with the channel list and epg before implementing it full.",
       "scope": [
         "apple \u2014 SwiftUI prototype, UK fixture, guide queries and verification"
@@ -187,11 +187,12 @@
         "xc": "iPhone fixture sign-in, HTTP confirmation, saved account, full XMLTV, short EPG, and return to UK passed. macOS probe played authenticated HTTP HLS and verified the User-Agent, category discovery before a 30 MB lineup, and a category-scoped UK import. The category-first iPhone flow passed. Live iPad verification against the intended provider loaded 462 categories and then a selected 12-channel group.",
         "lineup": "iPhone and iPad XC fixture tests verified the expandable checkboxes, partial selection, Enabled only, and manual ordering. iPhone verified the saved states after reopening. The local linked-folder round-trip omitted the password. iPhone and iPad simulator tests verified Channels and Guide arrows; iPad verified the right-side preview, explicit full-screen action, and second tap. Apple TV tests and Mac build passed. See docs/screenshots/frq-06/.",
         "reorder": "iPhone simulator passed drag in Channels, Done, and saved order after relaunch. Apple TV simulator passed long-press entry, Select pickup, arrow movement, Select drop, Done, and saved order after relaunch. Sparse SQLite channel windows passed and returned at most 248 programmes for both stress fixture sizes.",
-        "limits": "Design approved. Intended-provider sign-in and selected channel import verified on iPad Simulator. Intended-provider stream playback and guide coverage, iCloud Drive propagation, M3U import, live built-in guide refresh, and physical-device verification remain pending."
+        "limits": "Design approved. Intended-provider sign-in and selected channel import verified on iPad Simulator. Intended-provider stream playback and guide coverage, iCloud Drive propagation, M3U import, live built-in guide refresh, and physical-device verification remain pending.",
+        "feed_trial": "2026-12-25: ./init.sh passed 73/73. Frequency iOS and macOS built. Verified empty XC sign-in on a dedicated iPad simulator and launched the Mac app. New provider playback and guide pending."
       },
       "next_steps": [
         "Read the implementation plan at docs/plans/frq-06-apple-uk-design.md before starting work.",
-        "Verify the intended XC account locally, then continue guide refresh, M3U import, and physical-device verification."
+        "Confirm feed format and device. For XC, verify playback, listings and saved order after relaunch. Keep the existing iPad cache separate. Continue M3U import, guide refresh and device checks."
       ]
     }
   ]

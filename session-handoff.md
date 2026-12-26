@@ -2,33 +2,40 @@
 
 ## Verified Now
 
-- What is currently working: XC setup uses inline category and channel checkboxes, partial selection and an Enabled only filter. Channels has a Reorder mode with touch drag and remote pickup, arrows and drop. Done saves the order for Channels and Guide and includes it in XC setup exports.
-- What verification actually ran: `./init.sh` and `pnpm run check` passed 73/73. iPad verified checklist changes. iPhone verified checklist, direct drag, order after relaunch and reopening saved selections. Apple TV verified remote reorder and existing preview/player flow. GuideProbe verified sparse window correctness and at most 248 results with either 50K or 100K programmes. XCProbe passed scoped imports, setup and cache recovery, guides, and authenticated fixture playback.
+- What is currently working: XC saved sign-in, channel selection and reorder were previously verified on fixtures. Mac app running. Dedicated iPad sign-in screen verified.
+- What verification actually ran: ./init.sh and both native builds passed. See log below.
 
 ## Changed This Session
 
-- Code or behavior added: Expandable checklist with tri-state category controls, direct reordering in Channels, order-aware bounded Guide queries, and recovery of a missing XC lineup from cached IDs and matched categories.
-- Infrastructure or harness changes: Added touch and remote order cases, isolated fixture preferences, and made fixture guide times relative to each request. Exported the checklist screenshot at `docs/screenshots/frq-06/ipad-xc-channel-checklist.png`.
+- Code or behavior added: Recorded PR #14 merge and FRQ-06 readiness. No application changes.
+- Infrastructure or harness changes: Isolated Frequency Feed Trial iPad and Mac debug build.
 
 ## Broken Or Unverified
 
-- Known defect: The initial fixture test overwrote the iPad simulator’s shared lineup record. The existing provider cache still displays 289 channels. The fixture now has isolated preferences, and Reorder or Edit channel list can reconstruct the previous IDs and order from the existing catalogue when its recorded categories match the provider.
-- Unverified path: Recovery against the user’s live portal, cross-device iCloud Drive propagation, Mac drag interaction, physical-device checks, intended-provider playback/coverage, native M3U import, and built-in guide refresh.
-- Risk for the next session: The cached catalogue records channels and order, so recovered categories use explicit channel selections. Keep the user’s uncommitted AGENTS.md edits separate.
+- Known defect: Previous iPad fixture displaced lineup preferences. Preserve the 289-channel cache for recovery. Simulator GUI missing on this Mac.
+- Unverified path: New feed playback, guide, persistence with this account, physical devices, iCloud propagation, native M3U and built-in refresh.
+- Risk for the next session: One saved XC account per device. Use UK channels clears it. Keep credentials out of logs. Preserve local AGENTS.md edits.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: FRQ-06 native IPTV.
-- Why it is next: The updated iPad can be checked with the intended provider, and the native sources and refresh work remain open.
-- What counts as passing: Confirm the user’s lineup opens for reordering and its ordered channels persist, then verify the intended feed and continue refresh/import and physical-device checks.
-- What must not change during that step: Keep guide programme windows bounded and keep real credentials out of diagnostics, exports and test settings.
+- Highest-priority unfinished feature: FRQ-06 Apple IPTV.
+- Why it is next: Provider type and target device needed for live validation.
+- What counts as passing: Save a small group, check guide and playback, relaunch and verify saved order.
+- What must not change during that step: Preserve existing iPad data and bounded guide queries.
 
 ## Commands
 
-- Startup: `./init.sh`; native project `cd apple && xcodegen generate`.
-- Verification: `pnpm run check`; the native build, XCProbe and GuideProbe commands are in `apple/README.md`.
-- Focused debug command: Start `node apple/Scripts/xc-fixture.mjs` and run `testXCProviderSignInAndGuide` on iPhone or `testRemoteChannelReorder` on Apple TV.
+- Startup: ./init.sh
+- Verification: See exact xcodebuild commands below.
+- Focused debug command: open apple/.build/FeedTrial/Build/Products/Debug/Frequency.app --args --xc-live-debug
 
 ## Session Log
 
-- 2026-12-11: `./init.sh` passed typecheck, lint and 73/73 tests on the approved FRQ-06 branch. Checked the configured GitHub account and documented XC login behavior. No feature implementation or status change.
+- ./init.sh passed typecheck, lint and 73/73 tests. gh auth status shows danr-machinescapes, guide specifies danr-maschinescapes. PR #14 confirmed merged 2026-11-19.
+- xcodebuild -project apple/Frequency.xcodeproj -scheme "Frequency iOS" -destination "platform=iOS Simulator,id=B68B93E6-EEE9-45BC-BAB7-AF96C2E0485C" -derivedDataPath apple/.build/FeedTrial -quiet build passed with ChannelPlayback.swift:92 actor isolation warning. Created dedicated Frequency Feed Trial simulator.
+- xcrun simctl launch and xcrun simctl io screenshot ran on trial iPad. open -a Simulator failed lookup, retry via Xcode path.
+- Xcode default Simulator.app path missing. Verified XC sign-in fields visually in /tmp/frequency-feed-start.png. Checking alternate paths.
+- Simulator window unavailable by bundle ID and absent from Xcode installation. Checking macOS build as a local sign-in path.
+- xcodebuild -project apple/Frequency.xcodeproj -scheme "Frequency macOS" -destination "platform=macOS" -derivedDataPath apple/.build/FeedTrial -quiet build passed with the same playback logger warning.
+- open apple/.build/FeedTrial/Build/Products/Debug/Frequency.app --args --xc-live-debug succeeded, pgrep -x Frequency confirmed both processes. Awaiting provider format and device.
+- frq-05-tv-feed-management marked passing following confirmed PR #14 merge and prior CI/browser checks. frq-06-apple-uk-design remains in_progress.
