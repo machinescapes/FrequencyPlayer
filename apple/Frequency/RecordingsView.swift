@@ -18,7 +18,7 @@ enum RecordingSource: Sendable {
         case .local(let folder, let selection):
             switch command {
             case .list:
-                return RecorderReply(jobs: try RecordingStore(directory: folder).load().sorted { $0.start > $1.start })
+                return RecorderReply(jobs: try RecordingStore.library(at: folder))
             case .media(let id, let file):
                 guard let selection, selection.id == id else { throw RecorderIssue.unavailable }
                 return try RecordingStore.media(selection, file: file, directory: folder)
@@ -67,7 +67,7 @@ final class RecorderClient {
             message = nil
         } catch {
             guard !Task.isCancelled else { return }
-            if pairing == nil { connected = false }
+            if case .list = command, pairing == nil { connected = false }
             if case .schedule = command {
                 message = "Schedule unconfirmed. \(error.localizedDescription) Retry to check."
             } else {
@@ -181,7 +181,6 @@ struct RecorderPairing: View {
                     Button("Cancel") { scanning = false }.buttonStyle(.borderedProminent).padding()
                 }
             }
-
         }
     }
 }

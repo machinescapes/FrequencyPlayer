@@ -497,7 +497,7 @@ private struct FrequencyRoot: View {
         }
         #if !os(tvOS)
         .background {
-            HardwareKeyboard(active: recording == nil && !showingSetup && !showingRecordings && !addingFavourites && pendingRemoval == nil, handle: handleKeyboard)
+            HardwareKeyboard(active: destination != .recordings && !showingSetup && !showingRecordings && !addingFavourites && pendingRemoval == nil, handle: handleKeyboard)
                 .frame(width: 1, height: 1)
                 .accessibilityHidden(true)
         }
@@ -522,6 +522,7 @@ private struct FrequencyRoot: View {
         #endif
         detail = nil
         destination = .recordings
+        keyboardInUse = false
         keyboardTarget = .recordingsTab
     }
 

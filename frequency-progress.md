@@ -294,3 +294,5 @@
 ### FRQ-07 — My Recordings (#34)
 
 Mac and paired iOS devices share a recording library. The fixture verified the Mac loopback playlist and segment after stopping the agent. Debug builds passed for macOS, iOS and tvOS. Chrome rendered Watch, Listen, All and Guide with a saved schedule fallback. See docs/screenshots/frq-07/web.png. Web checks passed 73/73. Physical pairing remains unverified.
+
+- PR #35 review fixes use SQLite WAL, busy timeouts, and a read-only library connection. RecorderProbe saved progress while a read transaction was held open. The library now receives native keyboard events. The iPhone and iPad simulator trials passed recording, cancellation, playback, pause and return to the library. See docs/screenshots/frq-07/iphone-playback.png.

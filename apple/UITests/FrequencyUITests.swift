@@ -24,6 +24,9 @@ final class FrequencyUITests: XCTestCase {
         app.terminate()
         Thread.sleep(forTimeInterval: 15)
         app.launch()
+        let close = app.buttons["details.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 8))
+        close.tap()
         let recordings = app.buttons["nav.recordings"]
         XCTAssertTrue(recordings.waitForExistence(timeout: 8))
         XCTAssertEqual(recordings.label, "My Recordings")

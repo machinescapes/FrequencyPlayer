@@ -8,13 +8,36 @@ final class RecordingStore {
     private var db: OpaquePointer?
     private let storageError = RecorderIssue("Mac could not save the recording schedule.")
 
+    static func library(at directory: URL) throws -> [Recording] {
+        let path = directory.appendingPathComponent("jobs.sqlite").path
+        guard FileManager.default.fileExists(atPath: path) else { return [] }
+        let reader = try RecordingStore(reading: path, directory: directory)
+        return try reader.load().sorted { $0.start > $1.start }
+    }
+
+    private init(reading path: String, directory: URL) throws {
+        self.directory = directory
+        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+            sqlite3_close(db)
+            db = nil
+            throw RecorderIssue("Could not read saved recordings.")
+        }
+        sqlite3_busy_timeout(db, 1000)
+    }
+
     init(directory: URL) throws {
         self.directory = directory
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
         guard sqlite3_open(directory.appendingPathComponent("jobs.sqlite").path, &db) == SQLITE_OK,
+              sqlite3_busy_timeout(db, 5000) == SQLITE_OK,
+              sqlite3_exec(db, "PRAGMA journal_mode=WAL", nil, nil, nil) == SQLITE_OK,
               sqlite3_exec(db, "CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, job BLOB NOT NULL)",
-                           nil, nil, nil) == SQLITE_OK else { throw storageError }
+                           nil, nil, nil) == SQLITE_OK else {
+            sqlite3_close(db)
+            db = nil
+            throw storageError
+        }
     }
 
     deinit { sqlite3_close(db) }

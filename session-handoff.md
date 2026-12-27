@@ -10,7 +10,7 @@
 - Hardware pairing and actual provider playback pending. Check simulator results below. Keep the original dirty worktree untouched.
 
 ## Next Best Step
-- Complete FRQ-07 review and verify playback and Back on simulators. Preserve the existing recorder protocol and preview behaviour.
+- Check final review and verify on physical devices. Simulator playback and Back passed. Preserve the existing recorder protocol and preview behaviour.
 
 ## Commands
 - Startup and verification log follows. Run the fixture on port 44187 for RecorderProbe.
@@ -24,3 +24,16 @@
 - Chrome rendered Watch, Listen, All and Guide. Listen fell back to saved listings. Low disk space, using sequential simulations.
 - swiftc excluding FrequencyApp + /tmp/myrec-probe exited 0
 - pnpm run check exited 0
+- 1605b46 added shared library and playback.
+- https://github.com/machinescapes/FrequencyPlayer/pull/35 opened as draft.
+- iPhone trial failed tapping a header hidden behind programme details. Close details explicitly on relaunch.
+- CI passed both checks on 1605b46. Disk space low. Cleaning generated Apple builds.
+- bash /tmp/myrec-test.sh iPhone-17 1 exited 65
+- bash /tmp/myrec-test.sh iPhone-17 2 exited 0
+- swiftc excluding FrequencyApp + /tmp/myrec-probe3 exited 0
+- Codex review on #35 flagged reader/writer lock contention and keyboard event interception.
+- pnpm run check after review exited 0
+- iPad bash /tmp/myrec-test.sh iPad-Pro-11-inch-M5-12GB 3 exited 0
+- xcodebuild -scheme Frequency macOS -sdk macosx Debug after review exited 0
+- swiftc excluding FrequencyApp + /tmp/myrec-probe4 exited 0
+- swiftc excluding FrequencyApp + /tmp/myrec-probe5 (AVPlayer) exited 0
