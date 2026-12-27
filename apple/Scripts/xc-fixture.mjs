@@ -52,7 +52,8 @@ createServer((request, response) => {
   if (path === '/player_api.php' && action === 'get_short_epg') {
     return json({ epg_listings: [{
       start_timestamp: String(now - 600), stop_timestamp: String(now + 600),
-      title: Buffer.from('XC Now and Next').toString('base64')
+      title: Buffer.from('XC Now and Next').toString('base64'),
+      description: Buffer.from('First paragraph.\n\nSecond paragraph.\tMore detail.').toString('base64')
     }] })
   }
   if (path === '/player_api.php' && mode === 'agent') return json({ auth: 'TRUE', status: ' active ' })
