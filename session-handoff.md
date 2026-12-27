@@ -54,3 +54,7 @@
 - `0b15590` committed shared Guide scrolling and verified gesture coverage.
 
 - Updated draft PR #25 with the Guide scrolling fix.
+
+- PR #25 synchronized with `codex/frq-07-mac-recorder`; preserved the branch feature records and both progress histories.
+
+- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-25-init.log`.
