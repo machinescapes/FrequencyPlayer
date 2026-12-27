@@ -56,3 +56,5 @@
 - Final iphone targeted XCTest exited 0 (`controls-iphone-final.log`).
 
 - Final ipad targeted XCTest exited 0 (`controls-ipad-final.log`).
+
+- `79377a1` committed preview controls, tests, documentation and fixture screenshots.
