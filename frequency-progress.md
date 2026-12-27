@@ -164,3 +164,5 @@
 - #22 second Codex round: short-EPG line-break/tab regression failed before the patch and passed afterward; retained rejection of other controls. Silent-mode playback override remains a product decision.
 
 - #22 third review: compact Now/Next now handles Up/Down and keyboard activation. iPhone Simulator XCTest opened the expected BBC Two HD details; screenshot attached in `/tmp/frequency-stack-compact-retry.xcresult`. Broad keyboard audit remains #28.
+
+- #22 review: imported/synced setup metadata updates the active category session before save. XCProbe verified password retention and successful authenticated resolution with the imported header rather than the stale one.

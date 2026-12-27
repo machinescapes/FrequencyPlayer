@@ -95,7 +95,14 @@ struct XCProbe {
         let shared = try lineup.encoded()
         precondition(!String(decoding: shared, as: UTF8.self).contains(account.password))
         let imported = try XCLineup.decode(shared)
-        let ordered = try await imported.resolve(with: account)
+        // Reopen setup with an old header, then import the correct one. Resolve uses the
+        // session account, so the fixture will reject a stale header at the HTTP boundary.
+        let active = try imported.applyingAccountMetadata(to: changed)
+        precondition(active.password == changed.password && active.userAgent == imported.userAgent)
+        var importedDraft = imported
+        importedDraft.updateAccountMetadata(from: active)
+        precondition(importedDraft == imported)
+        let ordered = try await importedDraft.resolve(with: active)
         precondition(ordered.map(\.id) == [912, 911] && ordered.map(\.category) == ["Sports", "UK | Entertainment"])
         var recovered = XCLineup(account: account)
         recovered.restoreSelection(from: ordered.enumerated().map { index, channel in

@@ -74,3 +74,13 @@
 - Corrected compact Now/Next keyboard XCTest exited 0; `/tmp/frequency-stack-compact-retry.xcresult`.
 
 - `pnpm run check` passed 73/73 after the Now/Next keyboard fix.
+
+- `5403736` committed the compact Guide keyboard fix.
+
+- Pushed the compact Now/Next fix, resolved its tested thread, and requested another review of #22.
+
+- Fresh Codex review found an import path reusing stale in-session metadata. Checking the transfer state and adding coverage.
+
+- Imported-header `XCProbe` passed authenticated fixture lineup resolution and other XC regressions.
+
+- Imported-header `pnpm run check` passed 73/73.
