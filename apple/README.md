@@ -1,6 +1,6 @@
 # Frequency for Apple platforms
 
-The Apple guide checks live listings against the device clock every minute and on return to the app. The frozen review guide uses the device’s local time of day on the sample date.
+The Apple guide checks live listings against the device clock every minute and on return to the app. The frozen review guide uses the device’s local time of day on the sample date. In the Guide timeline, scroll vertically over the channel names or programmes to move both together. Scroll horizontally over the programmes to browse times without moving the channel column.
 
 Frequency opens on **Channels**. Tap a channel once to start its live preview, then tap it again or choose **Open full screen**. On iPad the preview is in the right sidebar; on iPhone it is below the channel list. On Apple TV, moving focus to a channel starts its preview; press Select for full screen. On iPhone, iPad, or Mac with a hardware keyboard, arrow keys continue from the channel you last tapped or clicked. Press Enter or Space to open the focused channel and Escape to return. Moving between tiles with the arrows starts each channel’s preview without opening full screen. **Preview audio** (the speaker button) is on by default and shares one saved setting across Channels and Guide previews. It does not mute full-screen playback. To reach it by keyboard, move right past the end of a channel row, or press Right in Guide details. Physical Enter verification on iPhone and iPad is still pending.
 

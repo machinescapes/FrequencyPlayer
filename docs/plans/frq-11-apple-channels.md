@@ -9,6 +9,7 @@ The user wants one native Channels screen, square tiles readable from a TV, cate
 - Full square tiles with a prominent, high-contrast multiline name, logo above, favourite star at the edge, and accessible full name and favourite status. Category headings replace repetitive tile metadata.
 
 - Autoplay on channel focus or first tap. Channels and Guide share one preview audio setting, on by default and remembered on the device. Both provide the same toggle, which changes the current preview in place. Full-screen audio is independent.
+- In Guide, the channel rail and programme grid scroll vertically together. Only gestures started over the programme grid scroll time horizontally.
 
 ## Implementation Steps
 1. Remove the Home destination and focus stop. Choose the default after loading the source and its favourites; keep Guide selection and ordering independent.

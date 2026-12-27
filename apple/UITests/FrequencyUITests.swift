@@ -319,6 +319,52 @@ final class FrequencyUITests: XCTestCase {
     }
 
     @MainActor
+    func testGuideScrollsVerticallyFromBothColumnsAndOnlyProgrammesScrollTime() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--guide", "--offline-review", "--xc-fixture", "--reset-home-fixture"]
+        app.launch()
+        let timeline = app.scrollViews["guide.timeline"]
+        XCTAssertTrue(timeline.waitForExistence(timeout: 10))
+        let rail = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "guide.channel."))
+        let ruler = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "guide.time."))
+        let top = rail.firstMatch
+        XCTAssertTrue(top.waitForExistence(timeout: 5))
+        XCTAssertTrue(ruler.firstMatch.waitForExistence(timeout: 5))
+        let firstChannel = app.buttons[top.identifier]
+
+        func drag(from: CGVector, to: CGVector) {
+            timeline.coordinate(withNormalizedOffset: from).press(forDuration: 0.08,
+                thenDragTo: timeline.coordinate(withNormalizedOffset: to))
+        }
+        func visibleTimes() -> [String] { ruler.allElementsBoundByIndex.map(\.identifier) }
+        let initialTimes = visibleTimes()
+        let originalRow = firstChannel.frame
+        // Start on the rail and finish over the programmes. Time must stay fixed.
+        drag(from: CGVector(dx: 0.07, dy: 0.50), to: CGVector(dx: 0.66, dy: 0.50))
+        XCTAssertEqual(visibleTimes(), initialTimes)
+        XCTAssertEqual(firstChannel.frame.minY, originalRow.minY, accuracy: 1)
+
+        drag(from: CGVector(dx: 0.09, dy: 0.82), to: CGVector(dx: 0.09, dy: 0.31))
+        XCTAssertFalse(firstChannel.exists)
+        XCTAssertEqual(visibleTimes(), initialTimes)
+        capture("guide-scrolled-from-channel-rail")
+
+        // Drag back toward the top from the schedule, not the channel rail.
+        for _ in 0..<3 where !firstChannel.exists {
+            drag(from: CGVector(dx: 0.72, dy: 0.21), to: CGVector(dx: 0.72, dy: 0.87))
+        }
+        XCTAssertTrue(firstChannel.exists)
+        XCTAssertEqual(visibleTimes(), initialTimes)
+        let rowBeforeTimeDrag = firstChannel.frame
+        drag(from: CGVector(dx: 0.90, dy: 0.55), to: CGVector(dx: 0.42, dy: 0.55))
+        XCTAssertNotEqual(visibleTimes(), initialTimes)
+        XCTAssertEqual(firstChannel.frame.minX, rowBeforeTimeDrag.minX, accuracy: 1)
+        XCTAssertEqual(firstChannel.frame.minY, rowBeforeTimeDrag.minY, accuracy: 1)
+        firstChannel.tap()
+        XCTAssertTrue(app.buttons["details.player"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testHardwareKeyboardChannelNavigation() {
         let app = XCUIApplication()
         app.launchArguments = ["--channels", "--offline-review", "--xc-fixture", "--reset-home-fixture"]
@@ -689,8 +735,9 @@ final class FrequencyUITests: XCTestCase {
         #else
         guide.clickOrTap()
         XCTAssertTrue(app.buttons["Now"].waitForExistence(timeout: 5))
-        let programme = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "programme.")).firstMatch
-        XCTAssertTrue(programme.waitForExistence(timeout: 8))
+        let programmes = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "programme."))
+        XCTAssertTrue(programmes.firstMatch.waitForExistence(timeout: 8))
+        let programme = app.buttons[programmes.firstMatch.identifier]
         capture("guide")
         #if os(iOS)
         let timeline = app.scrollViews["guide.timeline"]
@@ -700,10 +747,18 @@ final class FrequencyUITests: XCTestCase {
             capture("scrolled")
             for _ in 0..<4 where !programme.exists { timeline.swipeDown() }
             app.buttons["Now"].tap()
+            // Wait for Now to finish restoring this cell, not just any listing
+            // that happens to be materialized mid-animation.
             XCTAssertTrue(programme.waitForExistence(timeout: 6))
         }
-        #endif
+        // Tap the visible cell without asking XCTest to auto-scroll two nested scrollers.
+        let cell = programme.frame.intersection(timeline.frame)
+        XCTAssertFalse(cell.isEmpty)
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: cell.midX - app.frame.minX, dy: cell.midY - app.frame.minY)).tap()
+        #else
         programme.clickOrTap()
+        #endif
         #endif
 
         let player = app.buttons["details.player"]
