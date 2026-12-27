@@ -91,3 +91,44 @@ struct ControlStyle: ButtonStyle {
         }
     }
 }
+
+// An opaque backdrop keeps controls legible on bright video and fallback art.
+struct PreviewIconStyle: ButtonStyle {
+    #if os(tvOS)
+    static let target: CGFloat = 54
+    #else
+    static let target: CGFloat = 44
+    #endif
+    static let overlayPadding: CGFloat = 4
+
+    var selected = false
+    var keyboardFocus = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        Icon(content: configuration.label, selected: selected, pressed: configuration.isPressed, keyboardFocus: keyboardFocus)
+    }
+
+    private struct Icon<Content: View>: View {
+        @Environment(\.isFocused) private var focused
+        let content: Content
+        let selected: Bool
+        let pressed: Bool
+        let keyboardFocus: Bool
+
+        var body: some View {
+            let highlighted = focused || keyboardFocus
+            let target = PreviewIconStyle.target
+            content
+                .font(.system(size: target * 0.43, weight: .semibold))
+                .foregroundStyle(highlighted ? Color.black : (selected ? Palette.accent : Color.white))
+                .frame(width: target, height: target)
+                .background(highlighted ? Palette.accent : Palette.background, in: RoundedRectangle(cornerRadius: 8))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(highlighted ? Color.white : Palette.border, lineWidth: highlighted ? 2 : 1)
+                }
+                .contentShape(Rectangle())
+                .opacity(pressed ? 0.85 : 1)
+        }
+    }
+}

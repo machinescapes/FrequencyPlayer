@@ -2,7 +2,9 @@
 
 ## Context
 
-This is a native Apple follow-up, based on the open draft [Channels PR #25](https://github.com/machinescapes/FrequencyPlayer/pull/25), reviewed at `a85130f`. That PR is stacked on recorder #23 and Apple prototype #22 and already incorporates the guide-clock changes from #19. It has passing Quality checks and adds shared Preview audio, focus-to-preview, and linked vertical Guide scrolling. Physical keyboard Return, live-provider audio, Mac gesture checks and Apple TV viewing-distance review remain open. Build on this stack rather than reimplementing it or changing the web PWA. Recheck and rebase onto the landed stack before implementation if the dependency branches merge or move.
+This is a native Apple follow-up based on `main` at `6b7cb71`, which includes the merged Channels (#25), recorder (#23), prototype (#22), guide clock (#19), and planning (#30) PRs. The starting point already has shared preview audio, focus-to-preview, and linked vertical Guide scrolling. Keep those behaviors and the existing Silent-mode policy. Physical keyboard Return, live-provider audio, Mac gesture checks and Apple TV viewing-distance review remain open. No web PWA changes.
+
+The approved implementation stack starts with #27 (shared preview controls), then #26 (pop-out lifecycle), #28 (accessibility and keyboard fixes), and #29 (feed search and integration checks). The separate inline preview resizing plan follows the tested stack.
 
 ## What Gets Built
 

@@ -277,6 +277,12 @@ final class FrequencyUITests: XCTestCase {
 
         showPreview()
         XCTAssertEqual(audio.value as? String, "On")
+        let fullScreen = app.buttons["preview.watch"]
+        XCTAssertEqual(fullScreen.label, "Open full screen")
+        XCTAssertGreaterThanOrEqual(audio.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(audio.frame.height, 44)
+        XCTAssertEqual(audio.frame.midY, fullScreen.frame.midY, accuracy: 2)
+        XCTAssertLessThan(audio.frame.maxX, fullScreen.frame.minX)
         let initial = preview.label
         capture("channels-preview-audio-on")
         audio.tap()
@@ -286,8 +292,9 @@ final class FrequencyUITests: XCTestCase {
         XCTAssertNotEqual(preview.label, initial)
         XCTAssertEqual(audio.value as? String, "Off")
 
-        // The right edge leads from the current row to the audio button.
+        // The right edge leads from the grid to audio, then to full screen.
         for _ in 0..<8 { app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: []) }
+        app.typeKey(XCUIKeyboardKey.leftArrow.rawValue, modifierFlags: [])
         let beforeToggle = preview.label
         app.typeKey(" ", modifierFlags: [])
         XCTAssertEqual(audio.value as? String, "On")
@@ -698,7 +705,7 @@ final class FrequencyUITests: XCTestCase {
         let open = app.buttons["preview.watch"]
         XCTAssertEqual(audio.value as? String, "On")
         for _ in 0..<6 where !audio.hasFocus && !open.hasFocus { remote.press(.right) }
-        if open.hasFocus { remote.press(.up) }
+        if open.hasFocus { remote.press(.left) }
         XCTAssertTrue(audio.hasFocus)
         remote.press(.select)
         XCTAssertEqual(audio.value as? String, "Off")

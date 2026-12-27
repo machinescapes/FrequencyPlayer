@@ -37,6 +37,8 @@ Choose **Add favourites**, search for channels, then select stars and choose **D
 
 **Guide** uses its own filter and the saved channel order. It opens on **Favourites** when there are saved favourites and **All categories** otherwise. On Apple TV, press Up from the first guide row to focus its picker.
 
+Both Channels and Guide put **Preview audio** and **Open full screen** on the picture. The speaker setting is shared between the two previews and does not control full-screen audio. On Channels, use Right at the edge of a row to reach the speaker, then Right again for full screen. In Guide details, Left selects full screen and Right selects the speaker.
+
 ## Local Mac provider
 
 For development, create `apple/provider.local.json` beside `project.yml` and relaunch with `pnpm run mac`. Use your own values in this example.

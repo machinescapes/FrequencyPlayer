@@ -2,66 +2,59 @@
 
 ## Verified Now
 
-- What is currently working: PR #25 is open and draft at `a85130f`, with passing Quality checks and previously verified native preview audio and Guide scrolling. No implementation changed here.
-- What verification actually ran: `./init.sh` and `pnpm run check` passed typecheck, lint and 73/73 tests; `git diff --check` and the feature registry draft-state assertion passed.
+- What is currently working: Approved FRQ-12 from merged main `6b7cb71`. Channels and Guide share labelled speaker and full-screen buttons drawn on the preview, with the existing audio preference and fallback status.
+- What verification actually ran: `./init.sh` and `pnpm run check` passed (73/73); macOS arm64 Debug build and two focused tests each on iPhone, iPad and tvOS simulators passed after the fallback-layout fix.
 
 ## Changed This Session
 
-- Code or behavior added: None. FRQ-12 draft covers pop-out, preview icons, keyboard/accessibility and full active-feed channel search; issues #26–#29 track implementation.
-- Infrastructure or harness changes: Isolated documentation worktree based on PR #25; the existing recorder checkout was left untouched. No harness changes.
+- Code or behavior added: Preview controls (#27), keyboard and Apple TV remote paths to the icons, and targeted assertions for label, audio preference and icon size/placement.
+- Infrastructure or harness changes: Isolated feature worktree, with XCTest screenshots under `docs/screenshots/frq-12/`; shared recorder worktree was not altered.
 
 ## Broken Or Unverified
 
-- Known defect: User reports inconsistent keyboard navigation; the plan schedules a full audit before changing input routing.
-- Unverified path: FRQ-12 behavior is not implemented. PR #25 still needs physical keyboard Return, live audio, Mac gestures and TV viewing-distance checks.
-- Risk for the next session: PR #25 is stacked on #23/#22; recheck the merge base and preserve existing Guide scrolling, shared preview preference and single-stream behavior. System PiP keyboard behavior is platform-controlled.
+- Known defect: Pop-out (#26), the full native accessibility audit (#28) and feed search (#29) are not part of this first track.
+- Unverified path: Physical input, live-provider playback and Silent mode were not exercised. This Swift-only change has no web browser impact.
+- Risk for the next session: Do not change the iOS audio session to bypass Silent mode to enable PiP. Keep a full-screen fallback if PiP cannot meet the policy.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: Finish FRQ-11 hardware review on the existing implementation branch; review FRQ-12's draft plan separately.
-- Why it is next: FRQ-12 depends on FRQ-11 and must not enter implementation until the user approves the plan.
-- What counts as passing: Record FRQ-11 on-device review, then satisfy FRQ-12's per-platform audit, keyboard, playback and search verification after approval.
-- What must not change during that step: Existing web PWA, source and favourite data, Guide clock/scrolling and full-screen playback behavior.
+- Highest-priority unfinished feature: Pop-out playback (#26), stacked on #27; then the accessibility audit and fixes (#28) and feed search (#29).
+- Why it is next: Pop-out needs the shared overlay and must be available before testing end-to-end focus restoration.
+- What counts as passing: Same player and item during presentation changes, no duplicate audio or stream reconnections, reliable Escape/Close, platform fallback, and native evidence.
+- What must not change during that step: Respect Silent mode and preserve existing history/prefs. No inline preview resize plan until the #26–#29 implementation stack is verified.
 
 ## Commands
 
-- Startup: `./init.sh`
-- Verification: `pnpm run check`; `git diff --check`
-- Focused debug command: `gh pr view 25 --json state,isDraft,headRefOid,baseRefName,statusCheckRollup`
+- Startup: `./init.sh` on Node 26; `cd apple && xcodegen generate`.
+- Verification: `pnpm run check`; `xcodebuild` for macOS and targeted iOS/tvOS simulator tests (`testChannelPreviewAndFullScreen`, `testChannelsPreviewAudioPreference`, and the tvOS `testUKGuideRoundTrip`).
+- Focused debug command: Run `xcrun xcresulttool get test-results summary --path <result.xcresult>` for the targeted suite.
 
-### Session log
-- `./init.sh` exited 0; see `/tmp/frequency-frq12-init.log`.
+### Work log
 
-- Created implementation tracking issues #26, #27, #28 and #29.
+- `./init.sh` passed: typecheck, lint, 73 tests.
 
-- FRQ-12 registered as `not_started` with `plan_status: draft`; four implementation issues are open.
+- FRQ-12 plan approved by user; moved to `in_progress` on merged `main`.
 
-- `pnpm run check` exited 0; see `/tmp/frequency-frq12-check.log`.
+- macOS Debug build exited 0 (`controls-mac.log`).
 
-- `ea71ef1` committed the FRQ-12 draft plan, registry and planning handoff.
+- `pnpm run check` exited 0 (`controls-check.log`).
 
-- Opened docs-only draft PR #30, stacked on PR #25; the four implementation issues remain open.
+- tvOS simulator targeted XCTest exited 0 (`controls-tv.log`).
 
-- PR #30 synchronized with `codex/frq-11-apple-channels`; preserved the branch feature records and both progress histories.
+- iPad simulator targeted XCTest exited 0 (`controls-ipad.log`).
 
-- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.
+- iPhone simulator targeted XCTest exited 0 (`controls-iphone.log`).
 
-- PR #30 synchronized with `codex/frq-11-apple-channels`; preserved the branch feature records and both progress histories.
+- iPad Guide screenshot revealed fallback status partly covered by overlay. Reserved a separate fallback status area; rerunning device tests.
 
-- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.
+- Final macOS Debug build exited 0.
 
-- PR #30 synchronized with `codex/frq-11-apple-channels`; preserved the branch feature records and both progress histories.
+- Final tv targeted XCTest exited 0 (`controls-tv-final.log`).
 
-- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.
+- Final `pnpm run check` exited 0 (`controls-check-final.log`).
 
-- PR #30 synchronized with `codex/frq-11-apple-channels`; preserved the branch feature records and both progress histories.
+- Final iphone targeted XCTest exited 0 (`controls-iphone-final.log`).
 
-- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.
+- Final ipad targeted XCTest exited 0 (`controls-ipad-final.log`).
 
-- PR #30 synchronized with `codex/frq-11-apple-channels`; preserved the branch feature records and both progress histories.
-
-- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.
-
-- PR #30 synchronized with `main`; preserved the branch feature records and both progress histories.
-
-- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.
+- `79377a1` committed preview controls, tests, documentation and fixture screenshots.
