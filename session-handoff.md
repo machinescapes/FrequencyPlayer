@@ -2,57 +2,33 @@
 
 ## Verified Now
 
-- What is currently working: Recorder snapshot has been isolated on top of FRQ-06. Earlier local fixture and simulator build evidence is retained in the original checkout.
-- What verification actually ran: See the checks listed below.
+- What is currently working: Local device integration of the published recorder and guide-clock branches, both based on the Apple app draft.
+- What verification actually ran: See session events below.
 
 ## Changed This Session
 
-- Code or behavior added: Captured opt-in Mac recording agent and iOS pairing, scheduling, and recordings UI for draft review.
-- Infrastructure or harness changes: Dedicated recorder review worktree. FRQ-06 draft PR #22 and guide-clock PR #19 are separate.
+- Code or behavior added: None beyond combining the existing draft changes for a private test build.
+- Infrastructure or harness changes: Isolated worktree and signed iPad build; no changes to the draft PR branches or Channels branch.
 
 ## Broken Or Unverified
 
-- Known defect: No product acceptance claim; this is an opt-in trial.
-- Unverified path: Physical pairing, unattended capture with the app closed and Mac locked, and playback on the intended provider.
-- Risk for the next session: Preserve the original working tree and do not duplicate guide-clock changes from PR #19.
+- Known defect: Draft Apple app still has tracking-file conflicts with `main` before merge.
+- Unverified path: Physical recorder pairing, unattended capture and playback on the intended provider.
+- Risk for the next session: This integration commit is local-only and is not a new feature base.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: FRQ-07 recorder verification on authorised streams.
-- Why it is next: Local automation does not cover real-device pairing or unattended capture.
-- What counts as passing: Durable acknowledgement, capture while the app is closed, and playback on iPhone or iPad.
-- What must not change during that step: Existing provider settings, unrelated web worktrees, and isolated guide-clock PR.
+- Highest-priority unfinished feature: FRQ-11 Channels in its dedicated clean worktree.
+- Why it is next: The existing Apple work was published separately and a pre-change device build was requested.
+- What counts as passing: Signed device installation before Channels; follow the approved Channels plan in its own worktree.
+- What must not change during that step: Existing app identifier, saved data, and unrelated worktrees and PRs.
 
 ## Commands
 
 - Startup: `./init.sh`
-- Verification: `pnpm run check`, `xcodegen generate`, and native builds and fixture probe below.
-- Focused debug command: `FREQUENCY_XC_FIXTURE_PORT=44187 node apple/Scripts/xc-fixture.mjs`
+- Verification: `xcodebuild` device build, `codesign --verify`, `devicectl device install app`, `devicectl device info apps`.
+- Focused debug command: `xcrun devicectl list devices`.
 
 ## Session events
 
-- Preserved the original recorder working tree and based this isolated snapshot on FRQ-06 draft PR #22. Recorder issue: #21.
-
-- `./init.sh` exited 0; see `recorder-init.log`.
-
-- `xcodebuild` Frequency tvOS (generic/platform=tvOS Simulator) exited 65; see `build-tvOS.log`.
-
-- `xcodebuild` Frequency iOS (generic/platform=iOS Simulator) exited 65; see `build-iOS.log`.
-
-- `xcodebuild` Frequency macOS (platform=macOS) exited 65; see `build-macOS.log`.
-
-- Compiled `RecorderProbe` using `xcrun swiftc -parse-as-library`; probe against local port 44187 exited 0.
-
-- First native compile caught misplaced insertions from the zero-context snapshot; regenerated Swift changes using original base offsets and reran builds.
-
-- Native build retry: `xcodebuild` Frequency macOS (platform=macOS) exited 0.
-
-- Native build retry: `xcodebuild` Frequency tvOS (generic/platform=tvOS Simulator) exited 0.
-
-- Native build retry: `xcodebuild` Frequency iOS (generic/platform=iOS Simulator) exited 0.
-
-- Confirmed the launch-agent plist is packaged at `Frequency.app/Contents/Library/LaunchAgents/wtf.frequency.recorder.plist`. `./init.sh` passed 73/73; recorder probe and all three native build retries passed. No physical acceptance or new browser run.
-
-- Committed recorder snapshot `c32241f` for issue #21.
-
-- Draft PR #23 opened against `codex/frq-06-apple-uk-design` (PR #22). Snapshot `c32241f` pushed; physical pairing and unattended capture remain open.
+- Combined PR #23 at `8af816b` and PR #19 at `305a8e2` in an isolated local worktree. Resolved only tracking-file conflicts. No Channels changes.

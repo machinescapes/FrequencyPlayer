@@ -154,3 +154,5 @@
 - Isolated the existing recorder changes for issue #21. `./init.sh` passed 73/73; macOS, iOS Simulator and tvOS Simulator builds passed, and the Mac bundle contained its launch-agent plist. `RecorderProbe` with the local XC fixture verified durable scheduling, deduplication, overlap rejection, live capture, cancellation and media retrieval. Physical pairing, unattended capture and intended-provider playback remain unverified.
 
 - Recorder backed up in draft PR #23, stacked on the Apple app draft PR #22. Guide clock remains separately reviewable in PR #19.
+
+- Local pre-Channels iPad device build combines recorder PR #23 (`8af816b`) and guide-clock PR #19 (`305a8e2`) on Apple app PR #22. Existing PR branches are untouched.
