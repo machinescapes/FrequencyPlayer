@@ -52,3 +52,5 @@
 - `xcodebuild` final Apple TV Guide round trip with audio toggle exited 0; see `/tmp/frq11-shared-preview-tvos-final.log`.
 
 - `xcodebuild` final shared preview iPhone XCTest exited 0; see `/tmp/frq11-shared-preview-ios-final.log`.
+
+- `433a925` committed Guide and Channels preview parity and test evidence.
