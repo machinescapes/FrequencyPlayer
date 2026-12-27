@@ -419,11 +419,14 @@ struct XCSetup: View {
                 initial.restoreSelection(from: savedChannels, categories: available, legacyCategoryID: saved.categoryID)
             }
             draft = initial
+        } else {
+            draft?.updateAccountMetadata(from: account)
         }
     }
 
     private func save(_ account: XCAccount) {
         guard var draft else { return }
+        draft.updateAccountMetadata(from: account)
         busy = true
         failure = nil
         Task {
