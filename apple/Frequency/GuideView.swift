@@ -3,10 +3,11 @@ import SwiftUI
 struct ChannelFilterPicker: View {
     @Binding var selection: ChannelFilter
     let categories: [String]
+    var allTitle = "All categories"
 
     var body: some View {
         Picker("Category", selection: $selection) {
-            Text("All categories").tag(ChannelFilter.all)
+            Text(allTitle).tag(ChannelFilter.all)
             Label("Favourites", systemImage: "star.fill").tag(ChannelFilter.favourites)
             Divider()
             ForEach(categories, id: \.self) { name in
@@ -35,7 +36,8 @@ struct GuideView: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var position = ScrollPosition()
+    @State private var timePosition = ScrollPosition()
+    @State private var rowPosition = ScrollPosition()
     @State private var offset: CGPoint = .zero
     @State private var listings: [String: [Programme]] = [:]
     @State private var loadedWindow: GuideWindow?
@@ -159,33 +161,46 @@ struct GuideView: View {
         return ZStack(alignment: .topLeading) {
             timelineGrid(width: width, height: height, rows: visible)
                 .offset(x: sidebar, y: rulerHeight)
-            ScrollView([.horizontal, .vertical]) {
-                ZStack(alignment: .topLeading) {
-                    ForEach(visible, id: \.self) { index in
-                        let channel = catalogue.channels[index]
-                        programmeRow(channel, width: width, index: index)
-                            .offset(y: CGFloat(index) * rowHeight)
+            // Both columns share the native vertical scroll view. Only the schedule
+            // is inside the horizontal scroll view, so a drag on the rail cannot scrub time.
+            ScrollView(.vertical) {
+                HStack(spacing: 0) {
+                    channelRail(visible: visible, width: sidebar, height: contentHeight)
+                    ScrollView(.horizontal) {
+                        ZStack(alignment: .topLeading) {
+                            ForEach(visible, id: \.self) { index in
+                                let channel = catalogue.channels[index]
+                                programmeRow(channel, width: width, index: index)
+                                    .offset(y: CGFloat(index) * rowHeight)
+                            }
+                        }
+                        .frame(width: x(clock.end), height: contentHeight, alignment: .topLeading)
                     }
+                    .scrollPosition($timePosition)
+                    .scrollIndicators(.hidden)
+                    .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                        max(0, geometry.contentOffset.x + geometry.contentInsets.leading)
+                    } action: { _, x in
+                        offset.x = x
+                    }
+                    .frame(width: width, height: contentHeight)
                 }
-                .frame(width: x(clock.end), height: CGFloat(catalogue.channels.count) * rowHeight,
-                       alignment: .topLeading)
             }
-            .scrollPosition($position)
+            .scrollPosition($rowPosition)
             .scrollIndicators(.hidden)
-            .onScrollGeometryChange(for: CGPoint.self) { geometry in
-                CGPoint(x: max(0, geometry.contentOffset.x + geometry.contentInsets.leading),
-                        y: max(0, geometry.contentOffset.y + geometry.contentInsets.top))
-            } action: { _, next in
-                offset = next
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                max(0, geometry.contentOffset.y + geometry.contentInsets.top)
+            } action: { _, y in
+                offset.y = y
             }
-            .frame(width: width, height: height)
+            .frame(width: sidebar + width, height: height)
             .clipped()
-            .offset(x: sidebar, y: rulerHeight)
+            .offset(y: rulerHeight)
             .accessibilityIdentifier("guide.timeline")
             .onAppear {
                 if !placed {
                     placed = true
-                    position.scrollTo(x: nowOffset, y: 0)
+                    timePosition.scrollTo(x: nowOffset)
                     focusedTime = clock.now
                 }
             }
@@ -194,9 +209,9 @@ struct GuideView: View {
                 let shifted = offset.x + CGFloat(old - new) / 3600 * hourWidth
                 if shifted < 0 || shifted >= x(clock.end) {
                     focusedTime = clock.now
-                    position.scrollTo(x: nowOffset, y: offset.y)
+                    timePosition.scrollTo(x: nowOffset)
                 } else {
-                    position.scrollTo(x: shifted, y: offset.y)
+                    timePosition.scrollTo(x: shifted)
                 }
             }
             .onChange(of: selectedChannel?.id) { _, selected in
@@ -210,8 +225,6 @@ struct GuideView: View {
             ruler(width: width)
                 .offset(x: sidebar)
                 .allowsHitTesting(false)
-            channelRail(visible: visible, width: sidebar, height: height)
-                .offset(y: rulerHeight)
             Text("Channel")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Palette.muted)
@@ -330,6 +343,7 @@ struct GuideView: View {
                         .fixedSize()
                         .foregroundStyle(Palette.muted)
                         .offset(x: labelX, y: 10)
+                        .accessibilityIdentifier("guide.time.\(slot)")
                 }
             }
             let marker = x(clock.now) - offset.x
@@ -345,13 +359,15 @@ struct GuideView: View {
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.border).frame(height: 1) }
     }
 
+    private var contentHeight: CGFloat { CGFloat(catalogue.channels.count) * rowHeight }
+
     private func channelRail(visible: Range<Int>, width: CGFloat, height: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             ForEach(visible, id: \.self) { index in
                 let channel = catalogue.channels[index]
                 railRow(channel, compact: width < 120)
                     .frame(width: width, height: rowHeight, alignment: .leading)
-                    .offset(y: CGFloat(index) * rowHeight - offset.y)
+                    .offset(y: CGFloat(index) * rowHeight)
             }
         }
         .frame(width: width, height: height, alignment: .topLeading)
@@ -578,7 +594,8 @@ struct GuideView: View {
 
     private func scroll(x: CGFloat, y: CGFloat) {
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
-            position.scrollTo(x: x, y: y)
+            if x != offset.x { timePosition.scrollTo(x: x) }
+            if y != offset.y { rowPosition.scrollTo(y: y) }
         }
     }
 

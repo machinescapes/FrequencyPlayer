@@ -13,6 +13,7 @@ enum Palette {
 
 struct ChannelMark: View {
     let channel: Channel
+    var fillsTile = false
     @State private var artwork: CGImage?
 
     private var color: Color {
@@ -21,23 +22,27 @@ struct ChannelMark: View {
     }
 
     var body: some View {
-        Group {
-            if let artwork {
-                Image(decorative: artwork, scale: 1)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(3)
-            } else {
-                Text(channel.callSign)
-                    .font(.system(size: 13, weight: .bold, design: .monospaced))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.55)
-                    .padding(.horizontal, 5)
-                    .foregroundStyle(color)
+        GeometryReader { geometry in
+            Group {
+                if let artwork {
+                    Image(decorative: artwork, scale: 1)
+                        .resizable()
+                        .scaledToFit()
+                        .padding(fillsTile ? 8 : 3)
+                } else {
+                    Text(channel.callSign)
+                        .font(.system(size: fillsTile ? max(13, geometry.size.height * 0.48) : 13,
+                                      weight: .bold, design: .monospaced))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.55)
+                        .padding(.horizontal, 5)
+                        .foregroundStyle(color)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 49, height: 35)
-        .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 7))
+        .frame(width: fillsTile ? nil : 49, height: fillsTile ? nil : 35)
+        .background(color.opacity(fillsTile ? 0.08 : 0.14), in: RoundedRectangle(cornerRadius: 7))
         .accessibilityHidden(true)
         .task(id: channel.logoURL) {
             artwork = nil
@@ -52,10 +57,11 @@ struct ControlStyle: ButtonStyle {
     var selected = false
     var primary = false
     var keyboardFocus = false
+    var squareTile = false
 
     func makeBody(configuration: Configuration) -> some View {
         ControlBody(content: configuration.label, selected: selected, primary: primary,
-                    pressed: configuration.isPressed, keyboardFocus: keyboardFocus)
+                    pressed: configuration.isPressed, keyboardFocus: keyboardFocus, squareTile: squareTile)
     }
 
     private struct ControlBody<Content: View>: View {
@@ -65,13 +71,14 @@ struct ControlStyle: ButtonStyle {
         let primary: Bool
         let pressed: Bool
         let keyboardFocus: Bool
+        let squareTile: Bool
 
         var body: some View {
             content
                 .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .frame(minHeight: 44)
+                .padding(.horizontal, squareTile ? 0 : 14)
+                .padding(.vertical, squareTile ? 0 : 8)
+                .frame(minHeight: squareTile ? nil : 44)
                 .foregroundStyle(primary ? Palette.background : (selected ? Palette.accent : Palette.text))
                 .background(primary ? Palette.accent : (selected || focused || keyboardFocus ? Palette.selected : Palette.surface),
                             in: RoundedRectangle(cornerRadius: 9))

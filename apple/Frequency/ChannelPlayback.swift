@@ -89,15 +89,18 @@ final class ChannelPlayback {
         player.play()
     }
 
-    func tune(_ channel: Channel, store: GuideStore, preview: Bool) {
-        player.isMuted = preview
+    func setPreviewAudioEnabled(_ enabled: Bool) {
+        player.isMuted = !enabled
+    }
+
+    func tune(_ channel: Channel, store: GuideStore, preview: Bool, previewAudioEnabled: Bool = false) {
+        player.isMuted = preview && !previewAudioEnabled
         Self.log.notice("Channel activation requested, preview: \(preview, privacy: .public)")
         if channel.id == channelID, state == .available || state == .connecting {
             if preview && state == .available && action != .pause { togglePlayback() }
             return
         }
         stop()
-        player.isMuted = preview
         channelID = channel.id
         if ProcessInfo.processInfo.arguments.contains("--offline-review") {
             state = .unavailable
@@ -114,7 +117,7 @@ final class ChannelPlayback {
                 tryNextSource()
             } catch is CancellationError {
             } catch {
-                self?.state = .unavailable
+                if !Task.isCancelled { self?.state = .unavailable }
             }
         }
     }

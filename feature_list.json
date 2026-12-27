@@ -283,6 +283,33 @@
       "next_steps": [
         "Create an approved plan at docs/plans/frq-09-post-upgrade-fixes.md before starting work - implementation is blocked until plan_status is 'approved'."
       ]
+    },
+    {
+      "id": "frq-11-apple-channels",
+      "title": "FRQ-11 Unify Apple Channels and keyboard navigation",
+      "status": "in_progress",
+      "github_issue": 24,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/24",
+      "type": "feature",
+      "plan": "docs/plans/frq-11-apple-channels.md",
+      "plan_status": "approved",
+      "summary": "Square TV-readable cards, grouped All channels and Favourites, mixed-input navigation, and autoplaying previews with a shared Channels and Guide audio toggle.",
+      "summary_of_intent": "User: \u2018the Home and Channels view should be merged and called \"Channels\"\u2019; \u2018navigation should be ensured to be working from touch to the keyboard arrow navigation/enter.\u2019",
+      "scope": [
+        "apple/ \u2014 native Channels browsing and focus"
+      ],
+      "verification": {
+        "check": "73/73 passed; macOS, iOS Simulator, and tvOS Simulator built",
+        "browser": "Not rerun for this native-only in-progress change",
+        "native_ui": "iPhone grouping and square tiles, Apple TV remote preview/playback navigation and iPad mixed input passed on simulators; Return injection did not activate in iPhone XCTest, so physical keyboard verification remains open. Screenshots in docs/screenshots/frq-11/.",
+        "preview_audio": "Local XC/HLS probe verified retune, mute without player reset, and audible full-screen promotion; iPhone, iPad, and tvOS simulators verified their audio controls. iPhone Simulator verified sharing between Channels and Guide, and tvOS Simulator verified the Guide toggle with the remote. Physical-device playback is pending.",
+        "device_install": "Signed Frequency 0.1 build 3 from 08a00dc installed and launched in place on the connected iPad Pro; physical playback not tested.",
+        "guide_scroll": "iPhone and iPad simulators verified vertical gestures over both columns, horizontal swipes over the programme grid only, and channel tap after scrolling; tvOS Guide round trip passed. See docs/screenshots/frq-11/iphone-guide-rail-scroll.png."
+      },
+      "next_steps": [
+        "Read the implementation plan at docs/plans/frq-11-apple-channels.md before starting work.",
+        "Verify mixed-input navigation and preview playback on physical Apple devices before closing FRQ-11."
+      ]
     }
   ]
 }

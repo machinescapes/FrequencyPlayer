@@ -155,6 +155,29 @@
 - Isolated the existing recorder changes for issue #21. `./init.sh` passed 73/73; macOS, iOS Simulator and tvOS Simulator builds passed, and the Mac bundle contained its launch-agent plist. `RecorderProbe` with the local XC fixture verified durable scheduling, deduplication, overlap rejection, live capture, cancellation and media retrieval. Physical pairing, unattended capture and intended-provider playback remain unverified.
 
 - Recorder backed up in draft PR #23, stacked on the Apple app draft PR #22. Guide clock remains separately reviewable in PR #19.
+
+- Local pre-Channels iPad device build combines recorder PR #23 (`8af816b`) and guide-clock PR #19 (`305a8e2`) on Apple app PR #22. Existing PR branches are untouched.
+
+- Started FRQ-11 on top of the integrated source used for the physical iPad build 2.
+
+### FRQ-11 — Channels first pass
+
+- Stacked the redesign on the exact source deployed as iPad build 2 (`90d58a7`). Channels now combines grouped Favourites and All channels, uses square tiles with artwork expanded above the name, and resumes arrow navigation from a touched or clicked channel. Existing ordering, guide-clock, and recorder behavior remain in the stack.
+- `pnpm run check` passed 73/73; macOS build passed. iPhone grouping/default/footer and Apple TV remote preview/playback passed in simulators, and iPad mixed input passed with the simulator's Space fallback. See `docs/screenshots/frq-11/iphone-larger-channel-artwork.png` and `docs/screenshots/frq-11/apple-tv-larger-channel-artwork.png`. Physical Enter and remaining regression checks are open. The connected iPad is still on build 2.
+
+### FRQ-11 — Autoplay and preview audio
+
+- Moving through Channels with arrows or the Apple TV remote retunes the inline preview; a first touch/click also previews without opening full screen. Preview audio starts on, toggles without reloading, and remembers the setting on the device. Quick focus movement uses the same 320 ms delay to avoid opening intermediate streams. Guide preview remains muted, and full-screen audio is independent.
+- `pnpm run check` passed 73/73. The local XC/HLS playback probe confirmed an advancing stream after retune, muting without replacing the active player item, and unmuted full-screen promotion from a muted preview. The macOS build passed. iPhone XCTest covered Down from a touched tile, keyboard and touch mute, persistence, and the full-screen round trip. iPad Simulator passed the same preview audio preference test. Apple TV Simulator covered remote preview, full-screen return, and focus/activation of the preview audio button. Screenshots: `docs/screenshots/frq-11/iphone-preview-audio-on.png` and `docs/screenshots/frq-11/apple-tv-preview-audio-focus.png` (offline UI fixture; playback verified separately).
+- Live-provider preview on a physical device, physical keyboard Return, and visual readability from a TV viewing distance remain unverified. No device was updated for this change.
+
+- Installed and launched Frequency 0.1 (build 3) on the connected 11-inch iPad Pro from redesign source `08a00dc`. Signed Debug build and signature verification passed; `devicectl` confirmed the installed build and launch. This was an in-place upgrade from build 2; live-provider playback and physical keyboard behavior were not exercised.
+
+- Follow-up for FRQ-11 (issue #24): Guide and Channels now share the default-on preview audio setting and both expose the same speaker control. Full-screen sound stays independent. iPhone Simulator verified keyboard activation in Guide and the shared setting in both directions; Apple TV Simulator verified the Guide toggle with Right/Select plus the full-screen round trip. `pnpm run check` passed 73/73; macOS build passed. See `docs/screenshots/frq-11/iphone-guide-preview-audio.png`. The Guide parity change was not installed on the physical iPad.
+
+- Published as draft PR #25, stacked on recorder PR #23.
+
+- FRQ-11 Guide scrolling: a shared vertical scroll view keeps the channel names and programmes aligned, with horizontal scrolling confined to the programme grid. iPhone and iPad simulator checks covered vertical scrolling in both columns, ignored horizontal drags from the channel rail, horizontal timeline movement, and opening a channel after scrolling. iPhone Guide round trip confirmed a direct touch still opens the programme after scrolling and returning to Now. Apple TV Guide remote round trip and macOS build passed. Screenshot: `docs/screenshots/frq-11/iphone-guide-rail-scroll.png`. Physical build 3 unchanged.
 ### 2026-12-26 — FRQ-06 guide clock
 
 - Fixed stale native guide time and local sample replay. macOS Debug build, GuideProbe (Vancouver and Los Angeles) and pnpm run check (73 tests) passed. Verify a live provider boundary on device next.
@@ -172,6 +195,9 @@
 
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the native source is unchanged by the merge. `./init.sh` passed typecheck, lint and 73/73 tests.
 
+### Apple stack — PR #25 alignment
+
+- Synchronized with its base `codex/frq-07-mac-recorder`; the native source is unchanged by the merge. `./init.sh` passed typecheck, lint and 73/73 tests.
 - PR #23 review: RecorderProbe verified rollback detection across a resumed legacy manifest, discontinuity insertion, distinct local filenames, durable scheduling, cancellation and fixture media retrieval. `pnpm run check` passed 73/73.
 - PR #22 review: `XCProbe` verified edited and cleared User-Agent round-trips while preserving channel selection and order; authenticated HLS and guide checks passed. Clock correction remains in #19, verified separately.
 
@@ -184,25 +210,44 @@
 ### Apple stack — PR #19 alignment
 
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+
+### Apple stack — PR #25 alignment
+
+- Synchronized with its base `codex/frq-07-mac-recorder`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
 - #22 second Codex round: short-EPG line-break/tab regression failed before the patch and passed afterward; retained rejection of other controls. Silent-mode playback override remains a product decision.
 
 ### Apple stack — PR #23 alignment
 ### Apple stack — PR #19 alignment
 
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+
+### Apple stack — PR #25 alignment
+
+- Synchronized with its base `codex/frq-07-mac-recorder`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
 - #22 third review: compact Now/Next now handles Up/Down and keyboard activation. iPhone Simulator XCTest opened the expected BBC Two HD details; screenshot attached in `/tmp/frequency-stack-compact-retry.xcresult`. Broad keyboard audit remains #28.
 
 ### Apple stack — PR #23 alignment
 ### Apple stack — PR #19 alignment
 
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+
+### Apple stack — PR #25 alignment
+
+- Synchronized with its base `codex/frq-07-mac-recorder`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
 - #22 review: imported/synced setup metadata updates the active category session before save. XCProbe verified password retention and successful authenticated resolution with the imported header rather than the stale one.
 
 ### Apple stack — PR #23 alignment
 
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
 
+### Apple stack — PR #25 alignment
+
+- Synchronized with its base `codex/frq-07-mac-recorder`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
 - RecorderProbe verified delayed first-playable-segment warnings and no warnings for acquisition during pre-roll. All existing recorder fixture checks also passed.
 ### Apple stack — PR #19 alignment
 
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+
+### Apple stack — PR #25 alignment
+
+- Synchronized with its base `main`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.

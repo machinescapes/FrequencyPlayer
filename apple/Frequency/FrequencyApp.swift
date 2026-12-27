@@ -5,13 +5,18 @@ import UniformTypeIdentifiers
 
 @main
 struct FrequencyApp: App {
-    #if os(macOS)
     init() {
+        #if DEBUG
+        if CommandLine.arguments.contains("--xc-fixture") && CommandLine.arguments.contains("--reset-preview-audio-fixture") {
+            XCLineupStore.preferences.removeObject(forKey: "frequency.channels.previewAudio")
+        }
+        #endif
+        #if os(macOS)
         if CommandLine.arguments.contains("--recorder-agent") {
             RecorderAgent.run()
         }
+        #endif
     }
-    #endif
 
     var body: some Scene {
         WindowGroup {
@@ -26,7 +31,7 @@ struct FrequencyApp: App {
 }
 
 private enum Destination {
-    case home, channels, guide
+    case channels, guide
 }
 
 private struct Selection: Equatable {
@@ -67,17 +72,15 @@ private struct FrequencyRoot: View {
     private static var initialDestination: Destination {
         let args = CommandLine.arguments
         if args.contains("--guide") { return .guide }
-        return args.contains("--channels") ? .channels : .home
+        return .channels
     }
 
     @State private var favouriteIDs: Set<String> = []
     @State private var favouriteKey = "frequency.favourites.uk"
     @State private var favouriteOrder: [String] = []
     private var favouriteOrderKey: String { favouriteKey + ".order" }
-    @State private var homeCategory: String?
     @State private var addingFavourites = false
     @State private var pendingRemoval: Channel?
-    @FocusState private var homeTabFocused: Bool
 
     private func loadFavourites(for account: XCAccount?) {
         let source = account?.selectingCategory(nil).cacheKey ?? "uk"
@@ -92,7 +95,6 @@ private struct FrequencyRoot: View {
         favouriteIDs = Set(XCLineupStore.preferences.stringArray(forKey: favouriteKey) ?? [])
         // Older favourites were stored as an unordered set. Use the lineup until the first drag is saved.
         favouriteOrder = XCLineupStore.preferences.stringArray(forKey: favouriteOrderKey) ?? []
-        homeCategory = nil
     }
 
     private func defaultGuideFilter(_ catalogue: Catalogue) -> ChannelFilter {
@@ -116,20 +118,27 @@ private struct FrequencyRoot: View {
             }
         }
         XCLineupStore.preferences.set(Array(ids), forKey: favouriteKey)
-        if let homeCategory, let catalogue,
-           !catalogue.channels.contains(where: { ids.contains($0.id) && $0.homeCategoryName == homeCategory }) {
-            self.homeCategory = nil
-        }
-        if let previewChannel, !ids.contains(previewChannel.id),
-           destination == .home || (destination == .channels && categoryFilter == .favourites) {
-            self.previewChannel = nil
-            keyboardTarget = destination == .home ? .homeTab : .channelsTab
-            homeTabFocused = destination == .home
-            channelsTabFocused = destination == .channels
+        if categoryFilter == .favourites, let catalogue {
+            if defaultGuideFilter(catalogue) == .all {
+                categoryFilter = .all
+            } else if let previewChannel, !ids.contains(previewChannel.id) {
+                self.previewChannel = nil
+                channelFocus = nil
+                if destination == .channels { focusChannelFilter() }
+            }
         }
     }
     @State private var selectedChannel: Channel?
     @State private var previewChannel: Channel?
+    @AppStorage("frequency.channels.previewAudio", store: XCLineupStore.preferences) private var previewAudioEnabled = true
+
+    private var previewSuspended: Bool {
+        #if !os(tvOS)
+        if showingRecordings { return true }
+        #endif
+        return scenePhase == .background || showingSetup || addingFavourites || pendingRemoval != nil
+    }
+
     private struct PreviewRequest: Equatable {
         let channel: String?
         let now: Int64?
@@ -140,7 +149,11 @@ private struct FrequencyRoot: View {
     @FocusState private var channelFocus: String?
     @FocusState private var sourceTabFocused: Bool
     @State private var scrollToChannel: String?
+    @State private var channelScroll = ScrollPosition()
     @State private var gridColumns = 1
+    @FocusState private var channelFilterFocused: Bool
+    @State private var focusFirstAfterFilter = false
+    @State private var keyboardFilterIndex: Int?
     @State private var orderDraft: [Channel]?
     @State private var movingChannel: String?
     @State private var orderSelection: String?
@@ -148,16 +161,17 @@ private struct FrequencyRoot: View {
     @State private var savingOrder = false
 
     private static let ukOrderKey = "frequency.uk.channelOrder"
-    @State private var keyboardTarget: KeyboardTarget = initialDestination == .home ? .homeTab : .channelsTab
+    @State private var keyboardTarget: KeyboardTarget = initialDestination == .guide ? .guideTab : .channelsTab
     @State private var keyboardInUse = false
     @State private var guideKey: GuideKeyEvent?
 
-    private enum KeyboardTarget { case homeTab, channelsTab, guideTab, sourceTab, grid, guide }
+    private enum KeyboardTarget { case channelsTab, guideTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, previewAudio, guide }
     @State private var detail: Selection?
     @State private var playing: Selection?
     @FocusState private var guideTabFocused: Bool
     @FocusState private var channelsTabFocused: Bool
     @FocusState private var detailPlayFocused: Bool
+    @State private var guidePreviewAudioFocused = false
 
     private var animated: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.22) }
 
@@ -249,7 +263,7 @@ private struct FrequencyRoot: View {
         ), presenting: pendingRemoval) { channel in
             Button("Remove", role: .destructive) {
                 saveFavourites(favouriteIDs.subtracting([channel.id]))
-            }.accessibilityIdentifier("home.remove")
+            }.accessibilityIdentifier("channels.removeFavourite")
             Button("Cancel", role: .cancel) {}
         } message: { channel in
             Text("\(channel.title) will still be available in Channels and Guide.")
@@ -257,6 +271,7 @@ private struct FrequencyRoot: View {
         .onDisappear { playback.stop() }
         .onChange(of: playing) { _, selection in
             if let selection {
+                guidePreviewAudioFocused = false
                 playback.tune(selection.channel, store: store, preview: false)
             } else {
                 resumePreview()
@@ -265,20 +280,13 @@ private struct FrequencyRoot: View {
                 #endif
             }
         }
-        .onChange(of: destination) { old, new in
+        .onChange(of: destination) { _, new in
+            keyboardFilterIndex = nil
             if new == .guide, let catalogue { guideFilter = defaultGuideFilter(catalogue) }
-            if old == .home || new == .home {
-                if keyboardTarget != .grid { previewChannel = nil }
-                else if let catalogue, let previewChannel, !visibleChannels(catalogue).contains(previewChannel) {
-                    self.previewChannel = nil
-                }
-            }
             resumePreview()
         }
-        .onChange(of: homeCategory) { _, _ in
-            if destination == .home { previewChannel = nil; resumePreview() }
-        }
         .onChange(of: detail?.channel.id) { _, _ in
+            guidePreviewAudioFocused = false
             if destination == .guide { resumePreview() }
         }
         .onChange(of: guideFilter) { _, filter in
@@ -288,9 +296,23 @@ private struct FrequencyRoot: View {
             if destination == .guide { detail = nil }
         }
         .onChange(of: categoryFilter) { _, _ in
-            previewChannel = nil
-            if let catalogue { scrollToChannel = visibleChannels(catalogue).first?.id }
-            resumePreview()
+            keyboardFilterIndex = nil
+            guard let catalogue, destination == .channels else { return }
+            let first = channelSections(catalogue).first?.channels.first
+            if orderDraft == nil {
+                if focusFirstAfterFilter, let first {
+                    focusGridChannel(first)
+                    scrollToChannel = "channels.top"
+                } else {
+                    if let previewChannel, !visibleChannels(catalogue).contains(where: { $0.id == previewChannel.id }) {
+                        self.previewChannel = nil
+                        resumePreview()
+                    }
+                    scrollToChannel = "channels.top"
+                    focusChannelFilter()
+                }
+            }
+            focusFirstAfterFilter = false
         }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
@@ -307,8 +329,13 @@ private struct FrequencyRoot: View {
         .onChange(of: previewChannel?.id) { _, id in
             previewProgramme = nil
             previewNext = nil
-            if id != nil { resumePreview() }
+            if id == nil && keyboardTarget == .previewAudio { focusChannelFilter() }
+            if destination == .channels { resumePreview() }
         }
+        .onChange(of: previewAudioEnabled) { _, enabled in
+            if playing == nil { playback.setPreviewAudioEnabled(enabled) }
+        }
+        .onChange(of: previewSuspended) { _, _ in resumePreview() }
         .task(id: PreviewRequest(channel: previewChannel?.id, now: clock?.now)) {
             guard let channel = previewChannel, let clock else { return }
             guard let listings = try? await store.previewListings(for: channel, now: clock.now),
@@ -369,6 +396,7 @@ private struct FrequencyRoot: View {
                     clock = GuideTime(snapshot: result.snapshot)
                     loadFavourites(for: nil)
                     catalogue = orderedCatalogue(result, live: false)
+                    categoryFilter = defaultGuideFilter(result)
                     guideFilter = defaultGuideFilter(result)
                 } catch {
                     failure = error.localizedDescription
@@ -416,19 +444,19 @@ private struct FrequencyRoot: View {
         }
         #if !os(tvOS)
         .background {
-            HardwareKeyboard(active: !showingSetup && !addingFavourites && pendingRemoval == nil, handle: handleKeyboard)
+            HardwareKeyboard(active: !showingSetup && !showingRecordings && !addingFavourites && pendingRemoval == nil, handle: handleKeyboard)
                 .frame(width: 1, height: 1)
                 .accessibilityHidden(true)
         }
         #endif
         #if os(tvOS)
-        .defaultFocus($homeTabFocused, true)
+        .defaultFocus($channelsTabFocused, true)
         .onExitCommand {
             if playing != nil { playing = nil }
             else if detail != nil { detail = nil }
             else if movingChannel != nil { movingChannel = nil }
             else if orderDraft != nil { discardOrder() }
-            else { destination = .home }
+            else { destination = .channels; channelsTabFocused = true }
         }
         #endif
     }
@@ -443,15 +471,6 @@ private struct FrequencyRoot: View {
                     .accessibilityLabel("Frequency")
             }
             Spacer(minLength: 2)
-            Button("Home") { destination = .home; detail = nil; keyboardTarget = .homeTab }
-                .buttonStyle(ControlStyle(selected: destination == .home,
-                                          keyboardFocus: keyboardInUse && keyboardTarget == .homeTab))
-                .accessibilityIdentifier("nav.home")
-                .disabled(orderDraft != nil || savingOrder)
-                .accessibilityAddTraits(destination == .home ? .isSelected : [])
-                #if os(tvOS)
-                .focused($homeTabFocused)
-                #endif
             Button("Channels") { destination = .channels; detail = nil; keyboardTarget = .channelsTab }
                 .buttonStyle(ControlStyle(selected: destination == .channels,
                                           keyboardFocus: keyboardInUse && keyboardTarget == .channelsTab))
@@ -464,7 +483,7 @@ private struct FrequencyRoot: View {
                 #if os(tvOS)
                 .onMoveCommand { direction in
                     if direction == .down, destination == .channels {
-                        channelFocus = previewChannel?.id ?? catalogue.flatMap { visibleChannels($0).first?.id }
+                        channelFocus = previewChannel?.id ?? catalogue.flatMap { channelSections($0).first?.channels.first?.id }
                     }
                 }
                 #endif
@@ -558,8 +577,8 @@ private struct FrequencyRoot: View {
         previewChannel = nil
         previewProgramme = nil
         selectedChannel = nil
-        categoryFilter = .all
         loadFavourites(for: live ? account : nil)
+        categoryFilter = defaultGuideFilter(catalogue)
         guideFilter = defaultGuideFilter(catalogue)
         guideNowNext = false
         self.store = store
@@ -567,7 +586,7 @@ private struct FrequencyRoot: View {
         clock = GuideTime(snapshot: catalogue.snapshot, live: live)
         catalogueGeneration = UUID()
         destination = Self.initialDestination
-        keyboardTarget = destination == .home ? .homeTab : .channelsTab
+        keyboardTarget = destination == .guide ? .guideTab : .channelsTab
     }
 
     private func browser(catalogue: Catalogue, clock: GuideTime, margin: CGFloat) -> some View {
@@ -608,23 +627,32 @@ private struct FrequencyRoot: View {
         #endif
     }
 
-    private var channelCardHeight: CGFloat {
+    private var channelTitleFont: Font {
         #if os(tvOS)
-        77
+        .title3.weight(.bold)
         #else
-        57
+        .headline.weight(.bold)
+        #endif
+    }
+
+    private var channelSectionFont: Font {
+        #if os(tvOS)
+        .title3.weight(.semibold)
+        #else
+        .headline
         #endif
     }
 
     private func resumePreview() {
         guard playing == nil else { return }
-        if orderDraft != nil {
+        if orderDraft != nil || previewSuspended {
             playback.stop()
             return
         }
         let channel = destination == .guide ? detail?.channel : previewChannel
         if let channel {
-            playback.tune(channel, store: store, preview: true)
+            playback.tune(channel, store: store, preview: true,
+                          previewAudioEnabled: previewAudioEnabled)
         } else {
             playback.stop()
         }
@@ -632,6 +660,9 @@ private struct FrequencyRoot: View {
 
     private func chooseChannel(_ channel: Channel) {
         selectedChannel = channel
+        keyboardFilterIndex = nil
+        keyboardTarget = .grid
+        keyboardInUse = false
         #if os(tvOS)
         let programme = currentPreviewProgramme(for: channel)
         previewChannel = channel
@@ -647,7 +678,7 @@ private struct FrequencyRoot: View {
 
     #if !os(tvOS)
     private func handleKeyboard(_ key: FrequencyKey) -> Bool {
-        guard !showingSetup, !addingFavourites, pendingRemoval == nil else { return false }
+        guard !showingSetup, !showingRecordings, !addingFavourites, pendingRemoval == nil else { return false }
         if savingOrder { return true }
         keyboardInUse = true
         if let orderDraft {
@@ -677,39 +708,78 @@ private struct FrequencyRoot: View {
             }
             return true
         }
-        if detail != nil {
-            if key == .escape { detail = nil; return true }
-            if key == .activate, let detail { playing = detail; return true }
-            return false
+        if let detail {
+            switch key {
+            case .escape: self.detail = nil
+            case .right: guidePreviewAudioFocused = true
+            case .left: guidePreviewAudioFocused = false
+            case .activate:
+                if guidePreviewAudioFocused { previewAudioEnabled.toggle() }
+                else { playing = detail }
+            default: return false
+            }
+            return true
         }
         if keyboardTarget == .guide && destination == .guide {
             if key == .escape { keyboardTarget = .guideTab }
             else { guideKey = GuideKeyEvent(key: key) }
             return true
         }
-        if keyboardTarget == .grid, destination != .guide, let catalogue {
-            let items = visibleChannels(catalogue)
-            guard !items.isEmpty else { return false }
-            let current = items.firstIndex { $0.id == previewChannel?.id } ?? 0
+        if destination == .channels, let catalogue, let index = keyboardFilterIndex {
+            let options = channelFilterOptions(catalogue)
+            let current = min(index, options.count - 1)
             switch key {
-            case .activate: watch(items[current])
-            case .escape,
-                 .up where current < gridColumns:
-                keyboardTarget = destination == .home ? .homeTab : .channelsTab
-                homeTabFocused = destination == .home
-                channelsTabFocused = destination == .channels
-            default:
-                let step = key == .up ? -gridColumns : key == .down ? gridColumns : key == .left ? -1 : 1
-                let channel = items[min(max(0, current + step), items.count - 1)]
-                previewChannel = channel
-                scrollToChannel = channel.id
+            case .activate: chooseChannelFilter(options[current].filter)
+            case .escape, .left, .right:
+                keyboardFilterIndex = nil
+                scrollToChannel = "channels.top"
+            case .up, .down:
+                let next = min(max(0, current + (key == .up ? -1 : 1)), options.count - 1)
+                keyboardFilterIndex = next
+                scrollToChannel = "channels.filter.\(next)"
+            }
+            return true
+        }
+        if keyboardTarget == .previewAudio && destination == .channels {
+            switch key {
+            case .activate: previewAudioEnabled.toggle()
+            case .left, .escape, .up, .down:
+                keyboardTarget = .grid
+                if key == .up || key == .down { return handleKeyboard(key) }
+            case .right: break
+            }
+            return true
+        }
+        if keyboardTarget == .grid, destination == .channels, let catalogue {
+            let rows = channelSections(catalogue).flatMap { section in
+                stride(from: 0, to: section.channels.count, by: gridColumns).map {
+                    Array(section.channels[$0..<min($0 + gridColumns, section.channels.count)])
+                }
+            }
+            guard let first = rows.first?.first else { focusChannelFilter(); return true }
+            guard let row = rows.firstIndex(where: { $0.contains(where: { $0.id == previewChannel?.id }) }),
+                  let column = rows[row].firstIndex(where: { $0.id == previewChannel?.id }) else {
+                if key == .activate { watch(first) } else { focusGridChannel(first) }
+                return true
+            }
+            switch key {
+            case .activate: watch(rows[row][column])
+            case .escape: keyboardTarget = .channelsTab
+            case .up where row == 0: focusChannelFilter(); scrollToChannel = "channels.top"
+            case .down where row == rows.count - 1 && categoryFilter == .favourites:
+                keyboardTarget = .showAll
+                scrollToChannel = "channels.footer"
+            case .up: focusGridChannel(rows[row - 1][min(column, rows[row - 1].count - 1)])
+            case .down where row + 1 < rows.count:
+                focusGridChannel(rows[row + 1][min(column, rows[row + 1].count - 1)])
+            case .left where column > 0: focusGridChannel(rows[row][column - 1])
+            case .right where column + 1 < rows[row].count: focusGridChannel(rows[row][column + 1])
+            case .right: keyboardTarget = .previewAudio
+            default: break
             }
             return true
         }
         switch (keyboardTarget, key) {
-        case (.homeTab, .right): keyboardTarget = .channelsTab; channelsTabFocused = true
-        case (.channelsTab, .left): keyboardTarget = .homeTab; homeTabFocused = true
-        case (.homeTab, .activate): destination = .home
         case (.channelsTab, .right): keyboardTarget = .guideTab; guideTabFocused = true
         case (.guideTab, .right): keyboardTarget = .sourceTab; sourceTabFocused = true
         case (.sourceTab, .left): keyboardTarget = .guideTab; guideTabFocused = true
@@ -719,18 +789,33 @@ private struct FrequencyRoot: View {
             destination = .guide
             keyboardTarget = .guide
         case (.sourceTab, .activate): showingSetup = true
-        case (.channelsTab, .down), (.homeTab, .down):
-            let target: Destination = keyboardTarget == .homeTab ? .home : .channels
-            if destination != target { previewChannel = nil }
-            destination = target
-            if target == .home, let catalogue, visibleChannels(catalogue).isEmpty {
-                addingFavourites = true
-                return true
-            }
-            guard let catalogue, let first = visibleChannels(catalogue).first else { return false }
-            previewChannel = previewChannel ?? first
-            keyboardTarget = .grid
-            scrollToChannel = previewChannel?.id
+        case (.channelsTab, .down), (.channelFilter, .down):
+            destination = .channels
+            if let catalogue, let first = channelSections(catalogue).first?.channels.first {
+                focusGridChannel(first)
+            } else if keyboardTarget == .channelFilter && categoryFilter == .favourites {
+                keyboardTarget = .showAll
+                scrollToChannel = "channels.footer"
+            } else { focusChannelFilter() }
+        case (.channelFilter, .activate):
+            guard let catalogue else { return false }
+            let index = channelFilterOptions(catalogue).firstIndex { $0.filter == categoryFilter } ?? 0
+            keyboardFilterIndex = index
+            scrollToChannel = "channels.filter.\(index)"
+        case (.channelFilter, .up): keyboardTarget = .addFavourites
+        case (.channelFilter, .escape), (.addFavourites, .up), (.reorder, .up): keyboardTarget = .channelsTab
+        case (.addFavourites, .down), (.reorder, .down): focusChannelFilter()
+        case (.addFavourites, .activate): addingFavourites = true
+        case (.addFavourites, .right):
+            if let catalogue, canReorder(visibleChannels(catalogue).count) { keyboardTarget = .reorder }
+        case (.reorder, .left): keyboardTarget = .addFavourites
+        case (.reorder, .activate):
+            if let catalogue { startOrder(catalogue, startingAt: previewChannel?.id) }
+        case (.showAll, .activate): showAllChannels()
+        case (.showAll, .up):
+            if let catalogue, let last = channelSections(catalogue).last?.channels.last { focusGridChannel(last) }
+            else { focusChannelFilter(); scrollToChannel = "channels.top" }
+        case (.showAll, .escape): focusChannelFilter(); scrollToChannel = "channels.top"
         default: return false
         }
         return true
@@ -743,18 +828,49 @@ private struct FrequencyRoot: View {
         playing = Selection(channel: channel, programme: currentPreviewProgramme(for: channel))
     }
 
-    private func homeGroups(_ catalogue: Catalogue) -> [(name: String, channels: [Channel])] {
-        let favourites = ChannelFilter.favourites.channels(in: catalogue, favourites: favouriteIDs, favouriteOrder: favouriteOrder)
-        let groups = Dictionary(grouping: favourites, by: \.homeCategoryName)
+    private func channelFilterOptions(_ catalogue: Catalogue) -> [(title: String, filter: ChannelFilter)] {
+        [("All channels", .all), ("Favourites", .favourites)] +
+            Set(catalogue.channels.map(\.browserCategory)).sorted().map { ($0, .category($0)) }
+    }
+
+    private func chooseChannelFilter(_ filter: ChannelFilter) {
+        keyboardFilterIndex = nil
+        categoryFilter = filter
+        focusChannelFilter()
+        scrollToChannel = "channels.top"
+    }
+
+    private func showAllChannels() {
+        focusFirstAfterFilter = true
+        categoryFilter = .all
+    }
+
+    private func canReorder(_ count: Int) -> Bool { count > 1 || categoryFilter != .favourites }
+
+    private func focusChannelFilter() {
+        keyboardTarget = .channelFilter
+        #if os(tvOS)
+        channelFilterFocused = true
+        #endif
+    }
+
+    private func focusGridChannel(_ channel: Channel) {
+        keyboardTarget = .grid
+        previewChannel = channel
+        scrollToChannel = channel.id
+        #if os(tvOS)
+        channelFocus = channel.id
+        #endif
+    }
+
+    private func channelSections(_ catalogue: Catalogue) -> [(name: String, channels: [Channel])] {
+        let groups = Dictionary(grouping: visibleChannels(catalogue), by: \.browserCategory)
         return groups.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-            .map { ($0, groups[$0] ?? []) }
+            .map { ($0, groups[$0, default: []]) }
     }
 
     private func visibleChannels(_ catalogue: Catalogue) -> [Channel] {
-        if destination == .home {
-            return homeGroups(catalogue).filter { homeCategory == nil || $0.name == homeCategory }
-                .flatMap(\.channels)
-        }
+        if case .category(let name) = categoryFilter { return catalogue.channels.filter { $0.browserCategory == name } }
         return categoryFilter.channels(in: catalogue, favourites: favouriteIDs, favouriteOrder: favouriteOrder)
     }
 
@@ -769,11 +885,14 @@ private struct FrequencyRoot: View {
                     Group {
                         if let previewChannel, playing == nil, orderDraft == nil {
                             previewSidebar(previewChannel, compact: false)
+                                #if os(tvOS)
+                                .focusSection()
+                                #endif
                         } else {
                             Color.clear
                         }
                     }
-                    .frame(width: destination == .home && favouriteIDs.isEmpty ? 0 : (geometry.size.width >= 1400 ? 405 : 310))
+                    .frame(width: geometry.size.width >= 1400 ? 405 : 310)
                 }
             } else {
                 VStack(spacing: 0) {
@@ -784,6 +903,23 @@ private struct FrequencyRoot: View {
                 }
             }
         }
+    }
+
+    private func previewAudioButton(compact: Bool, keyboardFocus: Bool, id: String = "preview.audio") -> some View {
+        Button {
+            previewAudioEnabled.toggle()
+        } label: {
+            let icon = previewAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill"
+            if compact {
+                Image(systemName: icon)
+            } else {
+                Label("Preview audio", systemImage: icon)
+            }
+        }
+        .buttonStyle(ControlStyle(selected: previewAudioEnabled, keyboardFocus: keyboardFocus))
+        .accessibilityLabel("Preview audio")
+        .accessibilityValue(previewAudioEnabled ? "On" : "Off")
+        .accessibilityIdentifier(id)
     }
 
     private func previewSidebar(_ channel: Channel, compact: Bool) -> some View {
@@ -798,6 +934,7 @@ private struct FrequencyRoot: View {
         }
         .buttonStyle(ControlStyle())
         .accessibilityIdentifier("preview.watch")
+        let audio = previewAudioButton(compact: compact, keyboardFocus: keyboardInUse && keyboardTarget == .previewAudio)
 
         let info = VStack(alignment: .leading, spacing: 6) {
             Text(channel.title)
@@ -820,7 +957,10 @@ private struct FrequencyRoot: View {
         return Group {
             if compact {
                 HStack(spacing: 12) {
-                    info
+                    VStack(alignment: .leading, spacing: 8) {
+                        audio
+                        info
+                    }
                     Spacer(minLength: 0)
                     VStack(alignment: .trailing, spacing: 5) {
                         picture.frame(width: 142)
@@ -830,6 +970,7 @@ private struct FrequencyRoot: View {
             } else {
                 VStack(alignment: .leading, spacing: 16) {
                     picture
+                    audio
                     openPlayer
                     info
                     Spacer(minLength: 0)
@@ -950,16 +1091,14 @@ private struct FrequencyRoot: View {
     }
 
     private func channels(_ catalogue: Catalogue, margin: CGFloat) -> some View {
-        let home = destination == .home
         let sourceTitle = catalogue.channels.first?.id.hasPrefix("xc:") == true ? "Provider channels" : "UK channels"
-        let groups = home ? homeGroups(catalogue) : []
-        let sections = groups.filter { homeCategory == nil || $0.name == homeCategory }
-        let visible = home ? sections.flatMap(\.channels) : (orderDraft ?? visibleChannels(catalogue))
+        let sections = channelSections(catalogue)
+        let visible = orderDraft ?? visibleChannels(catalogue)
         return ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(home || categoryFilter == .favourites ? "Favourites" : sourceTitle)
+                        Text(categoryFilter == .favourites ? "Favourites" : sourceTitle)
                             .font(.system(.largeTitle, weight: .bold))
                             .tracking(-0.8)
                             .accessibilityAddTraits(.isHeader)
@@ -969,26 +1108,27 @@ private struct FrequencyRoot: View {
                             .foregroundStyle(Palette.muted)
                             .accessibilityLabel("\(visible.count) channels")
                     }
-                    if home && groups.count > 1 {
-                        Picker("Category", selection: $homeCategory) {
-                            Text("All categories").tag(String?.none)
-                            ForEach(groups, id: \.name) { group in
-                                Text(group.name).tag(Optional(group.name))
+                    .id("channels.top")
+                    if orderDraft == nil {
+                        let options = channelFilterOptions(catalogue)
+                        if let keyboardFilterIndex {
+                            LazyVStack(alignment: .leading, spacing: 4) {
+                                ForEach(options.indices, id: \.self) { index in
+                                    Button(options[index].title) { chooseChannelFilter(options[index].filter) }
+                                        .buttonStyle(ControlStyle(selected: categoryFilter == options[index].filter,
+                                                                  keyboardFocus: keyboardFilterIndex == index))
+                                        .id("channels.filter.\(index)")
+                                }
                             }
                         }
-                        .pickerStyle(.menu)
-                        .accessibilityIdentifier("home.category")
-                    } else if !home && orderDraft == nil {
-                        ChannelFilterPicker(selection: $categoryFilter, categories: catalogue.categoryNames)
-                            .accessibilityIdentifier("channels.category")
                     }
-                    if (home || categoryFilter == .favourites) && visible.isEmpty && orderDraft == nil {
+                    if categoryFilter == .favourites && visible.isEmpty && orderDraft == nil {
                         VStack(spacing: 14) {
                             Image(systemName: "star").font(.largeTitle).foregroundStyle(Palette.accent)
                             Text("Choose your favourite channels").font(.headline)
                             Button("Add favourites") { addingFavourites = true }
                                 .buttonStyle(ControlStyle(primary: true))
-                                .accessibilityIdentifier(home ? "home.add" : "channels.addFavourites")
+                                .accessibilityIdentifier("channels.addFavourites")
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 48)
@@ -998,7 +1138,7 @@ private struct FrequencyRoot: View {
                         Text(orderError).foregroundStyle(Palette.muted)
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: channelCardWidth), spacing: 9)], spacing: 9) {
-                        if home {
+                        if orderDraft == nil {
                             ForEach(sections, id: \.name) { group in
                                 Section {
                                     ForEach(group.channels) { channel in
@@ -1007,7 +1147,7 @@ private struct FrequencyRoot: View {
                                     }
                                 } header: {
                                     Text(group.name)
-                                        .font(.headline)
+                                        .font(channelSectionFont)
                                         .foregroundStyle(Palette.accent)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                         .padding(.vertical, 6)
@@ -1024,37 +1164,64 @@ private struct FrequencyRoot: View {
                     .onGeometryChange(for: Int.self) { proxy in
                         max(1, Int((proxy.size.width + 9) / (channelCardWidth + 9)))
                     } action: { gridColumns = $0 }
+                    if categoryFilter == .favourites && orderDraft == nil {
+                        Button("Show all channels", action: showAllChannels)
+                            .buttonStyle(ControlStyle(keyboardFocus: keyboardInUse && keyboardTarget == .showAll))
+                            .accessibilityIdentifier("channels.showAll")
+                            .id("channels.footer")
+                    }
                 }
                 .padding(.horizontal, margin)
                 .padding(.vertical, 20)
             }
-            .accessibilityIdentifier(home ? "home.list" : "channels.list")
+            .scrollPosition($channelScroll)
+            .accessibilityIdentifier("channels.list")
             .safeAreaInset(edge: .top, spacing: 0) {
-                HStack {
-                    if home {
-                        if !visible.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        if orderDraft == nil {
                             Button { addingFavourites = true } label: {
                                 Label("Add favourites", systemImage: "star.badge.plus")
                             }
-                            .buttonStyle(ControlStyle(primary: true))
-                            .accessibilityIdentifier("home.add")
+                            .buttonStyle(ControlStyle(keyboardFocus: keyboardInUse && keyboardTarget == .addFavourites))
+                            .accessibilityIdentifier("channels.add")
                         }
-                    } else if orderDraft != nil {
-                        Button("Cancel") { discardOrder() }
-                            .buttonStyle(ControlStyle())
-                            .accessibilityIdentifier("channels.reorder.cancel")
-                        Button("Done") { saveOrder() }
-                            .buttonStyle(ControlStyle(primary: true))
-                            .accessibilityIdentifier("channels.reorder.done")
-                            #if !os(tvOS)
-                            .keyboardShortcut(.return, modifiers: .command)
-                            #endif
-                    } else if categoryFilter != .favourites || visible.count > 1 {
-                        Button("Reorder") { startOrder(catalogue, startingAt: previewChannel?.id) }
-                            .buttonStyle(ControlStyle())
-                            .accessibilityIdentifier("channels.reorder")
+                        if orderDraft != nil {
+                            Button("Cancel") { discardOrder() }
+                                .buttonStyle(ControlStyle())
+                                .accessibilityIdentifier("channels.reorder.cancel")
+                            Button("Done") { saveOrder() }
+                                .buttonStyle(ControlStyle(primary: true))
+                                .accessibilityIdentifier("channels.reorder.done")
+                                #if !os(tvOS)
+                                .keyboardShortcut(.return, modifiers: .command)
+                                #endif
+                        } else if canReorder(visible.count) {
+                            Button("Reorder") { startOrder(catalogue, startingAt: previewChannel?.id) }
+                                .buttonStyle(ControlStyle(keyboardFocus: keyboardInUse && keyboardTarget == .reorder))
+                                .accessibilityIdentifier("channels.reorder")
+                        }
+                        if savingOrder { ProgressView().tint(Palette.accent) }
                     }
-                    if savingOrder { ProgressView().tint(Palette.accent) }
+                    if orderDraft == nil {
+                        let options = channelFilterOptions(catalogue)
+                        ChannelFilterPicker(selection: $categoryFilter,
+                                            categories: options.compactMap { option in
+                                                if case .category(let name) = option.filter { return name }
+                                                return nil
+                                            }, allTitle: "All channels")
+                            .accessibilityIdentifier("channels.category")
+                            #if os(tvOS)
+                            .focused($channelFilterFocused)
+                            #else
+                            .overlay {
+                                if keyboardInUse && keyboardTarget == .channelFilter && keyboardFilterIndex == nil {
+                                    RoundedRectangle(cornerRadius: 7).strokeBorder(Palette.accent, lineWidth: 2)
+                                        .allowsHitTesting(false)
+                                }
+                            }
+                            #endif
+                    }
                 }
                 #if os(tvOS)
                 .disabled(savingOrder || movingChannel != nil)
@@ -1067,7 +1234,11 @@ private struct FrequencyRoot: View {
                 .background(Palette.background)
             }
             .onChange(of: scrollToChannel) { _, id in
-                if let id { reader.scrollTo(id); scrollToChannel = nil }
+                if let id {
+                    if id == "channels.top" { channelScroll.scrollTo(edge: .top) }
+                    else { reader.scrollTo(id) }
+                    scrollToChannel = nil
+                }
             }
         }
     }
@@ -1098,36 +1269,44 @@ private struct FrequencyRoot: View {
                 #endif
             }
         } label: {
-            HStack(spacing: 9) {
-                ChannelMark(channel: channel)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(channel.title).font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Palette.text)
-                    if destination != .home && !["General", "Undefined"].contains(channel.category) {
-                        Text(channel.category).font(.caption2)
-                            .foregroundStyle(Palette.muted)
-                            .lineLimit(1)
+            Color.clear.aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ChannelMark(channel: channel, fillsTile: true)
+                        Text(channel.title)
+                            .font(channelTitleFont)
+                            .foregroundStyle(Palette.text)
+                            .lineLimit(3)
+                            .minimumScaleFactor(0.85)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 5)
+                            .padding(.bottom, 3)
+                    }
+                    .padding(9)
+                }
+                .overlay(alignment: .topTrailing) {
+                    if orderDraft != nil || favouriteIDs.contains(channel.id) {
+                        Image(systemName: orderDraft != nil ? "line.3.horizontal" : "star.fill")
+                            .foregroundStyle(orderDraft != nil ? Palette.muted : Palette.accent)
+                            .padding(6)
+                            .background(Palette.background.opacity(0.9), in: Circle())
+                            .padding(11)
+                            .accessibilityHidden(true)
                     }
                 }
-                .lineLimit(2)
-                Spacer(minLength: 0)
-                if destination == .channels && favouriteIDs.contains(channel.id) && orderDraft == nil {
-                    Image(systemName: "star.fill").foregroundStyle(Palette.accent).accessibilityHidden(true)
-                }
-                if orderDraft != nil {
-                    Image(systemName: "line.3.horizontal")
-                        .foregroundStyle(Palette.muted)
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: channelCardHeight, alignment: .leading)
+                .contentShape(Rectangle())
         }
         .buttonStyle(ControlStyle(
             selected: orderDraft == nil ? previewChannel?.id == channel.id : movingChannel == channel.id,
-            keyboardFocus: keyboardInUse && orderDraft != nil && orderSelection == channel.id
+            keyboardFocus: keyboardInUse && (orderDraft == nil
+                ? keyboardTarget == .grid && previewChannel?.id == channel.id
+                : orderSelection == channel.id),
+            squareTile: true
         ))
         .accessibilityIdentifier("channel.\(channel.id)")
-        .accessibilityHint(destination == .home ? "Hold to remove from favourites" : "")
+        .accessibilityLabel(channel.title)
+        .accessibilityValue(movingChannel == channel.id ? "Picked up" : (favouriteIDs.contains(channel.id) ? "Favourite" : ""))
         #if os(tvOS)
         .focused($channelFocus, equals: channel.id)
         .disabled(movingChannel != nil && movingChannel != channel.id)
@@ -1136,7 +1315,6 @@ private struct FrequencyRoot: View {
         #if os(tvOS)
         return button
             .disabled(savingOrder)
-            .accessibilityValue(movingChannel == channel.id ? "Picked up" : "")
             .contextMenu {
                 if orderDraft == nil {
                     channelActions(channel, catalogue: catalogue, visibleCount: visible.count)
@@ -1154,14 +1332,7 @@ private struct FrequencyRoot: View {
             }
         #else
         return Group {
-            if destination == .home {
-                button
-                    .simultaneousGesture(LongPressGesture().onEnded { _ in pendingRemoval = channel })
-                    .accessibilityAction(named: "Remove from favourites") { pendingRemoval = channel }
-                    #if os(macOS)
-                    .contextMenu { channelActions(channel, catalogue: catalogue, visibleCount: visible.count) }
-                    #endif
-            } else if orderDraft != nil {
+            if orderDraft != nil {
                 button
                     .contentShape(Rectangle())
                     .onDrag {
@@ -1214,17 +1385,20 @@ private struct FrequencyRoot: View {
                         .aspectRatio(16 / 9, contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         .accessibilityIdentifier("details.thumbnail")
-                    Button {
-                        playing = selection
-                    } label: {
-                        Label("Open full screen", systemImage: "arrow.up.left.and.arrow.down.right")
-                    }
-                    .buttonStyle(ControlStyle(primary: true))
-                    .accessibilityIdentifier("details.player")
-                    .focused($detailPlayFocused)
+                    HStack(spacing: 8) {
+                        Button {
+                            playing = selection
+                        } label: {
+                            Label("Open full screen", systemImage: "arrow.up.left.and.arrow.down.right")
+                        }
+                        .buttonStyle(ControlStyle(primary: true, keyboardFocus: keyboardInUse && !guidePreviewAudioFocused))
+                        .accessibilityIdentifier("details.player")
+                        .focused($detailPlayFocused)
                     #if os(tvOS)
-                    .onAppear { detailPlayFocused = true }
+                        .onAppear { detailPlayFocused = true }
                     #endif
+                        previewAudioButton(compact: true, keyboardFocus: keyboardInUse && guidePreviewAudioFocused, id: "details.previewAudio")
+                    }
                     Text(selection.programme?.title ?? selection.channel.title)
                         .font(.title.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
@@ -1261,7 +1435,7 @@ private struct FrequencyRoot: View {
 
     private func player(_ selection: Selection, margin: CGFloat) -> some View {
         FullScreenPlayer(playback: playback, channel: selection.channel, margin: margin,
-                         backTitle: destination == .guide ? "Back to guide" : (destination == .home ? "Back to Home" : "Back to channels")) {
+                         backTitle: destination == .guide ? "Back to guide" : "Back to channels") {
             playing = nil
         }
             .onDisappear { detailPlayFocused = detail != nil }
@@ -1297,7 +1471,7 @@ private struct ChannelOrderDrop: DropDelegate {
 
 
 private extension Channel {
-    var homeCategoryName: String { category.isEmpty ? "Other" : category }
+    var browserCategory: String { category.isEmpty ? "Other" : category }
 }
 
 private struct FavouritePicker: View {

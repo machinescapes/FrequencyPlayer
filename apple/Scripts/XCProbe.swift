@@ -144,21 +144,47 @@ struct XCProbe {
         try await checkPlayback(defaultChannel, store: defaultStore)
         print("Frequency/1.0 passed portal, XMLTV, HLS manifest and segment checks with advancing playback.")
         try await checkPlayback(first, store: store, longRecording: true)
+        try await checkPreviewRetune(first, next: catalogue.channels[1], store: store)
         try await checkPlayback(catalogue.channels[1], store: store, live: true)
         print("The configured User-Agent passed portal, manifest and segment checks. Playback advanced and promoted in place.")
+    }
+
+    @MainActor
+    static func advancingItem(_ playback: ChannelPlayback) async throws -> AVPlayerItem {
+        for _ in 0..<45 {
+            if playback.state == .available && playback.player.currentTime().seconds > 0.5 { break }
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        precondition(playback.player.currentTime().seconds > 0.5, "XC HLS fixture did not play")
+        return try unwrap(playback.player.currentItem)
+    }
+
+    @MainActor
+    static func checkPreviewRetune(_ first: Channel, next: Channel, store: GuideStore) async throws {
+        let playback = ChannelPlayback()
+        defer { playback.stop() }
+        playback.tune(first, store: store, preview: true, previewAudioEnabled: true)
+        let initial = try await advancingItem(playback)
+        precondition(!playback.player.isMuted)
+        playback.setPreviewAudioEnabled(false)
+        playback.tune(next, store: store, preview: true, previewAudioEnabled: false)
+        let retuned = try await advancingItem(playback)
+        precondition(playback.player.isMuted && retuned !== initial)
+        print("Moving to another channel auto-played its preview and kept the audio muted.")
     }
 
     @MainActor
     static func checkPlayback(_ first: Channel, store: GuideStore, longRecording: Bool = false, live: Bool = false) async throws {
         let playback = ChannelPlayback()
         defer { playback.stop() }
-        playback.tune(first, store: store, preview: true)
-        for _ in 0..<45 {
-            if playback.state == .available && playback.player.currentTime().seconds > 0.5 { break }
-            try await Task.sleep(for: .milliseconds(200))
-        }
-        let initial = try unwrap(playback.player.currentItem)
-        precondition(playback.player.currentTime().seconds > 0.5, "XC HLS fixture did not play")
+        playback.tune(first, store: store, preview: true, previewAudioEnabled: true)
+        let initial = try await advancingItem(playback)
+        precondition(!playback.player.isMuted)
+        playback.setPreviewAudioEnabled(false)
+        precondition(playback.player.isMuted && playback.player.currentItem === initial)
+        playback.setPreviewAudioEnabled(true)
+        precondition(!playback.player.isMuted && playback.player.currentItem === initial)
+        playback.setPreviewAudioEnabled(false)
         playback.tune(first, store: store, preview: false)
         precondition(playback.player.currentItem === initial && !playback.player.isMuted)
         precondition(playback.action == .pause)
