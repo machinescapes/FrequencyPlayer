@@ -205,6 +205,27 @@
         "Read the implementation plan at docs/plans/frq-06-apple-uk-design.md before starting work.",
         "If failure recurs, identify a specific affected channel and time, compare the same channel with the other client sequentially, and check provider status codes. Verify programme coverage and real devices. Keep credentials in the app, isolate fixtures and preserve earlier simulator selections."
       ]
+    },
+    {
+      "id": "frq-11-apple-channels",
+      "title": "FRQ-11 Unify Apple Channels and keyboard navigation",
+      "status": "not_started",
+      "type": "feature",
+      "plan": "docs/plans/frq-11-apple-channels.md",
+      "plan_status": "approved",
+      "summary": "Square TV-readable cards, grouped All channels and Favourites, and consistent mixed-input navigation.",
+      "summary_of_intent": "User: ‘the Home and Channels view should be merged and called \"Channels\"’; ‘navigation should be ensured to be working from touch to the keyboard arrow navigation/enter.’",
+      "scope": [
+        "apple/ — native Channels browsing and focus"
+      ],
+      "verification": {
+        "check": "baseline passed; implementation not yet run",
+        "browser": "not_run"
+      },
+      "next_steps": [
+        "Read the implementation plan at docs/plans/frq-11-apple-channels.md before starting work.",
+        "Merge the native destinations, then verify mixed-input navigation on each supported platform."
+      ]
     }
   ]
 }

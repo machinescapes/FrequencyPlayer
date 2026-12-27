@@ -18,9 +18,9 @@
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: FRQ-06 provider reliability and physical playback controls.
-- Why it is next: The intended provider and physical remotes still need verification.
-- What counts as passing: Verify the saved account opens after rebuilding and check provider playback and its transport capabilities on the intended device.
+- Highest-priority unfinished feature in this worktree: FRQ-11 unified Apple Channels; approved scope in `docs/plans/frq-11-apple-channels.md`.
+- Why it is next: The Apple app and recorder snapshots are published; new Channels work must remain separate.
+- What counts as passing: Grouped square tiles and verified touch, arrow and Enter handoffs on native targets.
 - What must not change during that step: Preserve the saved account, favourites and guide ordering.
 
 ## Commands
@@ -48,3 +48,5 @@
 - Draft PR #22 opened against `main`; remote includes Mac signing commits `9bdd412` and `1bc4583`.
 
 - Git merge preview found only documentation and feature-metadata conflicts with guide-clock PR #19 after the signing push. Keep the code in PR #19.
+
+- Created `codex/frq-11-apple-channels` in `/Users/dan/workspaces/frequency-apple-channels` after verifying the heads of PRs #19, #22, and #23. `./init.sh` passed typecheck, lint, and 73 tests. No Channels implementation is included in those PRs.

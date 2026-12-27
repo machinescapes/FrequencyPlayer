@@ -148,3 +148,5 @@
 - The first signed launch may ask for access to the existing Keychain item. Approval of that account and the next rebuild still need confirmation from the user. The shared recorder changes were kept outside the FRQ-06 commit.
 
 - FRQ-06 publication: linked Apple prototype issue #20; `./init.sh` passed 73/73 in the signing worktree. Guide-clock PR #19 is tracked separately.
+
+- Prepared the independent FRQ-11 Channels worktree from the published FRQ-06 head. The baseline passed 73/73; no new Channels UI was shipped in PRs #19, #22, or #23.
