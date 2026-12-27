@@ -55,6 +55,9 @@ final class RecorderClient {
     var recorderName: String { link?.name ?? "Mac" }
     #endif
     var supportsDelete = false
+    #if os(macOS)
+    var deletionStatus: String? = "Checking recorder…"
+    #endif
     var canDelete: Bool { connected && supportsDelete && enabled }
     var jobs: [Recording] = []
     var connected = false
@@ -92,9 +95,21 @@ final class RecorderClient {
         await send()
         #if os(macOS)
         enabled = RecorderAgent.service.status == .enabled
-        guard enabled, let link = RecorderLink.saved() else { supportsDelete = false; return }
+        guard enabled, let link = RecorderLink.saved() else {
+            supportsDelete = false
+            deletionStatus = "Enable recording in Recorder settings to delete saved videos."
+            return
+        }
         let reply = try? await link.request(.list)
-        if !Task.isCancelled { supportsDelete = reply?.supportsDelete == true }
+        guard !Task.isCancelled else { return }
+        supportsDelete = reply?.supportsDelete == true
+        if reply == nil {
+            deletionStatus = "The recorder isn’t responding. Retrying automatically."
+        } else if !supportsDelete {
+            deletionStatus = "Update and restart the background recorder when no recordings are due to enable deletion."
+        } else {
+            deletionStatus = nil
+        }
         #endif
     }
 
@@ -315,6 +330,12 @@ struct RecordingsView: View {
                         .padding(.vertical, 54)
                 }
                 if !saved.isEmpty {
+                    #if os(macOS)
+                    if let status = client.deletionStatus {
+                        Label(status, systemImage: "info.circle")
+                            .font(.callout).foregroundStyle(Palette.muted)
+                    }
+                    #endif
                     selectionBar
                     ForEach(saved) { job in row(job).id("saved-" + job.id) }
                 }
@@ -358,7 +379,7 @@ struct RecordingsView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("My Recordings").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
             #if os(macOS)
-            Label(client.enabled ? "This Mac" : "Recorder off · Enable in settings to record or delete", systemImage: "desktopcomputer")
+            Label(client.enabled ? "This Mac" : "Recorder off", systemImage: "desktopcomputer")
                 .foregroundStyle(Palette.muted)
             #else
             HStack {
@@ -395,9 +416,13 @@ struct RecordingsView: View {
             HStack {
                 Text("Saved · \(saved.count)").font(.headline)
                 Spacer()
+                #if os(macOS)
+                Button("Select") { selecting = true }.buttonStyle(ControlStyle())
+                #else
                 if client.canDelete {
                     Button("Select") { selecting = true }.buttonStyle(ControlStyle())
                 }
+                #endif
             }
         }
     }
@@ -435,6 +460,20 @@ struct RecordingsView: View {
         }
     }
 
+    private func deleteButton(_ job: Recording) -> some View {
+        Button(role: .destructive) { askToDelete([job]) } label: {
+            #if os(macOS)
+            Label("Delete", systemImage: "trash").foregroundStyle(.red)
+            #else
+            Image(systemName: "trash")
+            #endif
+        }
+        .buttonStyle(ControlStyle())
+        .accessibilityLabel("Delete " + job.title)
+        .accessibilityIdentifier("recording.delete")
+        .disabled(client.busy || !client.canDelete)
+    }
+
     @ViewBuilder private func actions(_ job: Recording) -> some View {
         if job.active {
             Button("Cancel recording", role: .destructive) {
@@ -454,11 +493,11 @@ struct RecordingsView: View {
                 Button { playing = job } label: { Label("Play", systemImage: "play.fill") }
                     .buttonStyle(ControlStyle(primary: true)).accessibilityIdentifier("recording.play")
                     .disabled(!client.connected)
-                if client.canDelete {
-                    Button(role: .destructive) { askToDelete([job]) } label: { Image(systemName: "trash") }
-                        .buttonStyle(ControlStyle()).accessibilityLabel("Delete " + job.title)
-                        .accessibilityIdentifier("recording.delete").disabled(client.busy)
-                }
+                #if os(macOS)
+                deleteButton(job)
+                #else
+                if client.canDelete { deleteButton(job) }
+                #endif
             }
         }
     }

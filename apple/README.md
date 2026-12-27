@@ -142,7 +142,7 @@ On Mac, choose **My Recordings** beside Guide or press **⌘3**. Open **Recorder
 - **Record on Mac.** Choose an upcoming programme in Guide and click **Record**. For a programme already airing, choose **Record from now**. Check the channel and times, then confirm. The recorder starts up to two minutes early and ends two minutes late. Scheduled means the Mac has saved the job.
 - **Pair an iPhone or iPad (optional).** Choose **Pair iPhone or iPad** on Mac. On the same network, open the record icon on your device and scan the code. A paired device can play, schedule, cancel and permanently delete recordings. Keep the code private.
 - **Watch.** Choose **Play** in My Recordings. Click or drag the timeline to seek, or skip ten seconds using the arrows. Seeking preserves pause. The timeline reflects the captured video, including partial clips. Back returns to the library.
-- **Delete.** Use the trash button on one video, or choose **Select**, mark recordings individually or choose **Select All**, and confirm **Delete Selected**. This deletes the files on the Mac for all devices. Scheduled and active jobs have separate cancellation controls.
+- **Delete.** Choose **Delete** beside **Play** on Mac or the trash button on iPhone and iPad, or choose **Select**, mark recordings individually or choose **Select All**, and confirm **Delete Selected**. This deletes the files on the Mac for all devices. Scheduled and active jobs have separate cancellation controls.
 
 Local playback works with the recorder off. Scheduling, cancellation and deletion require a running helper. Update the Mac recorder if deletion is missing on paired devices. Paired playback needs the Mac online. If it disconnects, the current list stays visible until you reconnect or unpair.
 

@@ -99,6 +99,9 @@ private struct FrequencyRoot: View {
     @State private var destination: Destination = initialDestination
     private static var initialDestination: Destination {
         let args = CommandLine.arguments
+        #if DEBUG && os(macOS)
+        if args.contains("--recordings") { return .recordings }
+        #endif
         if args.contains("--guide") { return .guide }
         return .channels
     }
