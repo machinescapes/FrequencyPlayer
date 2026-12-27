@@ -7,6 +7,7 @@
 - 2026-12-05: FRQ-06 adds editable XC channel selections, a saved custom order, category filtering, and password-free setup sharing. The linked-folder round-trip passed locally. iPhone and iPad simulator tests verified hardware arrows in Channels and Guide, and iPad verified first-tap preview, second-tap playback, and the right-side **Open full screen** action. Apple TV simulator tests and the Mac build passed. See `docs/screenshots/frq-06/ipad-channel-lineup-preview.png`. Live iCloud Drive propagation and playback on the user's XC feed remain open.
 
 - 2026-12-05: FRQ-06 reached the UK design review gate on `codex/frq-06-apple-uk-design`. The native prototype runs on iOS, tvOS, and macOS with a frozen SQLite guide. The iPhone, iPad, and tvOS UI round-trips passed in Simulator. Mac guide was verified in the running app. The user approved the design. Native UK channel focus and first-tap preview, full-screen playback and return passed on iPhone, iPad and Apple TV simulators. XC sign-in is available, with provider XMLTV, short EPG on selected channels, and local Keychain persistence. A local mock provider verified HTTP sign-in, guide data, and playback. A per-account User-Agent works on the portal, guide, and HLS requests, and unexpected portal responses report the failed stage. The intended provider accepted XC sign-in but its full channel list reached the import size limit. The native app now lists provider categories first and loads only the selected group. Live trace confirmed the intended provider returned 462 categories in 35 KB and the selected group loaded 12 channels in 3.6 KB. That group had no EPG IDs, and its separate XMLTV response was 248 MB. Frequency now skips the full guide for groups without EPG IDs. Provider playback/guide coverage, built-in guide refresh, and physical-device checks remain open. See `docs/apple-uk-design-review.md` for evidence and the pending physical-device performance check.
+- 2026-11-27: FRQ-08 on `feat/frq-08-dependency-upgrade`: remix 3.3.0, pnpm 12.23.0, current eslint/typescript-eslint/@types/node/hls.js/fast-xml-parser/fake-indexeddb; typescript held at ~6.0.3 (typescript-eslint peer ceiling). Node 26 via `.node-version` in all workflows, engines >=26.0.0. No source changes needed. Check 73/73 on Node 24 and 26; app.js -24.6%. Browser golden paths pass on dev and static; pre-existing logo update storm and dev /tv 500 documented in `docs/framework-3-x-assessment.md` and queued as frq-09. Not pushed.
 
 - 2026-11-18: FRQ-05 implemented on `feat/frq-05-tv-feed-management` (issue #13): default IPTV-org UK, Add channels, multiple feed/entry controls, browser verification, grouped stream selection/fallback, custom XMLTV and broader UK EPG, IndexedDB/transfer/offline. Check/build pass with 70 tests. Development and static Chrome desktop/mobile suites pass with 36 screenshots; see `docs/tv-feed-browser-evidence.md`. Optional Free-TV live snapshot check reports upstream drift; default M3U matches upstream. Awaiting PR review/merge; no production deployment claimed.
 
@@ -152,3 +153,16 @@
 ### 2026-12-26 — FRQ-06 guide clock
 
 - Fixed stale native guide time and local sample replay. macOS Debug build, GuideProbe (Vancouver and Los Angeles) and pnpm run check (73 tests) passed. Verify a live provider boundary on device next.
+### Session 2026-11-27: frq-08 dependency upgrade
+
+- Upgraded in four green commits: tooling, pnpm, Remix 3.3.0, Node 26. No Remix upgrade guide exists for 3.x; package changelogs used.
+- Verified Node 26 with an official v26.13.1 tarball on PATH only (nvm unchanged). Port 44100 is shared with another local app on [::1]; dev checks ran on PORT=44102.
+- Assessment: `updateUrl`/`prefetch` would re-add the frame runtime (+18-20 KB gz) for no behaviour gain; recommended follow-ups are app-side fixes (frq-09).
+
+### Apple stack — PR #22 main alignment
+
+- Merged current `main` into the Apple prototype branch without changing native source. Resolved the registry/progress/handoff overlap without dropping the web upgrade or Apple records. `./init.sh` passed 73/73 on Node 26.15.1 for the merged candidate.
+
+### Apple stack — PR #19 alignment
+
+- Synchronized with its base `codex/frq-06-apple-uk-design`; the native source is unchanged by the merge. `./init.sh` passed typecheck, lint and 73/73 tests.
