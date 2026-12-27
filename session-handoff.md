@@ -43,3 +43,9 @@
 - pnpm run mac after review exited 0
 - xcodebuild -scheme Frequency iOS -sdk iphonesimulator Debug exited 0
 - xcodebuild -scheme Frequency tvOS -sdk appletvsimulator Debug exited 0
+- c942e0c fixed Guide cancel focus and captured settings and selection.
+- PR #37 updated with focus fix and evidence.
+- Updated PR #37 screenshots.
+- Post-review bash /tmp/fr14test.sh fr14 144 exited 0
+- Both checks passed. Connector misclassified re-review with details. Retried using standalone review command.
+- Codex re-review of c942e0c completed with no findings. PR #37 remains draft against #35. Signed build running from frequency-my-recordings.
