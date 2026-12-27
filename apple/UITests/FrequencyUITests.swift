@@ -54,9 +54,99 @@ final class FrequencyUITests: XCTestCase {
     }
 
     @MainActor
+    func testChannelAndGuideCategories() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--channels", "--offline-review", "--xc-fixture", "--reset-home-fixture"]
+        app.launch()
+        let picker = app.buttons["channels.category"]
+        let guide = app.buttons["nav.guide"]
+        let one = "channel:bbconelondon.uk"
+        let two = "channel:bbctwo.uk"
+        let news = "channel:bbcnews.uk"
+        let first = app.buttons["guide.channel.\(one)"]
+        let second = app.buttons["guide.channel.\(two)"]
+        let newsRow = app.buttons["guide.channel.\(news)"]
+        let guidePicker = app.buttons["guide.category"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 10))
+        guide.tap()
+        XCTAssertTrue(second.waitForExistence(timeout: 6), "A new source should have a usable guide")
+        guidePicker.tap()
+        app.buttons["Favourites"].tap()
+        let add = app.buttons["guide.addFavourites"]
+        XCTAssertTrue(add.waitForExistence(timeout: 4))
+        add.tap()
+        app.buttons["favourite.\(news)"].tap()
+        app.buttons["favourite.\(one)"].tap()
+        app.buttons["favourites.done"].tap()
+        XCTAssertTrue(newsRow.waitForExistence(timeout: 6))
+        XCTAssertTrue(first.exists)
+        XCTAssertFalse(second.exists)
+        XCTAssertLessThan(first.frame.minY, newsRow.frame.minY)
+        app.buttons["nav.channels"].tap()
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        picker.tap()
+        app.buttons["Favourites"].tap()
+        XCTAssertTrue(app.buttons["channel.\(news)"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["channel.\(one)"].exists)
+        XCTAssertFalse(app.buttons["channel.\(two)"].exists)
+        capture("channels-favourites")
+        picker.tap()
+        app.buttons["General"].tap()
+        XCTAssertTrue(app.buttons["channel.\(two)"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["channel.\(news)"].exists)
+        guide.tap()
+        XCTAssertTrue(newsRow.waitForExistence(timeout: 5))
+        XCTAssertFalse(second.exists)
+        let programme = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "programme.\(one):")).firstMatch
+        XCTAssertTrue(programme.waitForExistence(timeout: 6))
+        capture("guide-favourites")
+        let mode = app.buttons["guide.mode"]
+        if mode.exists {
+            mode.tap()
+            XCTAssertEqual(mode.label, "Timeline")
+        }
+        guidePicker.tap()
+        app.buttons["News"].tap()
+        XCTAssertTrue(first.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(newsRow.waitForExistence(timeout: 5))
+        capture("guide-news")
+        guidePicker.tap()
+        app.buttons["General"].tap()
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        XCTAssertFalse(newsRow.exists)
+        if mode.exists {
+            mode.tap()
+            XCTAssertEqual(mode.label, "Now/Next")
+        }
+        XCTAssertTrue(programme.waitForExistence(timeout: 6))
+        let all = app.buttons["All categories"]
+        guidePicker.tap()
+        // The compact menu can open scrolled to its selected provider category.
+        let menu = app.collectionViews.firstMatch
+        if !all.waitForExistence(timeout: 1), menu.exists {
+            menu.swipeDown(velocity: .fast)
+        }
+        XCTAssertTrue(all.waitForExistence(timeout: 5))
+        all.tap()
+        XCTAssertTrue(newsRow.waitForExistence(timeout: 5))
+        app.buttons["nav.channels"].tap()
+        XCTAssertTrue(app.buttons["channel.\(two)"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["channel.\(news)"].exists)
+        guide.tap()
+        XCTAssertTrue(newsRow.waitForExistence(timeout: 4))
+        XCTAssertTrue(second.waitForNonExistence(timeout: 4))
+        app.terminate()
+        app.launchArguments = ["--guide", "--xc-fixture", "--offline-review"]
+        app.launch()
+        XCTAssertTrue(first.waitForExistence(timeout: 8))
+        XCTAssertTrue(newsRow.exists)
+        XCTAssertFalse(second.exists)
+    }
+
+    @MainActor
     func testHardwareKeyboardChannelNavigation() {
         let app = XCUIApplication()
-        app.launchArguments = ["--channels", "--offline-review"]
+        app.launchArguments = ["--channels", "--offline-review", "--xc-fixture", "--reset-home-fixture"]
         app.launch()
         XCTAssertTrue(app.buttons["nav.channels"].waitForExistence(timeout: 8))
         app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
@@ -247,7 +337,7 @@ final class FrequencyUITests: XCTestCase {
     @MainActor
     func testChannelPreviewAndFullScreen() {
         let app = XCUIApplication()
-        app.launchArguments = ["--channels", "--offline-review"]
+        app.launchArguments = ["--channels", "--offline-review", "--xc-fixture", "--reset-home-fixture"]
         app.launch()
         let first = app.buttons["channel.channel:bbconelondon.uk"]
         let second = app.buttons["channel.channel:bbctwo.uk"]
@@ -305,7 +395,7 @@ final class FrequencyUITests: XCTestCase {
         }
         #endif
         let app = XCUIApplication()
-        app.launchArguments = ["--channels", "--offline-review"]
+        app.launchArguments = ["--channels", "--offline-review", "--xc-fixture", "--reset-home-fixture"]
         app.launch()
         let guide = app.buttons["nav.guide"]
         XCTAssertTrue(guide.waitForExistence(timeout: 10))
@@ -323,6 +413,15 @@ final class FrequencyUITests: XCTestCase {
         XCTAssertTrue(timeline.waitForExistence(timeout: 5))
         for _ in 0..<3 where !timeline.hasFocus { remote.press(.down) }
         XCTAssertTrue(timeline.hasFocus)
+        let categories = app.buttons["guide.category"]
+        remote.press(.up)
+        // tvOS can expose the focus ring on the native menu's child control.
+        let focused = NSPredicate(format: "hasFocus == true")
+        XCTAssertTrue(categories.waitForExistence(timeout: 5))
+        XCTAssertTrue(categories.hasFocus ||
+                      categories.descendants(matching: .any).matching(focused).firstMatch.waitForExistence(timeout: 4))
+        remote.press(.down)
+        XCTAssertTrue(timeline.wait(for: \.hasFocus, toEqual: true, timeout: 5))
         let firstChannel = timeline.label
         remote.press(.down)
         XCTAssertNotEqual(timeline.label, firstChannel)

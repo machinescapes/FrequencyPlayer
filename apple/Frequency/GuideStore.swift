@@ -43,9 +43,30 @@ struct Programme: Identifiable, Hashable, Sendable {
     }
 }
 
+enum ChannelFilter: Hashable, Sendable {
+    case all, favourites, category(String)
+
+    func includes(_ channel: Channel, favourites: Set<String>) -> Bool {
+        switch self {
+        case .all: true
+        case .favourites: favourites.contains(channel.id)
+        case .category(let name): channel.category == name
+        }
+    }
+
+    func channels(in catalogue: Catalogue, favourites: Set<String>) -> [Channel] {
+        if self == .all { return catalogue.channels }
+        return catalogue.channels.filter { includes($0, favourites: favourites) }
+    }
+}
+
 struct Catalogue: Sendable {
     let channels: [Channel]
     let snapshot: Int64
+
+    var categoryNames: [String] {
+        Set(channels.map(\.category).filter { !$0.isEmpty }).sorted()
+    }
 }
 
 struct GuideWindow: Equatable, Sendable {

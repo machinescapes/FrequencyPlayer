@@ -39,3 +39,7 @@ Add a macOS build-and-launch action and optional rebuild on save. Build before a
 For Mac debug builds, allow an ignored apple/provider.local.json to prefill Source setup with a portal, username and optional User-Agent. Keep the saved account first, clear any previous password when changing source, and let the user confirm HTTP and save a lineup through the normal UI. Keep passwords in Keychain. Check prefill and missing/malformed files without logging credentials.
 
 When this file exists in the debug Mac checkout, start with Source setup or the saved provider only. Keep the UK catalogue out of Home, Channels and Guide, including on dismissal, sign-out or failed restore. Preserve the existing bundled source for offline reviews and checkouts without a local configuration.
+
+## Channel and Guide category selection
+
+Use the same list of All categories, Favourites and source categories in Channels and Guide. Open Guide on available saved favourites with the full list as the fallback when there are none. Keep Channels and Home independent. Preserve saved ordering, query the original ordinals and reset scroll/focus safely on list changes. Verify category changes, removal of the last favourite, guide details and relaunch on isolated fixtures.

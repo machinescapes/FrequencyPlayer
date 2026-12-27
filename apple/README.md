@@ -31,6 +31,12 @@ Hold a favourite on Home, then confirm **Remove**. On Mac you can also right-cli
 
 Favourites are saved on this device separately for the UK list and each XC account. The setup export covers your channel list and order. For direct navigation, the schemes accept `--channels` or `--guide`.
 
+## Channels and Guide
+
+In **Channels**, use **Category** to choose **Favourites**, **All categories** or a category from the current source. The picker is available even with a single provider category.
+
+**Guide** opens on **Favourites** whenever the current source has saved favourites. With none saved, it opens on **All categories**. Use the picker above the listings to change the list, including in **Now/Next** on iPhone. You can also select an empty **Favourites** list to add channels. The guide follows the order saved in Channels. Its picker works independently of the Channels and Home filters. On Apple TV, press Up from the first guide row to focus the picker.
+
 ## Local Mac provider
 
 For development, create `apple/provider.local.json` beside `project.yml` and relaunch with `pnpm run mac`. Use your own values in this example.

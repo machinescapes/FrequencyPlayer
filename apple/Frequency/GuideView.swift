@@ -1,9 +1,32 @@
 import SwiftUI
 
+struct ChannelFilterPicker: View {
+    @Binding var selection: ChannelFilter
+    let categories: [String]
+
+    var body: some View {
+        Picker("Category", selection: $selection) {
+            Text("All categories").tag(ChannelFilter.all)
+            Label("Favourites", systemImage: "star.fill").tag(ChannelFilter.favourites)
+            Divider()
+            ForEach(categories, id: \.self) { name in
+                Text(name).tag(ChannelFilter.category(name))
+            }
+        }
+        .pickerStyle(.menu)
+        .lineLimit(1)
+        .truncationMode(.tail)
+    }
+}
+
 struct GuideView: View {
     let catalogue: Catalogue
     let clock: GuideTime
     let store: GuideStore
+    @Binding var filter: ChannelFilter
+    let categories: [String]
+    @Binding var nowNext: Bool
+    let addFavourites: () -> Void
     @Binding var selectedChannel: Channel?
     let isActive: Bool
     let keyboardEvent: GuideKeyEvent?
@@ -18,10 +41,12 @@ struct GuideView: View {
     @State private var loadedWindow: GuideWindow?
     @State private var placed = false
     @State private var failure: String?
-    @State private var nowNext = false
     @State private var focusedRow = 0
     @State private var focusedTime: Int64?
     @FocusState private var guideFocused: Bool
+    #if os(tvOS)
+    @FocusState private var categoryFocused: Bool
+    #endif
 
     private let rulerHeight: CGFloat = 40
     private var hourWidth: CGFloat {
@@ -53,7 +78,15 @@ struct GuideView: View {
             let width = max(1, geometry.size.width - sidebar)
             VStack(spacing: 0) {
                 toolbar(compact: compact)
-                if compact && nowNext {
+                if catalogue.channels.isEmpty {
+                    ContentUnavailableView {
+                        Label("No favourites yet", systemImage: "star")
+                    } actions: {
+                        Button("Add favourites", action: addFavourites)
+                            .buttonStyle(ControlStyle(primary: true))
+                            .accessibilityIdentifier("guide.addFavourites")
+                    }
+                } else if compact && nowNext {
                     nowNextList
                 } else {
                     GeometryReader { grid in
@@ -80,14 +113,29 @@ struct GuideView: View {
 
     private func toolbar(compact: Bool) -> some View {
         HStack(spacing: 9) {
-            Text(Date(timeIntervalSince1970: Double(clock.now)), format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Palette.muted)
-                .lineLimit(1)
+            ChannelFilterPicker(selection: $filter, categories: categories)
+                .labelsHidden()
+                .frame(maxWidth: compact ? .infinity : 340, alignment: .leading)
+                .accessibilityIdentifier("guide.category")
+                #if os(tvOS)
+                .focused($categoryFocused)
+                .onMoveCommand { direction in
+                    if direction == .down && !catalogue.channels.isEmpty { guideFocused = true }
+                    if direction == .up { focusTabs() }
+                }
+                #endif
+            if !compact {
+                Text(Date(timeIntervalSince1970: Double(clock.now)), format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
+            }
             Spacer(minLength: 4)
             if compact {
                 Button(nowNext ? "Timeline" : "Now/Next") { nowNext.toggle() }
                     .buttonStyle(ControlStyle(selected: nowNext))
+                    .accessibilityIdentifier("guide.mode")
+                    .disabled(catalogue.channels.isEmpty)
             }
             Button {
                 nowNext = false
@@ -98,6 +146,7 @@ struct GuideView: View {
                 Label("Now", systemImage: "clock")
             }
             .buttonStyle(ControlStyle(selected: true))
+            .disabled(catalogue.channels.isEmpty)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -224,7 +273,7 @@ struct GuideView: View {
             case .escape: break
             }
         }
-        .onChange(of: isActive) { _, active in
+        .onChange(of: isActive, initial: true) { _, active in
             if active, let selectedChannel, let row = catalogue.channels.firstIndex(where: { $0.id == selectedChannel.id }) { focusedRow = row }
         }
         #endif
@@ -314,6 +363,7 @@ struct GuideView: View {
             railLabel(channel, compact: compact)
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("guide.channel.\(channel.id)")
         #endif
     }
 
@@ -434,6 +484,7 @@ struct GuideView: View {
                             .background(Palette.surface, in: RoundedRectangle(cornerRadius: 8))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("guide.channel.\(channel.id)")
                     }
                 }
                 .padding(.horizontal, 12)
@@ -503,7 +554,11 @@ struct GuideView: View {
         switch direction {
         case .up:
             guard focusedRow > 0 else {
+                #if os(tvOS)
+                categoryFocused = true
+                #else
                 focusTabs()
+                #endif
                 return
             }
             focusedRow -= 1

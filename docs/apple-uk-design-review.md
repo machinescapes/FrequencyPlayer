@@ -22,3 +22,9 @@ Local recordings from the simulator runs are under `apple/.build/review/`. Open 
 ## Approved follow-up
 
 Design approved on 2026-12-05. Apple TV focus now opens a muted channel preview in a sidebar. Select opens the channel full screen. On touch, tapping a channel previews it, and tapping that same channel again opens full screen. Selecting a different channel updates the preview. The first playback pass uses HTTPS HLS from the UK fixture. A macOS AVPlayer check used [Apple's HLS sample](https://developer.apple.com/streaming/examples/) to verify advancing playback and reuse of the player item when switching from muted preview to full screen. XC sign-in passed on the iPhone simulator using a local test portal, including HTTP confirmation, provider XMLTV, short EPG, saved sign-in, and return to the UK list. A separate AVPlayer check played the portal’s credentialed HTTP HLS fixture. The intended provider and built-in guide refresh remain open. [XC fixture on iPhone](screenshots/frq-06/iphone-xc-provider.png)
+
+## Category and favourites menus
+
+The [Channels picker](screenshots/frq-06/ipad-channels-favourites.png) and [Guide picker](screenshots/frq-06/ipad-guide-favourites.png) share the same source categories. Guide starts with the current source’s saved favourites in channel order, falling back to all categories if none are in the lineup. The isolated UK fixture above shows BBC One and BBC News selected together. These rows keep their original programme IDs and guide ordinals.
+
+The [iPhone Guide](screenshots/frq-06/iphone-guide-favourites.png) keeps the filter above both the timeline and Now/Next. The category test covers an empty favourites list, adding channels in Guide, the independent Channels selection, returning to Guide, a category change and a relaunch. The guide probe checks channel order and sparse guide queries with 50,000 and 100,000 programme records.

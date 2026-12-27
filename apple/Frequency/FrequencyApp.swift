@@ -32,7 +32,9 @@ private struct FrequencyRoot: View {
     @State private var store = GuideStore()
     @State private var account: XCAccount?
     @State private var lineup: XCLineup?
-    @State private var categoryFilter: String?
+    @State private var categoryFilter: ChannelFilter = .all
+    @State private var guideFilter: ChannelFilter = .all
+    @State private var guideNowNext = false
     @State private var showingSetup = false
     private var providerOnly: Bool {
         #if os(macOS) && DEBUG
@@ -73,17 +75,29 @@ private struct FrequencyRoot: View {
         homeCategory = nil
     }
 
+    private func defaultGuideFilter(_ catalogue: Catalogue) -> ChannelFilter {
+        catalogue.channels.contains { favouriteIDs.contains($0.id) } ? .favourites : .all
+    }
+
     private func saveFavourites(_ ids: Set<String>) {
         favouriteIDs = ids
+        if let catalogue {
+            let preferred = defaultGuideFilter(catalogue)
+            if destination != .guide || (guideFilter == .favourites && preferred == .all) {
+                guideFilter = preferred
+            }
+        }
         XCLineupStore.preferences.set(Array(ids), forKey: favouriteKey)
         if let homeCategory, let catalogue,
            !catalogue.channels.contains(where: { ids.contains($0.id) && $0.homeCategoryName == homeCategory }) {
             self.homeCategory = nil
         }
-        if let previewChannel, destination == .home, !ids.contains(previewChannel.id) {
+        if let previewChannel, !ids.contains(previewChannel.id),
+           destination == .home || (destination == .channels && categoryFilter == .favourites) {
             self.previewChannel = nil
-            keyboardTarget = .homeTab
-            homeTabFocused = true
+            keyboardTarget = destination == .home ? .homeTab : .channelsTab
+            homeTabFocused = destination == .home
+            channelsTabFocused = destination == .channels
         }
     }
     @State private var selectedChannel: Channel?
@@ -213,6 +227,7 @@ private struct FrequencyRoot: View {
             }
         }
         .onChange(of: destination) { old, new in
+            if new == .guide, let catalogue { guideFilter = defaultGuideFilter(catalogue) }
             if old == .home || new == .home {
                 if keyboardTarget != .grid { previewChannel = nil }
                 else if let catalogue, let previewChannel, !visibleChannels(catalogue).contains(previewChannel) {
@@ -227,8 +242,15 @@ private struct FrequencyRoot: View {
         .onChange(of: detail?.channel.id) { _, _ in
             if destination == .guide { resumePreview() }
         }
+        .onChange(of: guideFilter) { _, filter in
+            if let selectedChannel, !filter.includes(selectedChannel, favourites: favouriteIDs) {
+                self.selectedChannel = nil
+            }
+            if destination == .guide { detail = nil }
+        }
         .onChange(of: categoryFilter) { _, _ in
             previewChannel = nil
+            if let catalogue { scrollToChannel = visibleChannels(catalogue).first?.id }
             resumePreview()
         }
         .task(id: previewChannel?.id) {
@@ -272,6 +294,7 @@ private struct FrequencyRoot: View {
                     clock = GuideTime(snapshot: result.snapshot)
                     loadFavourites(for: nil)
                     catalogue = orderedCatalogue(result, live: false)
+                    guideFilter = defaultGuideFilter(result)
                 } catch {
                     failure = error.localizedDescription
                 }
@@ -366,7 +389,7 @@ private struct FrequencyRoot: View {
                 #if os(tvOS)
                 .onMoveCommand { direction in
                     if direction == .down, destination == .channels {
-                        channelFocus = previewChannel?.id ?? catalogue?.channels.first?.id
+                        channelFocus = previewChannel?.id ?? catalogue.flatMap { visibleChannels($0).first?.id }
                     }
                 }
                 #endif
@@ -451,8 +474,10 @@ private struct FrequencyRoot: View {
         previewChannel = nil
         previewProgramme = nil
         selectedChannel = nil
-        categoryFilter = nil
+        categoryFilter = .all
         loadFavourites(for: live ? account : nil)
+        guideFilter = defaultGuideFilter(catalogue)
+        guideNowNext = false
         self.store = store
         self.catalogue = live ? catalogue : orderedCatalogue(catalogue, live: false)
         clock = GuideTime(snapshot: catalogue.snapshot, live: live)
@@ -462,14 +487,18 @@ private struct FrequencyRoot: View {
     }
 
     private func browser(catalogue: Catalogue, clock: GuideTime, margin: CGFloat) -> some View {
-        ZStack {
+        let filtered = guideFilter.channels(in: catalogue, favourites: favouriteIDs)
+        let guide = Catalogue(channels: filtered, snapshot: catalogue.snapshot)
+        return ZStack {
             channelBrowser(catalogue, margin: margin)
                 .opacity(destination == .guide ? 0 : 1)
                 .accessibilityHidden(destination == .guide)
                 .allowsHitTesting(destination != .guide)
                 .disabled(destination == .guide || playing != nil)
 
-            GuideView(catalogue: catalogue, clock: clock, store: store,
+            GuideView(catalogue: guide, clock: clock, store: store,
+                      filter: $guideFilter, categories: catalogue.categoryNames, nowNext: $guideNowNext,
+                      addFavourites: { addingFavourites = true },
                       selectedChannel: $selectedChannel,
                       isActive: destination == .guide && detail == nil && playing == nil,
                       keyboardEvent: guideKey,
@@ -477,6 +506,9 @@ private struct FrequencyRoot: View {
                 selectedChannel = channel
                 detail = Selection(channel: channel, programme: programme)
             }
+            // Window row ranges can be identical even when every channel in them changed.
+            .id(guideFilter)
+            .id(guideFilter == .favourites ? favouriteIDs : [])
             .opacity(destination == .guide ? 1 : 0)
             .accessibilityHidden(destination != .guide)
             .allowsHitTesting(destination == .guide)
@@ -633,8 +665,7 @@ private struct FrequencyRoot: View {
             return homeGroups(catalogue).filter { homeCategory == nil || $0.name == homeCategory }
                 .flatMap(\.channels)
         }
-        if let categoryFilter { return catalogue.channels.filter { $0.category == categoryFilter } }
-        return catalogue.channels
+        return categoryFilter.channels(in: catalogue, favourites: favouriteIDs)
     }
 
     private func channelBrowser(_ catalogue: Catalogue, margin: CGFloat) -> some View {
@@ -758,7 +789,7 @@ private struct FrequencyRoot: View {
     }
 
     private func editOrder(_ catalogue: Catalogue, startingAt id: String?) {
-        categoryFilter = nil
+        categoryFilter = .all
         orderDraft = catalogue.channels
         let start = catalogue.channels.first(where: { $0.id == id }) ?? catalogue.channels.first
         orderSelection = start?.id
@@ -825,7 +856,6 @@ private struct FrequencyRoot: View {
         let groups = home ? homeGroups(catalogue) : []
         let sections = groups.filter { homeCategory == nil || $0.name == homeCategory }
         let visible = home ? sections.flatMap(\.channels) : (orderDraft ?? visibleChannels(catalogue))
-        let categories = home ? groups.map(\.name) : Set(catalogue.channels.map(\.category).filter { !$0.isEmpty }).sorted()
         return ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -840,23 +870,26 @@ private struct FrequencyRoot: View {
                             .foregroundStyle(Palette.muted)
                             .accessibilityLabel("\(visible.count) channels")
                     }
-                    if orderDraft == nil && categories.count > 1 {
-                        Picker("Category", selection: home ? $homeCategory : $categoryFilter) {
+                    if home && groups.count > 1 {
+                        Picker("Category", selection: $homeCategory) {
                             Text("All categories").tag(String?.none)
-                            ForEach(categories, id: \.self) { category in
-                                Text(category).tag(Optional(category))
+                            ForEach(groups, id: \.name) { group in
+                                Text(group.name).tag(Optional(group.name))
                             }
                         }
                         .pickerStyle(.menu)
-                        .accessibilityIdentifier(home ? "home.category" : "channels.category")
+                        .accessibilityIdentifier("home.category")
+                    } else if !home && orderDraft == nil {
+                        ChannelFilterPicker(selection: $categoryFilter, categories: catalogue.categoryNames)
+                            .accessibilityIdentifier("channels.category")
                     }
-                    if home && visible.isEmpty {
+                    if (home || categoryFilter == .favourites) && visible.isEmpty && orderDraft == nil {
                         VStack(spacing: 14) {
                             Image(systemName: "star").font(.largeTitle).foregroundStyle(Palette.accent)
                             Text("Choose your favourite channels").font(.headline)
                             Button("Add favourites") { addingFavourites = true }
                                 .buttonStyle(ControlStyle(primary: true))
-                                .accessibilityIdentifier("home.add")
+                                .accessibilityIdentifier(home ? "home.add" : "channels.addFavourites")
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 48)

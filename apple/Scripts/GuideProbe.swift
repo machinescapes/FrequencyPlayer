@@ -24,6 +24,21 @@ struct GuideProbe {
         precondition(sparse == real.filter { expected.contains($0.key) })
         print("UK fixture: \(uk.channels.count) channels, \(real.values.flatMap { $0 }.count) programmes in sampled window")
 
+        // A filter must keep the channel's original database ordinal and the user's order.
+        let ids = Set(sparseChannels.map(\.id))
+        let reordered = Catalogue(channels: uk.channels.ordered(by: Array(sparseChannels.map(\.id))), snapshot: uk.snapshot)
+        let stars = ChannelFilter.favourites.channels(in: reordered, favourites: ids)
+        precondition(stars == Array(sparseChannels))
+        precondition(ChannelFilter.all.channels(in: reordered, favourites: ids) == reordered.channels)
+        let singleGroup = Catalogue(channels: Array(uk.channels.prefix(2)), snapshot: uk.snapshot)
+        let name = uk.channels[0].category
+        precondition(singleGroup.categoryNames == [name])
+        precondition(ChannelFilter.category(name).channels(in: singleGroup, favourites: []) == singleGroup.channels)
+        precondition(ChannelFilter.favourites.channels(in: singleGroup, favourites: []).isEmpty)
+        let singleStar = ChannelFilter.favourites.channels(in: singleGroup, favourites: [uk.channels[1].id])
+        precondition(singleStar == [uk.channels[1]])
+        print("Shared channel filters preserved order and ordinals, including single-category sources.")
+
         var maximums: [Int] = []
         for (index, store) in stores.dropFirst().enumerated() {
             let catalogue = try await store.catalogue()
