@@ -10,7 +10,7 @@
 - Hardware pairing and actual provider playback pending. Check simulator results below. Keep the original dirty worktree untouched.
 
 ## Next Best Step
-- Check final review and verify on physical devices. Simulator playback and Back passed. Preserve the existing recorder protocol and preview behaviour.
+- Verify pairing and playback on physical devices. Simulator playback and Back passed. Preserve the existing recorder protocol and preview behaviour.
 
 ## Commands
 - Startup and verification log follows. Run the fixture on port 44187 for RecorderProbe.
@@ -37,3 +37,9 @@
 - xcodebuild -scheme Frequency macOS -sdk macosx Debug after review exited 0
 - swiftc excluding FrequencyApp + /tmp/myrec-probe4 exited 0
 - swiftc excluding FrequencyApp + /tmp/myrec-probe5 (AVPlayer) exited 0
+- 115af6a fixed both review findings and added concurrency and playback coverage.
+- Updated draft PR #35 with review fixes.
+- Updated #35 evidence and requested Codex re-review after resolving both threads.
+- iPad final bash /tmp/myrec-test.sh iPad-Pro-11-inch-M5-12GB 5 exited 0
+- Both GitHub checks passed on 115af6a. Final iPad fixture captured docs/screenshots/frq-07/ipad-library.png.
+- Codex re-review of 115af6a completed with no findings or unresolved threads. PR #35 remains draft.
