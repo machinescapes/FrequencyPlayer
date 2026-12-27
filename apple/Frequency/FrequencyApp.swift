@@ -57,6 +57,8 @@ private struct FrequencyRoot: View {
 
     @State private var favouriteIDs: Set<String> = []
     @State private var favouriteKey = "frequency.favourites.uk"
+    @State private var favouriteOrder: [String] = []
+    private var favouriteOrderKey: String { favouriteKey + ".order" }
     @State private var homeCategory: String?
     @State private var addingFavourites = false
     @State private var pendingRemoval: Channel?
@@ -69,9 +71,12 @@ private struct FrequencyRoot: View {
         if CommandLine.arguments.contains("--xc-fixture") && CommandLine.arguments.contains("--reset-home-fixture"),
            let fixture = UserDefaults(suiteName: "wtf.frequency.xc.fixture") {
             fixture.removeObject(forKey: favouriteKey)
+            fixture.removeObject(forKey: favouriteOrderKey)
         }
         #endif
         favouriteIDs = Set(XCLineupStore.preferences.stringArray(forKey: favouriteKey) ?? [])
+        // Older favourites were stored as an unordered set. Use the lineup until the first drag is saved.
+        favouriteOrder = XCLineupStore.preferences.stringArray(forKey: favouriteOrderKey) ?? []
         homeCategory = nil
     }
 
@@ -79,7 +84,15 @@ private struct FrequencyRoot: View {
         catalogue.channels.contains { favouriteIDs.contains($0.id) } ? .favourites : .all
     }
 
+    private func saveFavouriteOrder(_ ids: [String]) {
+        favouriteOrder = ids
+        XCLineupStore.preferences.set(ids, forKey: favouriteOrderKey)
+    }
+
     private func saveFavourites(_ ids: Set<String>) {
+        if !favouriteOrder.isEmpty {
+            saveFavouriteOrder(favouriteOrder.filter(ids.contains))
+        }
         favouriteIDs = ids
         if let catalogue {
             let preferred = defaultGuideFilter(catalogue)
@@ -487,7 +500,7 @@ private struct FrequencyRoot: View {
     }
 
     private func browser(catalogue: Catalogue, clock: GuideTime, margin: CGFloat) -> some View {
-        let filtered = guideFilter.channels(in: catalogue, favourites: favouriteIDs)
+        let filtered = guideFilter.channels(in: catalogue, favourites: favouriteIDs, favouriteOrder: favouriteOrder)
         let guide = Catalogue(channels: filtered, snapshot: catalogue.snapshot)
         return ZStack {
             channelBrowser(catalogue, margin: margin)
@@ -508,7 +521,7 @@ private struct FrequencyRoot: View {
             }
             // Window row ranges can be identical even when every channel in them changed.
             .id(guideFilter)
-            .id(guideFilter == .favourites ? favouriteIDs : [])
+            .id(guideFilter == .favourites ? filtered.map(\.id) : [])
             .opacity(destination == .guide ? 1 : 0)
             .accessibilityHidden(destination != .guide)
             .allowsHitTesting(destination == .guide)
@@ -654,7 +667,7 @@ private struct FrequencyRoot: View {
     }
 
     private func homeGroups(_ catalogue: Catalogue) -> [(name: String, channels: [Channel])] {
-        let favourites = catalogue.channels.filter { favouriteIDs.contains($0.id) }
+        let favourites = ChannelFilter.favourites.channels(in: catalogue, favourites: favouriteIDs, favouriteOrder: favouriteOrder)
         let groups = Dictionary(grouping: favourites, by: \.homeCategoryName)
         return groups.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             .map { ($0, groups[$0] ?? []) }
@@ -665,7 +678,7 @@ private struct FrequencyRoot: View {
             return homeGroups(catalogue).filter { homeCategory == nil || $0.name == homeCategory }
                 .flatMap(\.channels)
         }
-        return categoryFilter.channels(in: catalogue, favourites: favouriteIDs)
+        return categoryFilter.channels(in: catalogue, favourites: favouriteIDs, favouriteOrder: favouriteOrder)
     }
 
     private func channelBrowser(_ catalogue: Catalogue, margin: CGFloat) -> some View {
@@ -764,7 +777,7 @@ private struct FrequencyRoot: View {
     private func startOrder(_ catalogue: Catalogue, startingAt id: String? = nil) {
         guard orderDraft == nil, !savingOrder else { return }
         orderError = nil
-        if let account, lineup == nil {
+        if categoryFilter != .favourites, let account, lineup == nil {
             savingOrder = true
             Task {
                 defer { savingOrder = false }
@@ -789,9 +802,11 @@ private struct FrequencyRoot: View {
     }
 
     private func editOrder(_ catalogue: Catalogue, startingAt id: String?) {
-        categoryFilter = .all
-        orderDraft = catalogue.channels
-        let start = catalogue.channels.first(where: { $0.id == id }) ?? catalogue.channels.first
+        if categoryFilter != .favourites { categoryFilter = .all }
+        let editable = visibleChannels(catalogue)
+        guard editable.count > 1 else { return }
+        orderDraft = editable
+        let start = editable.first(where: { $0.id == id }) ?? editable.first
         orderSelection = start?.id
         playback.stop()
         #if os(tvOS)
@@ -820,6 +835,12 @@ private struct FrequencyRoot: View {
     private func saveOrder() {
         guard let orderDraft, let catalogue, !savingOrder else { return }
         let ids = orderDraft.map(\.id)
+        if categoryFilter == .favourites {
+            // This is a device-local subset. Never replace the provider lineup with just the stars.
+            if ids != visibleChannels(catalogue).map(\.id) { saveFavouriteOrder(ids) }
+            discardOrder()
+            return
+        }
         guard ids != catalogue.channels.map(\.id) else { discardOrder(); return }
         savingOrder = true
         orderError = nil
@@ -853,6 +874,7 @@ private struct FrequencyRoot: View {
 
     private func channels(_ catalogue: Catalogue, margin: CGFloat) -> some View {
         let home = destination == .home
+        let sourceTitle = catalogue.channels.first?.id.hasPrefix("xc:") == true ? "Provider channels" : "UK channels"
         let groups = home ? homeGroups(catalogue) : []
         let sections = groups.filter { homeCategory == nil || $0.name == homeCategory }
         let visible = home ? sections.flatMap(\.channels) : (orderDraft ?? visibleChannels(catalogue))
@@ -860,7 +882,7 @@ private struct FrequencyRoot: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(home ? "Favourites" : (catalogue.channels.first?.id.hasPrefix("xc:") == true ? "Provider channels" : "UK channels"))
+                        Text(home || categoryFilter == .favourites ? "Favourites" : sourceTitle)
                             .font(.system(.largeTitle, weight: .bold))
                             .tracking(-0.8)
                             .accessibilityAddTraits(.isHeader)
@@ -950,7 +972,7 @@ private struct FrequencyRoot: View {
                             #if !os(tvOS)
                             .keyboardShortcut(.return, modifiers: .command)
                             #endif
-                    } else {
+                    } else if categoryFilter != .favourites || visible.count > 1 {
                         Button("Reorder") { startOrder(catalogue, startingAt: previewChannel?.id) }
                             .buttonStyle(ControlStyle())
                             .accessibilityIdentifier("channels.reorder")
@@ -974,7 +996,10 @@ private struct FrequencyRoot: View {
     }
 
     @ViewBuilder
-    private func channelActions(_ channel: Channel, catalogue: Catalogue) -> some View {
+    private func channelActions(_ channel: Channel, catalogue: Catalogue, visibleCount: Int) -> some View {
+        if destination == .channels && (categoryFilter != .favourites || visibleCount > 1) {
+            Button("Reorder") { startOrder(catalogue, startingAt: channel.id) }
+        }
         if favouriteIDs.contains(channel.id) {
             Button(role: .destructive) { pendingRemoval = channel } label: {
                 Label("Remove from favourites", systemImage: "star.slash")
@@ -983,9 +1008,6 @@ private struct FrequencyRoot: View {
             Button { saveFavourites(favouriteIDs.union([channel.id])) } label: {
                 Label("Add to favourites", systemImage: "star")
             }
-        }
-        if destination == .channels {
-            Button("Reorder") { startOrder(catalogue, startingAt: channel.id) }
         }
     }
 
@@ -1040,7 +1062,7 @@ private struct FrequencyRoot: View {
             .accessibilityValue(movingChannel == channel.id ? "Picked up" : "")
             .contextMenu {
                 if orderDraft == nil {
-                    channelActions(channel, catalogue: catalogue)
+                    channelActions(channel, catalogue: catalogue, visibleCount: visible.count)
                 }
             }
             .onMoveCommand { direction in
@@ -1060,10 +1082,11 @@ private struct FrequencyRoot: View {
                     .simultaneousGesture(LongPressGesture().onEnded { _ in pendingRemoval = channel })
                     .accessibilityAction(named: "Remove from favourites") { pendingRemoval = channel }
                     #if os(macOS)
-                    .contextMenu { channelActions(channel, catalogue: catalogue) }
+                    .contextMenu { channelActions(channel, catalogue: catalogue, visibleCount: visible.count) }
                     #endif
             } else if orderDraft != nil {
                 button
+                    .contentShape(Rectangle())
                     .onDrag {
                         movingChannel = channel.id
                         return NSItemProvider(object: channel.id as NSString)
@@ -1078,7 +1101,7 @@ private struct FrequencyRoot: View {
                     }
             } else {
                 button.contextMenu {
-                    channelActions(channel, catalogue: catalogue)
+                    channelActions(channel, catalogue: catalogue, visibleCount: visible.count)
                 }
             }
         }
@@ -1185,7 +1208,11 @@ private struct ChannelOrderDrop: DropDelegate {
     @Binding var moving: String?
     let move: (String) -> Void
 
-    func validateDrop(info: DropInfo) -> Bool { moving != nil }
+    // iOS asks whether a destination accepts the drag before SwiftUI has
+    // published the source binding. Validate the item type, then move local IDs only.
+    func validateDrop(info: DropInfo) -> Bool {
+        info.hasItemsConforming(to: [UTType.text])
+    }
 
     func dropEntered(info: DropInfo) {
         if let moving, moving != target { move(moving) }

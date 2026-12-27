@@ -21,9 +21,9 @@ struct Channel: Identifiable, Hashable, Sendable {
 extension Array where Element == Channel {
     func ordered(by ids: [String]) -> Self {
         guard !ids.isEmpty else { return self }
-        let channels = Dictionary(uniqueKeysWithValues: map { ($0.id, $0) })
-        let ordered = Set(ids)
-        return ids.compactMap { channels[$0] } + filter { !ordered.contains($0.id) }
+        var remaining = Dictionary(uniqueKeysWithValues: map { ($0.id, $0) })
+        let ranked = ids.compactMap { remaining.removeValue(forKey: $0) }
+        return ranked + filter { remaining[$0.id] != nil }
     }
 }
 
@@ -54,9 +54,10 @@ enum ChannelFilter: Hashable, Sendable {
         }
     }
 
-    func channels(in catalogue: Catalogue, favourites: Set<String>) -> [Channel] {
+    func channels(in catalogue: Catalogue, favourites: Set<String>, favouriteOrder: [String] = []) -> [Channel] {
         if self == .all { return catalogue.channels }
-        return catalogue.channels.filter { includes($0, favourites: favourites) }
+        let matches = catalogue.channels.filter { includes($0, favourites: favourites) }
+        return self == .favourites ? matches.ordered(by: favouriteOrder) : matches
     }
 }
 

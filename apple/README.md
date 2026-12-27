@@ -25,7 +25,7 @@ Run **Frequency iOS** for either iPhone or iPad, **Frequency tvOS** for Apple TV
 
 ## Home and favourites
 
-Choose **Add favourites**, search by channel or category, select the stars you want and choose **Done**. Home groups favourites alphabetically by category and follows the order from **Channels** within each group. Choose **Category** to see one group or **All categories** to restore the full list.
+Choose **Add favourites**, search by channel or category, select the stars you want and choose **Done**. Home groups favourites alphabetically by category and uses your saved favourite order within each group. Choose **Category** to see one group or **All categories** to restore the full list.
 
 Hold a favourite on Home, then confirm **Remove**. On Mac you can also right-click, and on Apple TV hold Select to open the menu. The channel stays in **Channels** and **Guide**. In Channels, hold a card to add it to favourites or reorder it.
 
@@ -62,7 +62,11 @@ A saved account takes precedence on relaunch. **Load local provider** in Source 
 
 ### Reorder channels
 
-Open **Channels** and choose **Reorder**, or hold a channel and choose **Reorder** from its menu. Drag channels into place on iPhone or iPad. On Apple TV, focus a channel, press Select to pick it up, use the arrows to move it, and press Select again to drop it. Choose **Done** to save the order in Channels and Guide. XC setup exports include the new order.
+Open **Channels** and choose **Reorder**, or hold a channel and choose **Reorder** from its menu. Drag channels into place on Mac, iPhone or iPad. On Apple TV, focus a channel, press Select to pick it up, use the arrows to move it, and press Select again to drop it. Choose **Done** to save the order in Channels and Guide. XC setup exports include the new order.
+
+To change just your favourites, open **Channels → Category → Favourites** and choose **Reorder**. Drag a card onto another card, then choose **Done**. **Cancel** discards the moves. Guide’s **Favourites** list uses that order immediately and after relaunch. On Home it applies within each category. The full channel list keeps its own order.
+
+This order is saved locally for each source. New favourites follow the ones you have arranged. Before the first saved drag, favourites follow the channel list. You need at least two favourites to reorder them.
 
 Frequency requests XMLTV separately when the imported channels have EPG IDs, and keeps only matched listings. For a category without EPG IDs, Frequency skips the full XMLTV download. Select a channel to see its short EPG when the provider supplies one.
 

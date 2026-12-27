@@ -2,13 +2,13 @@
 
 ## Verified Now
 
-- What is currently working: Mac app relaunched with category menus in Channels and Guide. Watch Mac active. Favourites is the default on Guide entry when saved channels exist for that source.
-- What verification actually ran: ./init.sh, pnpm run check 73/73, xcodebuild test iPad 5/5, iPhone 1/1 and tvOS 1/1. Header screenshot inspected on offline devices. Stress and sparse guide probes passed.
+- What is currently working: Mac app relaunched with category menus in Channels and Guide. Watch Mac active. Channels → Favourites → Reorder saves per-source favourite order for Guide and within Home categories. Favourites is the default on Guide entry when saved channels exist for that source.
+- What verification actually ran: ./init.sh, pnpm run check 73/73, xcodebuild test iPad 5/5, iPhone 1/1 and tvOS 1/1. Header screenshot inspected on offline devices. Stress and sparse guide probes passed. iPhone and iPad passed testDragFavouriteOrderIntoGuide with Cancel, Done, listings, relaunch and full-list checks. Apple TV remote reorder passed.
 
 ## Changed This Session
 
-- Code or behavior added: Shared typed channel filter, independent category selections, Favourites and all-channel default handling, category-safe scroll/focus and guide windows. Apple TV remote access and compact Now/Next.
-- Infrastructure or harness changes: Isolated XCUITest category flow, rail selectors, GuideProbe filter, screenshot evidence and Apple README. Browser guide smoke captured at /tmp/frq-filter-web.png.
+- Code or behavior added: Independent local favourite order and drag validation by content type. Shared typed channel filter, independent category selections, Favourites and all-channel default handling, category-safe scroll/focus and guide windows. Apple TV remote access and compact Now/Next.
+- Infrastructure or harness changes: Isolated XCUITest favourite drag and category flows, rail selectors, GuideProbe filter, screenshot evidence and Apple README. Browser guide smoke captured at /tmp/frq-filter-web.png.
 
 ## Broken Or Unverified
 
@@ -27,7 +27,7 @@
 
 - Startup: pnpm run mac:watch
 - Verification: ./init.sh, pnpm run check, xcodebuild test on the isolated Feed Trial iPad, iPhone Pro and Apple TV 4K. See session log.
-- Focused debug command: FrequencyUITests/testChannelAndGuideCategories or apple/.build/review/FilterGuideProbe apple/Fixture/UK.sqlite apple/.build/review/stress-50k.sqlite apple/.build/review/stress-100k.sqlite
+- Focused debug command: FrequencyUITests/testDragFavouriteOrderIntoGuide or apple/.build/review/FilterGuideProbe apple/Fixture/UK.sqlite apple/.build/review/stress-50k.sqlite apple/.build/review/stress-100k.sqlite
 
 ## Session Log
 
@@ -48,3 +48,20 @@
 - xcrun xcresulttool summary initial request raced concurrent attachment export, retry succeeded with passedTests 1 failedTests 0. /tmp/FrequencyFilterPhoneMenu.xcresult. tvOS UI hierarchy confirmed focus on native picker child inside guide.category. Updating the remote assertion.
 - xcodebuild test Frequency tvOS testUKGuideRoundTrip passed on the simulated 4K remote with guide.category and timeline focus transitions, /tmp/FrequencyFilterRemoteFinal.xcresult. Verified iPhone and iPad fixture captures.
 - xcodebuild test /tmp/FrequencyFilterTablet.xcresult passed 5/5 on isolated iPad: Channels and Guide picker, favourites, keyboard navigation, preview and Guide details/player round trip. Git diff --check passed for project changes.
+- c949374 committed FRQ-06 Channels and Guide category menus, fixture tests and proof. New request: same Reorder interaction when Channels is filtered to Favourites, persistent across EPG and relaunch.
+- Favourite drag: built and ran FilterGuideProbe successfully with explicit sparse custom ordering, duplicate/missing/new IDs and UK/50k/100k coverage. pnpm run check and git diff --check passed.
+- xcodebuild test -scheme Frequency iOS testDragFavouriteOrderIntoGuide passed on trial iPad. Reorder draft scoped to stars, Cancel restores, Done preserves EPG order before/after restart. /tmp/FrequencyFilterFavDrag.xcresult.
+- pnpm run mac:watch successfully built and relaunched the Mac app after the final focused favourites edits. Verified one running Mac Frequency debug copy; watch left active.
+- xcodebuild test /tmp/FrequencyFilterFavesOrderCompact.xcresult failed iPhone drag test on horizontal position. Inspecting the failing step and layout. iPad drag and relaunch passed.
+- xcodebuild test /tmp/FrequencyFilterFavOrderTV.xcresult failed testRemoteChannelReorder. The iPhone initial drag did not move; the second drag saved and relaunch worked. Inspecting the remote regression and using explicit drag handle coordinates on phone.
+- xcodebuild test /tmp/FrequencyFilterFavHandlePad.xcresult passed the deliberate drag-handle flow with three favourites in different categories. Order was committed to the guide and restored after relaunch. Mac Watch restarted after the remote menu fix.
+- xcodebuild test Frequency tvOS /tmp/FrequencyFilterFavRemote.xcresult exited zero for testRemoteChannelReorder and testUKGuideRoundTrip; selecting Reorder on the remote and EPG navigation passed.
+- xcodebuild test /tmp/FrequencyFilterFavHandlePhone.xcresult returned 65. Checking the assertion and gesture evidence; isolated iPad and tvOS passed.
+- git diff --check reported pre-existing AGENTS.md:2 trailing whitespace outside this feature. pnpm run mac:watch launched the revised build, pgrep -x Frequency returned one PID.
+- git diff --check -- apple docs session-handoff.md passed.
+- pnpm run check passed 73/73. xcrun swiftc -O -parse-as-library for FilterGuideProbe rebuilt successfully.
+- xcodebuild test Frequency iOS /tmp/FrequencyFilterFavDropPad.xcresult passed testDragFavouriteOrderIntoGuide on iPad after type-based drag validation.
+- apple/.build/review/FilterGuideProbe apple/Fixture/UK.sqlite apple/.build/review/stress-50k.sqlite apple/.build/review/stress-100k.sqlite passed. 297 channels, sparse ranks, guide ordinals and 248 maximum records.
+- xcodebuild test Frequency iOS /tmp/FrequencyFilterFavDropPhone.xcresult passed testDragFavouriteOrderIntoGuide. The first move, Cancel, second move, Done, guide and relaunch passed.
+- git diff --check -- apple docs feature_list.json frequency-progress.md session-handoff.md passed.
+- xcodebuild test /tmp/FrequencyFilterFavouritesRepeat.xcresult passed the full iPhone favourite drag flow again on a fresh launch.

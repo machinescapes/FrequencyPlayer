@@ -54,6 +54,83 @@ final class FrequencyUITests: XCTestCase {
     }
 
     @MainActor
+    func testDragFavouriteOrderIntoGuide() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--offline-review", "--xc-fixture", "--reset-home-fixture"]
+        app.launch()
+        let one = "channel:bbconelondon.uk"
+        let two = "channel:bbctwo.uk"
+        let news = "channel:bbcnews.uk"
+        let first = app.buttons["channel.\(one)"]
+        let second = app.buttons["channel.\(two)"]
+        let guideFirst = app.buttons["guide.channel.\(one)"]
+        let guideSecond = app.buttons["guide.channel.\(two)"]
+        let guideNews = app.buttons["guide.channel.\(news)"]
+        let channels = app.buttons["nav.channels"]
+        let guide = app.buttons["nav.guide"]
+        XCTAssertTrue(app.buttons["home.add"].waitForExistence(timeout: 10))
+        app.buttons["home.add"].tap()
+        for id in [one, two, news] { app.buttons["favourite.\(id)"].tap() }
+        app.buttons["favourites.done"].tap()
+
+        // Populate the guide first: the reordered subset has the exact same rows and membership.
+        guide.tap()
+        XCTAssertTrue(guideSecond.waitForExistence(timeout: 6))
+        XCTAssertLessThan(guideFirst.frame.minY, guideSecond.frame.minY)
+        channels.tap()
+        let selector = app.buttons["channels.category"]
+        selector.tap()
+        app.buttons["Favourites"].tap()
+        let edit = app.buttons["channels.reorder"]
+        let cancel = app.buttons["channels.reorder.cancel"]
+        let done = app.buttons["channels.reorder.done"]
+
+        func dragFirstAfterSecond() {
+            XCTAssertTrue(done.waitForExistence(timeout: 4))
+            let handle = first.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.5))
+            let target = second.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            handle.press(forDuration: 0.8, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.5)
+            XCTAssertLessThan(second.frame.minX, first.frame.minX)
+        }
+
+        XCTAssertTrue(edit.waitForExistence(timeout: 4))
+        edit.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["channel.channel:channel4london.uk"].exists)
+        dragFirstAfterSecond()
+        capture("favourites-edit-order")
+        cancel.tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 4))
+        XCTAssertLessThan(first.frame.minX, second.frame.minX)
+        edit.tap()
+        dragFirstAfterSecond()
+        done.tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 4))
+        XCTAssertLessThan(second.frame.minX, first.frame.minX)
+        guide.tap()
+        XCTAssertTrue(guideSecond.waitForExistence(timeout: 5))
+        XCTAssertLessThan(guideSecond.frame.minY, guideFirst.frame.minY)
+        XCTAssertLessThan(guideFirst.frame.minY, guideNews.frame.minY)
+        let listing = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "programme.\(two):")).firstMatch
+        XCTAssertTrue(listing.waitForExistence(timeout: 6))
+        capture("guide-saved-favourite-order")
+        app.terminate()
+        app.launchArguments = ["--guide", "--offline-review", "--xc-fixture"]
+        app.launch()
+        XCTAssertTrue(guideFirst.waitForExistence(timeout: 8))
+        XCTAssertLessThan(guideSecond.frame.minY, guideFirst.frame.minY)
+        XCTAssertLessThan(guideFirst.frame.minY, guideNews.frame.minY)
+        XCTAssertTrue(listing.waitForExistence(timeout: 6))
+        channels.tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["channel.channel:channel4london.uk"].exists)
+        XCTAssertLessThan(first.frame.minX, second.frame.minX)
+        selector.tap()
+        app.buttons["Favourites"].tap()
+        XCTAssertLessThan(second.frame.minX, first.frame.minX)
+    }
+
+    @MainActor
     func testChannelAndGuideCategories() {
         let app = XCUIApplication()
         app.launchArguments = ["--channels", "--offline-review", "--xc-fixture", "--reset-home-fixture"]

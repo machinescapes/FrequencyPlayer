@@ -28,3 +28,9 @@ Design approved on 2026-12-05. Apple TV focus now opens a muted channel preview 
 The [Channels picker](screenshots/frq-06/ipad-channels-favourites.png) and [Guide picker](screenshots/frq-06/ipad-guide-favourites.png) share the same source categories. Guide starts with the current source’s saved favourites in channel order, falling back to all categories if none are in the lineup. The isolated UK fixture above shows BBC One and BBC News selected together. These rows keep their original programme IDs and guide ordinals.
 
 The [iPhone Guide](screenshots/frq-06/iphone-guide-favourites.png) keeps the filter above both the timeline and Now/Next. The category test covers an empty favourites list, adding channels in Guide, the independent Channels selection, returning to Guide, a category change and a relaunch. The guide probe checks channel order and sparse guide queries with 50,000 and 100,000 programme records.
+
+## Favourite order in the guide
+
+On the isolated iPad, [dragging the first favourite behind the second](screenshots/frq-06/ipad-favourites-edit-order.png) placed BBC Two ahead of BBC One. Cancel restored the previous order. Done saved the new order in the [Favourites guide](screenshots/frq-06/ipad-guide-saved-favourite-order.png) with BBC News third. The test switched back to the full channel list to check that BBC One still came first there, and reopened the app directly into Guide to verify persistence.
+
+The guide probe also checks duplicate IDs, missing channels, new favourites, channel order and the programme records resolved from the underlying database rows.

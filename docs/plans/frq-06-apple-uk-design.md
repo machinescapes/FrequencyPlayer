@@ -43,3 +43,7 @@ When this file exists in the debug Mac checkout, start with Source setup or the 
 ## Channel and Guide category selection
 
 Use the same list of All categories, Favourites and source categories in Channels and Guide. Open Guide on available saved favourites with the full list as the fallback when there are none. Keep Channels and Home independent. Preserve saved ordering, query the original ordinals and reset scroll/focus safely on list changes. Verify category changes, removal of the last favourite, guide details and relaunch on isolated fixtures.
+
+## Favourite order in Channels and EPG
+
+While Channels shows Favourites, use the existing Reorder, drag, Cancel and Done interactions on just those channels. Store an optional per-source ordering of favourite IDs separately from membership and the full lineup. Keep the original order for previously unranked lists, append new favourites and reconcile missing channels without losing membership. Reuse this order in the Favourites guide for both modes and within Home groups. Check cancellation, Done, source isolation, immediate guide order, channel programmes and relaunch.

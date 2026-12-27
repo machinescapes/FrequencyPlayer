@@ -39,6 +39,17 @@ struct GuideProbe {
         precondition(singleStar == [uk.channels[1]])
         print("Shared channel filters preserved order and ordinals, including single-category sources.")
 
+        let pair = [uk.channels[1].id, uk.channels[0].id]
+        let ranked = ChannelFilter.favourites.channels(in: uk, favourites: ids.union(pair),
+                                                       favouriteOrder: [pair[0], "gone", pair[1], pair[0]])
+        precondition(Array(ranked.prefix(2)).map(\.id) == pair)
+        precondition(Set(ranked.map(\.id)) == ids.union(pair) && ranked.count == ids.union(pair).count)
+        precondition(Array(ranked.dropFirst(2)) == uk.channels.filter { ids.contains($0.id) && !pair.contains($0.id) })
+        let favouritesListings = try await stores[0].listings(in: coverage, ordinals: ranked.map(\.ordinal))
+        precondition(favouritesListings == real.filter { ids.contains($0.key) || pair.contains($0.key) })
+        precondition(ChannelFilter.all.channels(in: uk, favourites: ids, favouriteOrder: pair) == uk.channels)
+        print("Favourite ranks skip stale IDs, append new favourites and preserve the full lineup and listings.")
+
         var maximums: [Int] = []
         for (index, store) in stores.dropFirst().enumerated() {
             let catalogue = try await store.catalogue()
