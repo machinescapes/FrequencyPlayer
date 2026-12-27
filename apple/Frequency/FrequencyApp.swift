@@ -165,7 +165,7 @@ private struct FrequencyRoot: View {
     @State private var keyboardInUse = false
     @State private var guideKey: GuideKeyEvent?
 
-    private enum KeyboardTarget { case channelsTab, guideTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, previewAudio, guide }
+    private enum KeyboardTarget { case channelsTab, guideTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, previewAudio, previewFullScreen, guide }
     @State private var detail: Selection?
     @State private var playing: Selection?
     @FocusState private var guideTabFocused: Bool
@@ -329,7 +329,7 @@ private struct FrequencyRoot: View {
         .onChange(of: previewChannel?.id) { _, id in
             previewProgramme = nil
             previewNext = nil
-            if id == nil && keyboardTarget == .previewAudio { focusChannelFilter() }
+            if id == nil && (keyboardTarget == .previewAudio || keyboardTarget == .previewFullScreen) { focusChannelFilter() }
             if destination == .channels { resumePreview() }
         }
         .onChange(of: previewAudioEnabled) { _, enabled in
@@ -740,13 +740,16 @@ private struct FrequencyRoot: View {
             }
             return true
         }
-        if keyboardTarget == .previewAudio && destination == .channels {
+        if destination == .channels && (keyboardTarget == .previewAudio || keyboardTarget == .previewFullScreen) {
             switch key {
-            case .activate: previewAudioEnabled.toggle()
+            case .activate:
+                if keyboardTarget == .previewAudio { previewAudioEnabled.toggle() }
+                else if let previewChannel { watch(previewChannel) }
+            case .left where keyboardTarget == .previewFullScreen: keyboardTarget = .previewAudio
             case .left, .escape, .up, .down:
                 keyboardTarget = .grid
                 if key == .up || key == .down { return handleKeyboard(key) }
-            case .right: break
+            case .right: keyboardTarget = .previewFullScreen
             }
             return true
         }
@@ -905,36 +908,47 @@ private struct FrequencyRoot: View {
         }
     }
 
-    private func previewAudioButton(compact: Bool, keyboardFocus: Bool, id: String = "preview.audio") -> some View {
+    private func previewPicture<Controls: View>(_ channel: Channel, id: String,
+                                                 @ViewBuilder controls: () -> Controls) -> some View {
+        ChannelPicture(playback: playback, channel: channel,
+                       controlsInset: PreviewIconStyle.target + 2 * PreviewIconStyle.overlayPadding)
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .accessibilityIdentifier(id)
+            .overlay(alignment: .bottomTrailing) {
+                HStack(spacing: 4, content: controls)
+                    .padding(PreviewIconStyle.overlayPadding)
+            }
+    }
+
+    private func previewAudioButton(keyboardFocus: Bool, id: String) -> some View {
         Button {
             previewAudioEnabled.toggle()
         } label: {
-            let icon = previewAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill"
-            if compact {
-                Image(systemName: icon)
-            } else {
-                Label("Preview audio", systemImage: icon)
-            }
+            Image(systemName: previewAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
         }
-        .buttonStyle(ControlStyle(selected: previewAudioEnabled, keyboardFocus: keyboardFocus))
+        .buttonStyle(PreviewIconStyle(selected: previewAudioEnabled, keyboardFocus: keyboardFocus))
         .accessibilityLabel("Preview audio")
         .accessibilityValue(previewAudioEnabled ? "On" : "Off")
         .accessibilityIdentifier(id)
     }
 
-    private func previewSidebar(_ channel: Channel, compact: Bool) -> some View {
-        let picture = ChannelPicture(playback: playback, channel: channel)
-            .aspectRatio(16 / 9, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .accessibilityIdentifier("preview.thumbnail")
-        let openPlayer = Button {
-            watch(channel)
-        } label: {
-            Label("Open full screen", systemImage: "arrow.up.left.and.arrow.down.right")
+    private func previewFullScreenButton(keyboardFocus: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
         }
-        .buttonStyle(ControlStyle())
-        .accessibilityIdentifier("preview.watch")
-        let audio = previewAudioButton(compact: compact, keyboardFocus: keyboardInUse && keyboardTarget == .previewAudio)
+        .buttonStyle(PreviewIconStyle(keyboardFocus: keyboardFocus))
+        .accessibilityLabel("Open full screen")
+        .accessibilityIdentifier(id)
+    }
+
+    private func previewSidebar(_ channel: Channel, compact: Bool) -> some View {
+        let picture = previewPicture(channel, id: "preview.thumbnail") {
+            previewAudioButton(keyboardFocus: keyboardInUse && keyboardTarget == .previewAudio, id: "preview.audio")
+            previewFullScreenButton(keyboardFocus: keyboardInUse && keyboardTarget == .previewFullScreen, id: "preview.watch") {
+                watch(channel)
+            }
+        }
 
         let info = VStack(alignment: .leading, spacing: 6) {
             Text(channel.title)
@@ -957,21 +971,13 @@ private struct FrequencyRoot: View {
         return Group {
             if compact {
                 HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        audio
-                        info
-                    }
+                    info
                     Spacer(minLength: 0)
-                    VStack(alignment: .trailing, spacing: 5) {
-                        picture.frame(width: 142)
-                        openPlayer
-                    }
+                    picture.frame(width: 150)
                 }
             } else {
                 VStack(alignment: .leading, spacing: 16) {
                     picture
-                    audio
-                    openPlayer
                     info
                     Spacer(minLength: 0)
                 }
@@ -1381,23 +1387,15 @@ private struct FrequencyRoot: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 11) {
-                    ChannelPicture(playback: playback, channel: selection.channel)
-                        .aspectRatio(16 / 9, contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .accessibilityIdentifier("details.thumbnail")
-                    HStack(spacing: 8) {
-                        Button {
+                    previewPicture(selection.channel, id: "details.thumbnail") {
+                        previewFullScreenButton(keyboardFocus: keyboardInUse && !guidePreviewAudioFocused, id: "details.player") {
                             playing = selection
-                        } label: {
-                            Label("Open full screen", systemImage: "arrow.up.left.and.arrow.down.right")
                         }
-                        .buttonStyle(ControlStyle(primary: true, keyboardFocus: keyboardInUse && !guidePreviewAudioFocused))
-                        .accessibilityIdentifier("details.player")
                         .focused($detailPlayFocused)
-                    #if os(tvOS)
+                        #if os(tvOS)
                         .onAppear { detailPlayFocused = true }
-                    #endif
-                        previewAudioButton(compact: true, keyboardFocus: keyboardInUse && guidePreviewAudioFocused, id: "details.previewAudio")
+                        #endif
+                        previewAudioButton(keyboardFocus: keyboardInUse && guidePreviewAudioFocused, id: "details.previewAudio")
                     }
                     Text(selection.programme?.title ?? selection.channel.title)
                         .font(.title.weight(.semibold))

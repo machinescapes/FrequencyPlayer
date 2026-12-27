@@ -314,22 +314,23 @@
     {
       "id": "frq-12-apple-preview-navigation-search",
       "title": "FRQ-12 Native preview, accessibility and feed search",
-      "status": "not_started",
+      "status": "in_progress",
       "type": "feature",
       "plan": "docs/plans/frq-12-apple-preview-navigation-search.md",
-      "plan_status": "draft",
+      "plan_status": "approved",
       "summary": "Plan native pop-out playback, preview controls, accessibility and keyboard fixes, and full active-feed channel search with favourites and Now/Next.",
       "summary_of_intent": "User: \"Being able to display the picture popped out. Put the full screen and audio toggles as icons more within the preview. Keyboard nav doesn’t work consistently. Full audit of accessibility. Escape, arrow, tab keys should work (eg escape to close popout). Search should be available which searches all channels within feed. You should be able to add it to favourites and you see what’s on now/next etc.\"",
       "scope": [
         "apple/ — native preview, accessibility and feed search; no web changes"
       ],
       "verification": {
-        "check": "not_run",
-        "browser": "not_run"
+        "check": "73/73 passed for #27 preview controls",
+        "browser": "Not applicable: native-only; see native preview tests",
+        "preview_controls": "macOS Debug built; two targeted tests each passed on iPhone, iPad and tvOS simulators. See docs/screenshots/frq-12/. Hardware testing and remaining tracks pending."
       },
       "next_steps": [
         "Read the implementation plan at docs/plans/frq-12-apple-preview-navigation-search.md before starting work.",
-        "Get explicit approval before implementation. Recheck the base after PR #25 and coordinate the four tracking issues."
+        "Stack and verify #27 preview controls, #26 pop-out, #28 accessibility, and #29 feed search."
       ],
       "github_issue": 26,
       "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/26",

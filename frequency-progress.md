@@ -280,3 +280,8 @@
 ### Apple stack — PR #30 alignment
 
 - Synchronized with its base `main`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+
+### FRQ-12 — In-picture preview controls (#27)
+
+- User approved the native FRQ-12 plan. Started the stack from `6b7cb71` with shared speaker and full-screen buttons on the Channels and Guide picture. Preserved shared preview audio, full-screen behavior and Silent mode. Added stable control labels, focus rings and 44-point minimum targets on iOS. No resize work started.
+- `./init.sh` and `pnpm run check` passed (73 tests); macOS Debug built. Two targeted tests each passed on iPhone, iPad and Apple TV simulators, covering shared speaker state, keyboard/remote use and full-screen round trips. Fixed fallback text overlapping the icons and reran all six tests. Evidence is in `docs/screenshots/frq-12/`. Hardware playback and the full accessibility audit remain open.

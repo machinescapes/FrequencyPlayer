@@ -372,6 +372,7 @@ struct FullScreenPlayer: View {
 struct ChannelPicture: View {
     let playback: ChannelPlayback
     let channel: Channel
+    var controlsInset: CGFloat = 0
 
     var body: some View {
         ZStack {
@@ -381,20 +382,28 @@ struct ChannelPicture: View {
                     .accessibilityHidden(true)
             }
             if playback.channelID != channel.id || playback.state != .available {
-                VStack(spacing: 8) {
-                    ChannelMark(channel: channel)
-                    if playback.channelID == channel.id {
-                        switch playback.state {
-                        case .connecting: ProgressView().tint(Palette.accent)
-                        case .unavailable:
-                            Text("Stream unavailable")
-                                .font(.caption)
-                                .foregroundStyle(Palette.muted)
-                        default: EmptyView()
-                        }
+                ViewThatFits(in: .vertical) {
+                    VStack(spacing: 8) {
+                        ChannelMark(channel: channel)
+                        fallbackStatus
                     }
+                    fallbackStatus
                 }
-                .padding(8)
+                .padding(.horizontal, 4)
+                .padding(.bottom, controlsInset)
+            }
+        }
+    }
+
+    @ViewBuilder private var fallbackStatus: some View {
+        if playback.channelID == channel.id {
+            switch playback.state {
+            case .connecting: ProgressView().tint(Palette.accent)
+            case .unavailable:
+                Text("Stream unavailable")
+                    .font(.caption)
+                    .foregroundStyle(Palette.muted)
+            default: EmptyView()
             }
         }
     }
