@@ -65,3 +65,4 @@
 - xcodebuild test Frequency iOS /tmp/FrequencyFilterFavDropPhone.xcresult passed testDragFavouriteOrderIntoGuide. The first move, Cancel, second move, Done, guide and relaunch passed.
 - git diff --check -- apple docs feature_list.json frequency-progress.md session-handoff.md passed.
 - xcodebuild test /tmp/FrequencyFilterFavouritesRepeat.xcresult passed the full iPhone favourite drag flow again on a fresh launch.
+- 9e4195c committed per-source favourite ordering shared by Channels and Guide with simulator evidence. git diff --cached --check passed.
