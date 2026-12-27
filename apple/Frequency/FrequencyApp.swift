@@ -175,7 +175,7 @@ private struct FrequencyRoot: View {
     @State private var keyboardInUse = false
     @State private var guideKey: GuideKeyEvent?
 
-    private enum KeyboardTarget { case channelsTab, guideTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, previewAudio, previewFullScreen, previewPopOut, guide }
+    private enum KeyboardTarget { case channelsTab, guideTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, previewAudio, previewFullScreen, previewPopOut, guide, guideRail }
     @State private var detail: Selection?
     @State private var playing: Selection?
     @FocusState private var guideTabFocused: Bool
@@ -196,7 +196,7 @@ private struct FrequencyRoot: View {
                         header(margin: margin)
                         Rectangle().fill(Palette.border).frame(height: 1)
                         HStack(spacing: 0) {
-                            browser(catalogue: catalogue, clock: clock, margin: margin)
+                            browser(catalogue: catalogue, clock: clock, margin: margin, wide: wide)
                                 .id(catalogueGeneration)
                             if wide && destination == .guide, let detail {
                                 Rectangle().fill(Palette.border).frame(width: 1)
@@ -309,6 +309,7 @@ private struct FrequencyRoot: View {
             if !guidePopOutFocused { guidePreviewPopOutFocused = false }
             #endif
             guidePreviewAudioFocused = false
+            if detail == nil && keyboardTarget == .guideRail { keyboardTarget = .guide }
             if destination == .guide { resumePreview() }
         }
         .onChange(of: guideFilter) { _, filter in
@@ -620,7 +621,7 @@ private struct FrequencyRoot: View {
         keyboardTarget = destination == .guide ? .guideTab : .channelsTab
     }
 
-    private func browser(catalogue: Catalogue, clock: GuideTime, margin: CGFloat) -> some View {
+    private func browser(catalogue: Catalogue, clock: GuideTime, margin: CGFloat, wide: Bool) -> some View {
         let filtered = guideFilter.channels(in: catalogue, favourites: favouriteIDs, favouriteOrder: favouriteOrder)
         let guide = Catalogue(channels: filtered, snapshot: catalogue.snapshot)
         return ZStack {
@@ -634,11 +635,22 @@ private struct FrequencyRoot: View {
                       filter: $guideFilter, categories: catalogue.categoryNames, nowNext: $guideNowNext,
                       addFavourites: { addingFavourites = true },
                       selectedChannel: $selectedChannel,
-                      isActive: destination == .guide && detail == nil && playing == nil,
+                      isActive: destination == .guide && (detail == nil || (wide && keyboardTarget == .guideRail)) && playing == nil,
+                      railFocused: wide && keyboardTarget == .guideRail,
+                      selectRail: { channel, programme in
+                          // A persistent sidebar previews the row; only a modal sheet owns input.
+                          keyboardTarget = wide ? .guideRail : .guide
+                          selectedChannel = channel
+                          detail = Selection(channel: channel, programme: programme)
+                      },
                       keyboardEvent: guideKey,
                       focusTabs: { guideTabFocused = true; keyboardTarget = .guideTab }) { channel, programme in
+                keyboardTarget = .guide
                 selectedChannel = channel
                 detail = Selection(channel: channel, programme: programme)
+            }
+            .onChange(of: wide) { _, expanded in
+                if !expanded && keyboardTarget == .guideRail { keyboardTarget = .guide }
             }
             // Window row ranges can be identical even when every channel in them changed.
             .id(guideFilter)
@@ -739,6 +751,17 @@ private struct FrequencyRoot: View {
             case .left: playback.skip(seconds: -10)
             case .right: playback.skip(seconds: 10)
             default: return false
+            }
+            return true
+        }
+        if destination == .guide, keyboardTarget == .guideRail, detail != nil {
+            switch key {
+            case .up, .down: guideKey = GuideKeyEvent(key: key)
+            case .right, .escape:
+                keyboardTarget = .guide
+                detail = nil
+            case .activate: playing = detail
+            case .left: break // The channel column is the left edge.
             }
             return true
         }
@@ -995,6 +1018,7 @@ private struct FrequencyRoot: View {
             if origin == .guide {
                 restoringGuidePopOut = guideFilter != originalGuideFilter
                 guideFilter = originalGuideFilter
+                keyboardTarget = .guide
                 selectedChannel = selection.channel
                 detail = selection
                 guidePopOutFocused = true
@@ -1060,6 +1084,7 @@ private struct FrequencyRoot: View {
 
     private func previewAudioButton(keyboardFocus: Bool, id: String) -> some View {
         Button {
+            if keyboardTarget == .guideRail { keyboardTarget = .guide }
             previewAudioEnabled.toggle()
         } label: {
             Image(systemName: previewAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
@@ -1526,6 +1551,7 @@ private struct FrequencyRoot: View {
             HStack {
                 ChannelMark(channel: selection.channel)
                 Text(selection.channel.title)
+                    .accessibilityIdentifier("details.channel")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Palette.accent)
                 Spacer(minLength: 0)
@@ -1540,7 +1566,7 @@ private struct FrequencyRoot: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 11) {
                     previewPicture(selection.channel, id: "details.thumbnail") {
-                        previewFullScreenButton(keyboardFocus: keyboardInUse && !guidePreviewAudioFocused && !guidePopOutHasKeyboardFocus, id: "details.player") {
+                        previewFullScreenButton(keyboardFocus: keyboardInUse && keyboardTarget != .guideRail && !guidePreviewAudioFocused && !guidePopOutHasKeyboardFocus, id: "details.player") {
                             playing = selection
                         }
                         .focused($detailPlayFocused)
