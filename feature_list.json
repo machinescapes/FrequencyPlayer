@@ -170,6 +170,8 @@
     },
     {
       "id": "frq-06-apple-uk-design",
+      "github_issue": 20,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/20",
       "title": "FRQ-06 Frequency for Apple platforms",
       "status": "in_progress",
       "type": "feature",

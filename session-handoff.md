@@ -38,3 +38,7 @@
 - 9bdd412 committed stable signing for the Mac launch tasks and documented Keychain approval.
 
 - pnpm run check passed typecheck, lint and all 73 tests after the launch task change.
+
+- Publication baseline: `./init.sh` exit 0; see `/tmp/frequency-apple-pr-init.log`.
+
+- Linked FRQ-06 to issue #20. GitHub authentication verified as `danr-machinescapes`. Guide-clock PR #19 remains separate.

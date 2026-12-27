@@ -146,3 +146,5 @@
 
 - FRQ-06 Mac launch tasks select an installed Apple Development certificate so builds share a designated signing requirement. `pnpm run mac` relaunched the workspace build. `codesign` verified two builds with different code hashes against the same requirement. `./init.sh` and `pnpm run check` passed 73/73.
 - The first signed launch may ask for access to the existing Keychain item. Approval of that account and the next rebuild still need confirmation from the user. The shared recorder changes were kept outside the FRQ-06 commit.
+
+- FRQ-06 publication: linked Apple prototype issue #20; `./init.sh` passed 73/73 in the signing worktree. Guide-clock PR #19 is tracked separately.
