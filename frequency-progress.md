@@ -152,3 +152,5 @@
 ### FRQ-07 recorder draft review
 
 - Isolated the existing recorder changes for issue #21. `./init.sh` passed 73/73; macOS, iOS Simulator and tvOS Simulator builds passed, and the Mac bundle contained its launch-agent plist. `RecorderProbe` with the local XC fixture verified durable scheduling, deduplication, overlap rejection, live capture, cancellation and media retrieval. Physical pairing, unattended capture and intended-provider playback remain unverified.
+
+- Recorder backed up in draft PR #23, stacked on the Apple app draft PR #22. Guide clock remains separately reviewable in PR #19.

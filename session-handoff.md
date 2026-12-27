@@ -52,3 +52,7 @@
 - Native build retry: `xcodebuild` Frequency iOS (generic/platform=iOS Simulator) exited 0.
 
 - Confirmed the launch-agent plist is packaged at `Frequency.app/Contents/Library/LaunchAgents/wtf.frequency.recorder.plist`. `./init.sh` passed 73/73; recorder probe and all three native build retries passed. No physical acceptance or new browser run.
+
+- Committed recorder snapshot `c32241f` for issue #21.
+
+- Draft PR #23 opened against `codex/frq-06-apple-uk-design` (PR #22). Snapshot `c32241f` pushed; physical pairing and unattended capture remain open.
