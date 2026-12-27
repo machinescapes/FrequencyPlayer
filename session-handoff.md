@@ -45,3 +45,5 @@
 - Repeated macOS build above passed after preview cleanup.
 - Documentation conflicts in progress and feature list; retain playback evidence and add clock evidence.
 - bash /tmp/epg-native-test.sh passed including GuideProbe (BC, California, live, frozen, 50k/100k).
+- 77040b0 committed scoped Apple EPG fix; git diff --cached --check passed.
+- PR #19 opened against codex/frq-06-apple-uk-design for #18, pending review.
