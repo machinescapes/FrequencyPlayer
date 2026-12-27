@@ -2,79 +2,66 @@
 
 ## Verified Now
 
-- What is currently working: Native Guide scrolls vertically from either column and horizontally from the programme grid only.
-- What verification actually ran: `./init.sh` and `pnpm run check` passed 73/73; iPhone and iPad scroll-axis tests, iPhone programme touch round trip, tvOS remote round trip and macOS build passed. See commands below.
+- What is currently working: PR #25 is open and draft at `a85130f`, with passing Quality checks and previously verified native preview audio and Guide scrolling. No implementation changed here.
+- What verification actually ran: `./init.sh` and `pnpm run check` passed typecheck, lint and 73/73 tests; `git diff --check` and the feature registry draft-state assertion passed.
 
 ## Changed This Session
 
-- Code or behavior added: Shared native vertical scroller for channel rail and programme rows; separate horizontal schedule scroller. Preserved the pinned ruler, virtualization, channel actions and directional focus.
-- Infrastructure or harness changes: Added an XCTest for both vertical hit areas, the horizontal boundary and channel selection; kept draft PR #25 as the review branch.
+- Code or behavior added: None. FRQ-12 draft covers pop-out, preview icons, keyboard/accessibility and full active-feed channel search; issues #26–#29 track implementation.
+- Infrastructure or harness changes: Isolated documentation worktree based on PR #25; the existing recorder checkout was left untouched. No harness changes.
 
 ## Broken Or Unverified
 
-- Known defect: No remaining defect observed in the verified scroll path.
-- Unverified path: Physical device scrolling, macOS mouse/trackpad gestures and live-provider checks have not run. The connected iPad remains on build 3.
-- Risk for the next session: Verify actual mouse and trackpad scrolling on Mac in a hardware review.
+- Known defect: User reports inconsistent keyboard navigation; the plan schedules a full audit before changing input routing.
+- Unverified path: FRQ-12 behavior is not implemented. PR #25 still needs physical keyboard Return, live audio, Mac gestures and TV viewing-distance checks.
+- Risk for the next session: PR #25 is stacked on #23/#22; recheck the merge base and preserve existing Guide scrolling, shared preview preference and single-stream behavior. System PiP keyboard behavior is platform-controlled.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: FRQ-11 native Channels (approved; draft #25).
-- Why it is next: Native review on physical devices remains before merging.
-- What counts as passing: On-device gesture checks for Guide plus the existing preview-playback, keyboard Return and TV readability checks.
-- What must not change during that step: Programme taps, pinned channel rail, Guide clock, saved settings and full-screen playback.
+- Highest-priority unfinished feature: Finish FRQ-11 hardware review on the existing implementation branch; review FRQ-12's draft plan separately.
+- Why it is next: FRQ-12 depends on FRQ-11 and must not enter implementation until the user approves the plan.
+- What counts as passing: Record FRQ-11 on-device review, then satisfy FRQ-12's per-platform audit, keyboard, playback and search verification after approval.
+- What must not change during that step: Existing web PWA, source and favourite data, Guide clock/scrolling and full-screen playback behavior.
 
 ## Commands
 
 - Startup: `./init.sh`
-- Verification: `pnpm run check`; native `xcodebuild` invocations recorded below.
-- Focused debug command: `xcodebuild … -only-testing:Frequency iOS UI Tests/FrequencyUITests/testGuideScrollsVerticallyFromBothColumnsAndOnlyProgrammesScrollTime … test`
+- Verification: `pnpm run check`; `git diff --check`
+- Focused debug command: `gh pr view 25 --json state,isDraft,headRefOid,baseRefName,statusCheckRollup`
 
 ### Session log
+- `./init.sh` exited 0; see `/tmp/frequency-frq12-init.log`.
 
-- `./init.sh` exited 0; see `/tmp/frq11-scroll-init.log`.
+- Created implementation tracking issues #26, #27, #28 and #29.
 
-- Final `pnpm run check` exited 0; see `/tmp/frq11-guide-scroll-check.log`.
+- FRQ-12 registered as `not_started` with `plan_status: draft`; four implementation issues are open.
 
-- `xcodebuild` macOS Guide scroll build exited 0; invocation in `/tmp/frq11-guide-scroll-mac.log`.
+- `pnpm run check` exited 0; see `/tmp/frequency-frq12-check.log`.
 
-- `xcodebuild` tvOS Guide round trip exited 0; invocation in `/tmp/frq11-guide-scroll-tvos.log`.
+- `ea71ef1` committed the FRQ-12 draft plan, registry and planning handoff.
 
-- `xcodebuild` iPhone Guide scroll and round-trip tests exited 65; invocation in `/tmp/frq11-guide-scroll-ios.log`.
+- Opened docs-only draft PR #30, stacked on PR #25; the four implementation issues remain open.
 
-- iPhone scroll-axis test passed; the existing Guide round trip failed when XCTest picked a programme without a tappable hit point after scrolling. Investigating the captured layout and programme selection.
+- PR #30 synchronized with `codex/frq-11-apple-channels`; preserved the branch feature records and both progress histories.
 
-- `xcodebuild` iPad Guide scrolling test exited 0; invocation in `/tmp/frq11-guide-scroll-ipad.log`.
+- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.
 
-- `xcodebuild` iPhone Guide round trip retest exited 65; invocation in `/tmp/frq11-guide-scroll-ios-roundtrip.log`.
+- PR #30 synchronized with `codex/frq-11-apple-channels`; preserved the branch feature records and both progress histories.
 
-- Waiting for a stable programme identifier did not fix XCTest’s hit-point calculation inside nested scrollers. Checking a direct touch at the visible cell center without XCTest’s implicit scroll-to-visible.
+- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.
 
-- `xcodebuild` iPhone Guide direct programme touch round trip exited 0; see `/tmp/frq11-guide-scroll-ios-touch.log`.
+- PR #30 synchronized with `codex/frq-11-apple-channels`; preserved the branch feature records and both progress histories.
 
-- `0b15590` committed shared Guide scrolling and verified gesture coverage.
+- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.
 
-- Updated draft PR #25 with the Guide scrolling fix.
+- PR #30 synchronized with `codex/frq-11-apple-channels`; preserved the branch feature records and both progress histories.
 
-- PR #25 synchronized with `codex/frq-07-mac-recorder`; preserved the branch feature records and both progress histories.
+- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.
 
-- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-25-init.log`.
+- PR #30 synchronized with `codex/frq-11-apple-channels`; preserved the branch feature records and both progress histories.
 
-- PR #25 synchronized with `codex/frq-07-mac-recorder`; preserved the branch feature records and both progress histories.
+- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.
 
-- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-25-init.log`.
+- PR #30 synchronized with `main`; preserved the branch feature records and both progress histories.
 
-- PR #25 synchronized with `codex/frq-07-mac-recorder`; preserved the branch feature records and both progress histories.
-
-- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-25-init.log`.
-
-- PR #25 synchronized with `codex/frq-07-mac-recorder`; preserved the branch feature records and both progress histories.
-
-- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-25-init.log`.
-
-- PR #25 synchronized with `codex/frq-07-mac-recorder`; preserved the branch feature records and both progress histories.
-
-- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-25-init.log`.
-
-- PR #25 synchronized with `main`; preserved the branch feature records and both progress histories.
-
-- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-25-init.log`.
+- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.
