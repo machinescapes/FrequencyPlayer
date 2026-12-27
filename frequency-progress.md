@@ -149,4 +149,12 @@
 
 - FRQ-06 publication: linked Apple prototype issue #20; `./init.sh` passed 73/73 in the signing worktree. Guide-clock PR #19 is tracked separately.
 
-- Prepared the independent FRQ-11 Channels worktree from the published FRQ-06 head. The baseline passed 73/73; no new Channels UI was shipped in PRs #19, #22, or #23.
+### FRQ-07 recorder draft review
+
+- Isolated the existing recorder changes for issue #21. `./init.sh` passed 73/73; macOS, iOS Simulator and tvOS Simulator builds passed, and the Mac bundle contained its launch-agent plist. `RecorderProbe` with the local XC fixture verified durable scheduling, deduplication, overlap rejection, live capture, cancellation and media retrieval. Physical pairing, unattended capture and intended-provider playback remain unverified.
+
+- Recorder backed up in draft PR #23, stacked on the Apple app draft PR #22. Guide clock remains separately reviewable in PR #19.
+
+- Local pre-Channels iPad device build combines recorder PR #23 (`8af816b`) and guide-clock PR #19 (`305a8e2`) on Apple app PR #22. Existing PR branches are untouched.
+
+- Started FRQ-11 on top of the integrated source used for the physical iPad build 2.

@@ -5,6 +5,14 @@ import UniformTypeIdentifiers
 
 @main
 struct FrequencyApp: App {
+    #if os(macOS)
+    init() {
+        if CommandLine.arguments.contains("--recorder-agent") {
+            RecorderAgent.run()
+        }
+    }
+    #endif
+
     var body: some Scene {
         WindowGroup {
             FrequencyRoot()
@@ -35,6 +43,12 @@ private struct FrequencyRoot: View {
     @State private var categoryFilter: ChannelFilter = .all
     @State private var guideFilter: ChannelFilter = .all
     @State private var guideNowNext = false
+    #if !os(tvOS)
+    @State private var showingRecordings = false
+    #endif
+    #if os(iOS)
+    @State private var recorder = RecorderClient()
+    #endif
     @State private var showingSetup = false
     private var providerOnly: Bool {
         #if os(macOS) && DEBUG
@@ -46,6 +60,7 @@ private struct FrequencyRoot: View {
     @State private var needsProvider = false
     @State private var catalogueGeneration = UUID()
     @State private var catalogue: Catalogue?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var clock: GuideTime?
     @State private var failure: String?
     @State private var destination: Destination = initialDestination
@@ -115,6 +130,10 @@ private struct FrequencyRoot: View {
     }
     @State private var selectedChannel: Channel?
     @State private var previewChannel: Channel?
+    private struct PreviewRequest: Equatable {
+        let channel: String?
+        let now: Int64?
+    }
     @State private var previewProgramme: Programme?
     @State private var previewNext: Programme?
     @State private var playback = ChannelPlayback()
@@ -207,6 +226,14 @@ private struct FrequencyRoot: View {
         .animation(animated, value: detail)
         .animation(animated, value: playing)
         .animation(animated, value: previewChannel != nil)
+        #if os(macOS)
+        .sheet(isPresented: $showingRecordings) { RecorderSettings() }
+        #elseif os(iOS)
+        .sheet(isPresented: $showingRecordings) {
+            RecordingsView(client: recorder)
+                .preferredColorScheme(.dark)
+        }
+        #endif
         .sheet(isPresented: $showingSetup) {
             XCSetup(account: account, lineup: lineup, savedChannels: catalogue?.channels ?? [],
                     connect: saveLineup, signOut: signOut, providerOnly: providerOnly)
@@ -265,11 +292,25 @@ private struct FrequencyRoot: View {
             if let catalogue { scrollToChannel = visibleChannels(catalogue).first?.id }
             resumePreview()
         }
-        .task(id: previewChannel?.id) {
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                let current = Date.now
+                if let catalogue, let live = clock?.live {
+                    clock = GuideTime(snapshot: catalogue.snapshot, current: current, live: live)
+                }
+                let seconds = current.timeIntervalSince1970.truncatingRemainder(dividingBy: 60)
+                do { try await Task.sleep(for: .seconds(60 - seconds)) }
+                catch { return }
+            }
+        }
+        .onChange(of: previewChannel?.id) { _, id in
             previewProgramme = nil
             previewNext = nil
+            if id != nil { resumePreview() }
+        }
+        .task(id: PreviewRequest(channel: previewChannel?.id, now: clock?.now)) {
             guard let channel = previewChannel, let clock else { return }
-            resumePreview()
             guard let listings = try? await store.previewListings(for: channel, now: clock.now),
                   !Task.isCancelled else { return }
             previewProgramme = listings.first { $0.start <= clock.now && $0.end > clock.now }
@@ -293,6 +334,28 @@ private struct FrequencyRoot: View {
         #endif
         .task {
             guard catalogue == nil else { return }
+            #if DEBUG && os(iOS) && targetEnvironment(simulator)
+            if CommandLine.arguments.contains("--recorder-trial"),
+               let data = try? Data(contentsOf: URL.documentsDirectory.appendingPathComponent("trial.json")),
+               let link = try? JSONDecoder().decode(RecorderLink.self, from: data) {
+                do {
+                    recorder.link = link
+                    let fixture = try XCAccount(portal: "http://127.0.0.1:44187/agent", username: "demo",
+                                                password: "demo-pass", userAgent: "Frequency Fixture Client/1.0")
+                    let provider = try GuideStore.provider(for: fixture)
+                    let channels = try await XCClient(account: fixture).channels()
+                    try await provider.installProvider(channels: channels, guide: nil)
+                    let local = try await provider.catalogue()
+                    account = fixture
+                    activate(provider, catalogue: local, live: true)
+                    if let channel = local.channels.first(where: { $0.id == "xc:911" }),
+                       let programme = try await XCClient(account: fixture).shortGuide(channelID: channel.id, streamID: 911).first {
+                        detail = Selection(channel: channel, programme: programme)
+                    }
+                } catch { failure = error.localizedDescription }
+                return
+            }
+            #endif
             let review = ProcessInfo.processInfo.arguments.contains("--offline-review")
             let saved = review ? nil : try? XCKeychain.load()
             #if DEBUG
@@ -414,6 +477,15 @@ private struct FrequencyRoot: View {
                 .focused($guideTabFocused)
                 #endif
                 .accessibilityAddTraits(destination == .guide ? .isSelected : [])
+            #if !os(tvOS)
+            Button { showingRecordings = true } label: {
+                Image(systemName: "record.circle")
+                    .accessibilityLabel("Recordings")
+            }
+            .buttonStyle(ControlStyle())
+            .accessibilityIdentifier("nav.recordings")
+            .disabled(orderDraft != nil || savingOrder)
+            #endif
             Button { showingSetup = true } label: {
                 Image(systemName: "person.crop.circle")
                     .accessibilityLabel("Source setup")
@@ -1160,6 +1232,17 @@ private struct FrequencyRoot: View {
                         Text(programme.timeRange)
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(Palette.muted)
+                        #if os(iOS)
+                        if let account, selection.channel.id.hasPrefix("xc:"),
+                           programme.end > Int64(Date.now.timeIntervalSince1970) {
+                            RecordAction(client: recorder, job: Recording(
+                                provider: account.recordingProvider, channel: selection.channel.id,
+                                station: selection.channel.title, title: programme.title,
+                                start: programme.start, end: programme.end
+                            ), open: { showingRecordings = true })
+                            .id(programme.id)
+                        }
+                        #endif
                         if !programme.summary.isEmpty {
                             Text(programme.summary)
                                 .font(.body)

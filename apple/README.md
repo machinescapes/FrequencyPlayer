@@ -1,5 +1,7 @@
 # Frequency for Apple platforms
 
+The Apple guide checks live listings against the device clock every minute and on return to the app. The frozen review guide uses the device’s local time of day on the sample date.
+
 Frequency opens on **Home**. The bundled UK list includes a frozen Freeview guide. Tap a channel once for a muted preview, then tap it again or choose **Open full screen**. On iPad, the preview and action are in the right sidebar. On iPhone, the thumbnail sits on the right of a strip below the channel list. Guide details have the same preview and action. On Apple TV, arrow navigation updates the sidebar and Select opens full screen. With a hardware keyboard, use arrows to move and Escape to go back. Press Space on iPhone or iPad to activate, or Return on Mac. **Now** returns the bundled guide timeline to the review clock.
 
 In full screen, tap the picture or move the pointer to reveal the controls. Use **Pause** and **Play**, or press the Apple TV Play/Pause button. Space toggles playback with a hardware keyboard. Left and Right skip ten seconds within the stream’s seekable range. **Go Live** appears when you’re behind a live feed with a rewind window. It resumes at the live edge. The controls fade after five seconds of playback and stay visible while paused.
@@ -124,3 +126,9 @@ apple/.build/review/GuideProbe apple/Fixture/UK.sqlite apple/.build/review/stres
 ```
 
 To profile the full UI, replace the bundled fixture with a generated stress fixture in a local build, run with the Animation Hitches and Allocations Instruments templates, and scroll through multiple channel screens and time windows. Compare both fixture sizes and repeat the player round-trip. Restore the committed UK fixture for design review.
+
+## Recorder trial on your home network
+
+On Mac, open **Recordings** to enable the recording agent and show a pairing code. On iPhone or iPad, open **Recordings** and pair with the Mac on the same network. In Guide, open a supported provider programme and choose the recording action. The app confirms a schedule only after the Mac acknowledges it. Open **Recordings** to see status, cancel, or play captured material.
+
+This is an opt-in trial for authorised, clear live HLS MPEG-TS streams. Keep the Mac logged in, awake, and connected. Compatibility with the intended provider, physical-device pairing, and unattended capture with the Mac locked are not yet verified.
