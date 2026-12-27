@@ -2,6 +2,11 @@
 
 ## Current Verified State
 
+- 2026-12-06: FRQ-06 replaces separate XC category and channel screens with one expandable checklist. iPhone and iPad simulators verified whole and partial group selection, individual channels, and the Enabled only filter. The iPhone fixture verified saved checkbox states after reopening. Reorder now opens directly in Channels. The iPhone drag and Apple TV remote pickup, movement and drop both passed and saved the order across relaunch. The guide follows the same order and its sparse SQLite window remains bounded. See `docs/screenshots/frq-06/ipad-xc-channel-checklist.png`.
+
+- 2026-12-05: FRQ-06 adds editable XC channel selections, a saved custom order, category filtering, and password-free setup sharing. The linked-folder round-trip passed locally. iPhone and iPad simulator tests verified hardware arrows in Channels and Guide, and iPad verified first-tap preview, second-tap playback, and the right-side **Open full screen** action. Apple TV simulator tests and the Mac build passed. See `docs/screenshots/frq-06/ipad-channel-lineup-preview.png`. Live iCloud Drive propagation and playback on the user's XC feed remain open.
+
+- 2026-12-05: FRQ-06 reached the UK design review gate on `codex/frq-06-apple-uk-design`. The native prototype runs on iOS, tvOS, and macOS with a frozen SQLite guide. The iPhone, iPad, and tvOS UI round-trips passed in Simulator. Mac guide was verified in the running app. The user approved the design. Native UK channel focus and first-tap preview, full-screen playback and return passed on iPhone, iPad and Apple TV simulators. XC sign-in is available, with provider XMLTV, short EPG on selected channels, and local Keychain persistence. A local mock provider verified HTTP sign-in, guide data, and playback. A per-account User-Agent works on the portal, guide, and HLS requests, and unexpected portal responses report the failed stage. The intended provider accepted XC sign-in but its full channel list reached the import size limit. The native app now lists provider categories first and loads only the selected group. Live trace confirmed the intended provider returned 462 categories in 35 KB and the selected group loaded 12 channels in 3.6 KB. That group had no EPG IDs, and its separate XMLTV response was 248 MB. Frequency now skips the full guide for groups without EPG IDs. Provider playback/guide coverage, built-in guide refresh, and physical-device checks remain open. See `docs/apple-uk-design-review.md` for evidence and the pending physical-device performance check.
 - 2026-11-27: FRQ-08 on `feat/frq-08-dependency-upgrade`: remix 3.3.0, pnpm 12.23.0, current eslint/typescript-eslint/@types/node/hls.js/fast-xml-parser/fake-indexeddb; typescript held at ~6.0.3 (typescript-eslint peer ceiling). Node 26 via `.node-version` in all workflows, engines >=26.0.0. No source changes needed. Check 73/73 on Node 24 and 26; app.js -24.6%. Browser golden paths pass on dev and static; pre-existing logo update storm and dev /tv 500 documented in `docs/framework-3-x-assessment.md` and queued as frq-09. Not pushed.
 
 - 2026-11-18: FRQ-05 implemented on `feat/frq-05-tv-feed-management` (issue #13): default IPTV-org UK, Add channels, multiple feed/entry controls, browser verification, grouped stream selection/fallback, custom XMLTV and broader UK EPG, IndexedDB/transfer/offline. Check/build pass with 70 tests. Development and static Chrome desktop/mobile suites pass with 36 screenshots; see `docs/tv-feed-browser-evidence.md`. Optional Free-TV live snapshot check reports upstream drift; default M3U matches upstream. Awaiting PR review/merge; no production deployment claimed.
@@ -68,8 +73,116 @@
 
 - PR #14 recheck: no new comments or Claude-authored review output; both previous Codex threads remain resolved with evidence-linked replies. ./init.sh passes 73/73 and head 524c032 Quality is green. No code changes needed.
 
+### Session 2026-11-19: live feed header investigation
+
+- User reports Sky Sports F1 plays in VLC but fails on the page. Current UK M3U contains 308 entries, 10 EXTVLCOPT user-agent and 5 referrer directives. Frequency currently discards these options.
+- Live manifest GET: default or declared user-agent only returns 403; Referer https://stmify.com/ returns 200 valid HLS (also with frequency.wtf Origin); page-like frequency.wtf referrer returns 403. Referrer requirement confirmed for manifest, not full playback.
+- Browser JS cannot forge an unrelated-site referrer; preserving metadata alone cannot fix this on static hosting. No playback implementation changes. ./init.sh passes typecheck/lint/73 tests; no new browser check.
+
+### Session 2026-12-01: Copilot configuration question
+
+- No implementation changes. ./init.sh passes typecheck/lint/73 tests. GitHub active account is danr-machinescapes rather than required mintsource; user warned. FRQ-05 remains approved/in_progress; prior referrer limitation and PR status require follow-up.
+
+### Session 2026-12-02: production MCP endpoint question
+
+- No application changes. ./init.sh passes typecheck/lint/73 tests. Sibling Unscattered docs/source specify local stdio MCP with UNSCATTERED_URL targeting hosted REST; production /mcp returns 404. GitHub account mismatch reported; no remote mutations.
+- Follow-up: hosted Unscattered MCP implementation found in open PR #197; currently conflicting, not merged. Planned /mcp requires production OAuth configuration and enablement.
+
+### Session 2026-12-05: XC API compatibility question
+
+- No application changes. XC API portal/username/password login is not implemented; Add channels accepts HTTPS extended M3U URLs or local playlists. HTTP feed URLs are rejected; inline playback requires HTTPS HLS. Provider endpoint/CORS/playback not tested.
+- ./init.sh passes typecheck/lint/73 tests. GitHub account matches danr-machinescapes. Existing FRQ-05 remains approved/in_progress; prior PR status not rechecked.
+
+### 2026-12-25 — Feed readiness
+
+- FRQ-05 PR #14 confirmed merged on 2026-11-19. Marked passing with prior browser and CI evidence.
+- FRQ-06 remains active. Earlier sessions verified iPad provider category import, saved selections, reordering, fixture playback and guide queries. Preserve the older iPad cache after the prior fixture preference overwrite.
+- ./init.sh passed 73/73. Mac and iPad builds passed with a playback logger isolation warning. XC sign-in visible on isolated Frequency Feed Trial iPad (/tmp/frequency-feed-start.png). Simulator window unavailable. Launched the Mac build for local setup. New feed format, guide, playback and relaunch check pending.
+
+### 2026-12-26 — FRQ-06 Home
+
+- Home opens first with searchable favourites, saved separately per account and UK list. Categories sort alphabetically with saved channel order inside each. Hold to confirm removal from Home.
+- Mac Home build launched from apple/.build/Home/Build/Products/Debug/Frequency.app alongside the earlier trial window. The older instance declined quit. Mac and tvOS builds passed. iPad simulator passed Home, hardware keyboard and preview/full-screen tests (3/3). Screenshots in docs/screenshots/frq-06/ipad-home-categories.png and ipad-home-empty.png. pnpm run check passed 73/73.
+- New provider playback and listings pending. Verify remote removal on Apple TV and physical-device interaction. Preserve the original iPad cache.
+
+### 2026-12-26 — Mac launch actions and XC feed trial
+
+- Run Mac (pnpm run mac) and Watch Mac (pnpm run mac:watch) built and launched the current checkout. The older FeedTrial required a separate TERM after declining normal quit. A Swift save subsequently replaced the debug process cleanly. Only one local Mac instance was running after the final standalone launch.
+- A blank XC agent now sends Frequency/1.0 on the portal, guide and player. XCProbe verified default and custom values using a local source that enforces the headers on playlists and media too. AVPlayer advanced. Login and playback on the user's service need the account available in the app. The Mac probe reported no saved login. The iPad caches had no XC list. Preserve credentials in Keychain and protect the older simulator data.
+- ./init.sh and pnpm run check 73/73 passed. iOS and tvOS simulator builds passed. Browser smoke screenshot /tmp/freq-ua-watch.png.
+
+### 2026-12-26 — Provider-only Mac development setup
+
+- A local, ignored apple/provider.local.json prefills the Mac Debug account form. It skips the bundled catalogue before login and on return to setup. Home, Channels and Guide use the saved XC list. The optional User-Agent defaults to Frequency/1.0. Account credentials stay in Keychain after saving channels. See apple/README.md.
+- Verified debug file parsing, offline/fixture isolation, Git exclusion and local permissions. The current Mac app launched with pnpm run mac:watch. pnpm run check 73/73 passed, and iOS and tvOS simulator builds passed. No live sign-in, playback or coverage verification yet. The remaining step is password entry in the app and selection of the desired channels.
+
+### 2026-12-26 — Live XC playback diagnosis
+
+- Mac playback logs show failed HLS attempts and TS fallback. The source accepted account, channel and guide requests. One HLS playlist returned HTTP 200 with a linked request returning 777. Direct TS and another channel returned 403. At the time of the account check the provider reported an active account with zero of one connection in use.
+- Later, muted AVPlayer playback advanced on the same test channel with both the saved override (equal to Frequency/1.0) and native AVPlayer default. Frequency’s ChannelPlayback also advanced on the first saved channel. A further sequential preview test observed 10 seconds of progress in 15 seconds and 10 seconds in 12 seconds after a channel switch. HLS only, no player errors during that pair.
+- No User-Agent or account change. Playback failures were intermittent. Testing used the saved source on this Mac with temporary ignored probes and filtered status codes only. No live URLs or credentials recorded. ./init.sh passed 73/73. Physical-device playback and the user’s specific failing channels remain unverified.
+
+### 2026-12-26 — Channels and Guide selections
+
+- FRQ-06 is still in progress. Channels and Guide share All categories, Favourites and the source groups. Guide opens on available saved favourites, or all channels if no saved channels match the source. Filter changes use the saved channel order and original listing ordinals. Home and Channels keep independent filters. The category control remains present for single-category lineups.
+- An isolated iPad passed five UI cases, covering filters, Home, keyboard, preview/full-screen and Guide navigation. A compact iPhone passed the filter flow including Now/Next. Apple TV passed remote navigation from the timeline to the picker and back and the programme detail/player round trip. Rebuilt and launched the Mac app with pnpm run mac:watch. See docs/apple-uk-design-review.md for screenshots.
+- GuideProbe verified sparse programme matching and preserved ordinals, including single-category input. Window queries stayed at 248 listings or fewer for 50k and 100k records. ./init.sh and pnpm run check passed 73/73. Fixture tests did not use the live Mac account. Intended-provider category coverage and physical remotes remain to be checked.
+
+### 2026-12-26 — Favourite order in the Apple guide
+
+- FRQ-06 remains in progress. Channels → Category → Favourites → Reorder opens a draft for two or more favourites. Done saves a local order per source for Channels, Guide and the channels within each Home group. Cancel restores the previous order. Full provider order and programme IDs stay independent.
+- iPhone and iPad simulator tests moved BBC Two before BBC One with BBC News third, cancelled and repeated the drag, saved, opened Guide, checked the listings and relaunched directly into Guide. All categories retained BBC One first. See docs/apple-uk-design-review.md for both screenshots. Apple TV simulator passed remote reorder and Guide navigation. Mac watch rebuilt and launched Frequency.
+- pnpm run check passed 73/73. GuideProbe verified duplicate, new and missing IDs plus sparse listing queries at 50k and 100k records. Physical devices and live provider coverage remain unverified.
+
+- Scheduled recording feasibility reviewed against Apple background limits. Mac helper proposed for authorised streams. ./init.sh passed 73/73 on retry. FRQ-06 transport edits pending review.
+
+### 2026-12-26 — Apple full-screen playback
+
+- FRQ-06 full-screen playback keeps the preview’s AVPlayer item. Play, Pause and Replay follow the player state. Ten-second skips use the seekable range containing the playhead. Go Live uses the live edge while behind. Back, the remote Play/Pause command and keyboard shortcuts are documented in apple/README.md.
+- Local XCProbe verified the paused clock, movement in both directions and live resume in macOS AVPlayer. The iPhone and iPad UI tests passed finite playback, skip, pause, Go Live and Back. See docs/screenshots/frq-06/ipad-full-screen-live.png. Apple TV Simulator passed the remote preview and Guide flows. Native debug app relaunched with pnpm run mac:watch. pnpm run check passed 73/73. Chrome Guide screenshot at /tmp/frq-controls-web.png.
+- Verification uses the local HTTP fixture. The intended provider’s actual live seekable ranges and physical remote behaviour still require verification.
+- Pre-push verification of the full-screen controls on the FRQ-06 branch passed ./init.sh and pnpm run check with 73 tests. Playback implementation commit 4225ea9 and simulator evidence are present.
+
+### Mac debug signing and Keychain
+
+- FRQ-06 Mac launch tasks select an installed Apple Development certificate so builds share a designated signing requirement. `pnpm run mac` relaunched the workspace build. `codesign` verified two builds with different code hashes against the same requirement. `./init.sh` and `pnpm run check` passed 73/73.
+- The first signed launch may ask for access to the existing Keychain item. Approval of that account and the next rebuild still need confirmation from the user. The shared recorder changes were kept outside the FRQ-06 commit.
+
+- FRQ-06 publication: linked Apple prototype issue #20; `./init.sh` passed 73/73 in the signing worktree. Guide-clock PR #19 is tracked separately.
+
+### 2026-12-26 — FRQ-06 guide clock
+
+- Fixed stale native guide time and local sample replay. macOS Debug build, GuideProbe (Vancouver and Los Angeles) and pnpm run check (73 tests) passed. Verify a live provider boundary on device next.
 ### Session 2026-11-27: frq-08 dependency upgrade
 
 - Upgraded in four green commits: tooling, pnpm, Remix 3.3.0, Node 26. No Remix upgrade guide exists for 3.x; package changelogs used.
 - Verified Node 26 with an official v26.13.1 tarball on PATH only (nvm unchanged). Port 44100 is shared with another local app on [::1]; dev checks ran on PORT=44102.
 - Assessment: `updateUrl`/`prefetch` would re-add the frame runtime (+18-20 KB gz) for no behaviour gain; recommended follow-ups are app-side fixes (frq-09).
+
+### Apple stack — PR #22 main alignment
+
+- Merged current `main` into the Apple prototype branch without changing native source. Resolved the registry/progress/handoff overlap without dropping the web upgrade or Apple records. `./init.sh` passed 73/73 on Node 26.15.1 for the merged candidate.
+
+### Apple stack — PR #19 alignment
+
+- Synchronized with its base `codex/frq-06-apple-uk-design`; the native source is unchanged by the merge. `./init.sh` passed typecheck, lint and 73/73 tests.
+- PR #22 review: `XCProbe` verified edited and cleared User-Agent round-trips while preserving channel selection and order; authenticated HLS and guide checks passed. Clock correction remains in #19, verified separately.
+
+### Apple stack — PR #19 alignment
+
+- Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+- #22 second Codex round: short-EPG line-break/tab regression failed before the patch and passed afterward; retained rejection of other controls. Silent-mode playback override remains a product decision.
+
+### Apple stack — PR #19 alignment
+
+- Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+- #22 third review: compact Now/Next now handles Up/Down and keyboard activation. iPhone Simulator XCTest opened the expected BBC Two HD details; screenshot attached in `/tmp/frequency-stack-compact-retry.xcresult`. Broad keyboard audit remains #28.
+
+### Apple stack — PR #19 alignment
+
+- Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+- #22 review: imported/synced setup metadata updates the active category session before save. XCProbe verified password retention and successful authenticated resolution with the imported header rather than the stale one.
+
+### Apple stack — PR #19 alignment
+
+- Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
