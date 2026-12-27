@@ -1,18 +1,33 @@
 # Session Handoff
 
 ## Verified Now
-- On PR #35 at 21f71b0, ./init.sh passed 73/73. pnpm run mac launched the signed worktree build with My Recordings. Mac database has one playable partial entry.
+- Web checks 73/73, Chrome smoke, Apple builds, Mac recording and deletion probe, iPhone simulator schedule, seek and selection trial passed.
 
 ## Changed This Session
-- Drafted FRQ-14 Mac Guide recording and recorder UI. Branch based on #35. No implementation changes.
+- FRQ-14 approved and implemented on #35. Added Mac Guide actions, settings, timeline, authenticated deletion and fixture tests.
 
 ## Broken Or Unverified
-- Original debug product lacks My Recordings. New app process confirmed but window and user media playback unverified. Scheduling currently iOS only.
+- Physical pairing, real provider and Login Items registration unverified. Do not test deletion on real recordings.
 
 ## Next Best Step
-- FRQ-14 is not_started pending approval. Preserve recordings and pairing, verify standalone Mac scheduling with fixtures.
+- Review #36 changes, retain independent Mac playback and verify controls on hardware.
 
 ## Commands
-- ./init.sh and pnpm run mac passed. Check pnpm run check and RecorderProbe during implementation.
-- ./init.sh passed 73/73 on b1d46af. FRQ-14 remains draft pending approval.
-- Added playback timeline and individual/bulk deletion to the pending FRQ-14 plan. No recordings changed.
+- ./init.sh, pnpm run check, pnpm run dev, bash /tmp/fr14probe.sh and bash /tmp/fr14test.sh fr14 142. Fixture port 44187.
+- FRQ-14 approved and in_progress. Based on draft PR #35; preserve user recordings.
+- ./init.sh exited 0
+- xcodebuild -scheme Frequency iOS -sdk iphonesimulator Debug exited 0
+- xcodebuild -scheme Frequency tvOS -sdk appletvsimulator Debug exited 0
+- xcodebuild -scheme Frequency macOS -sdk macosx Debug exited 65
+- Swift type-check timeout in FrequencyRoot. Extracting focused command and settings modifiers.
+- xcodebuild -scheme Frequency macOS -sdk macosx Debug exited 0
+- bash /tmp/fr14probe.sh exited 0
+- pnpm run dev plus node /tmp/myrec-browser.cjs exited 0
+- pnpm run check exited 0
+- iPhone 141 stale active row despite Saved count updating. Replace lazy overlapping group identities with distinct sections.
+- RecorderSettings NSHostingView screenshot /tmp/fr14snapshot exited 1
+- bash /tmp/fr14test.sh fr14 141 exited 65
+- Isolated RecorderSettings snapshot /tmp/fr14snapshot exited 0
+- xcodebuild -scheme Frequency macOS -sdk macosx Debug exited 0
+- bash /tmp/fr14test.sh fr14 142 exited 0
+- bash /tmp/fr14probe.sh exited 0

@@ -31,35 +31,85 @@ struct RecorderSettings: View {
     @State private var busy = false
     @State private var connected = false
 
+    @State private var confirmation: Change?
+    private enum Change: String, Identifiable {
+        case revoke = "Revoke all devices"
+        case disable = "Disable recorder"
+        var id: String { rawValue }
+    }
+
+    private var status: String {
+        if state == .requiresApproval { return "Approval required" }
+        if state != .enabled { return "Off" }
+        return connected ? "Ready" : "Connecting…"
+    }
+
     var body: some View {
-        VStack(spacing: 16) {
-            Text("Mac recorder").font(.title.bold())
-            Text("Keep this Mac awake, signed in and online. Allow idle sleep only after the recording ends. The screen can lock and you can quit Frequency.")
-            if state == .requiresApproval {
-                Button("Allow in Login Items") { SMAppService.openSystemSettingsLoginItems() }
-            }
-            if let link, state == .enabled {
-                Label(connected ? "Ready on \(link.name)" : "Waiting for recorder", systemImage: "desktopcomputer")
-                if showingCode, let code = qr(link) {
-                    Image(nsImage: code).interpolation(.none).resizable().frame(width: 220, height: 220)
-                    Text("Scan in Frequency → Recorder settings on your iPhone or iPad. Anyone with this code can control recordings.")
+        VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                Image(systemName: "record.circle").font(.system(size: 28)).foregroundStyle(Palette.accent)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Recorder settings").font(.title2.bold())
+                    Text("This Mac").foregroundStyle(Palette.muted)
                 }
-                Button(showingCode ? "Hide pairing code" : "Pair iPhone or iPad") { showingCode.toggle() }
-                    .disabled(!connected)
-                Button("Revoke all devices", role: .destructive) { update(enable: true, rotate: true) }
-                Button("Disable recorder", role: .destructive) { update(enable: false) }
-                Button("Show saved files") { NSWorkspace.shared.open(RecorderAgent.folder) }
-            } else if state != .requiresApproval {
-                Text("Record one programme at a time from an authorised live HLS source. Sign in and select the same channel here and on iOS. Enabling installs a background item at login.")
-                Button("Enable recording") { update(enable: true) }
+                Spacer()
+                Label(status, systemImage: connected ? "checkmark.circle.fill" : "circle")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(connected ? Palette.accent : Palette.muted)
+            }.padding(22)
+            Divider()
+            Form {
+                Section("Recording") {
+                    if state == .requiresApproval {
+                        Button("Allow in Login Items") { SMAppService.openSystemSettingsLoginItems() }
+                    } else if state != .enabled {
+                        Button("Enable recording") { update(enable: true) }.buttonStyle(ControlStyle(primary: true))
+                    }
+                    Text("Record one programme at a time from Guide. Keep this Mac awake, signed in and online. The screen can lock and Frequency can quit.")
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if state != .enabled {
+                        Text("Enabling recording adds a background login item.").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Button { NSWorkspace.shared.open(RecorderAgent.folder) } label: {
+                        Label("Show recordings in Finder", systemImage: "folder")
+                    }.disabled(!FileManager.default.fileExists(atPath: RecorderAgent.folder.path))
+                }
+                if let link, state == .enabled {
+                    Section("Paired devices") {
+                        Button(showingCode ? "Hide pairing code" : "Pair iPhone or iPad") { showingCode.toggle() }
+                            .disabled(!connected)
+                        if showingCode, let code = qr(link) {
+                            HStack(spacing: 16) {
+                                Image(nsImage: code).interpolation(.none).resizable().frame(width: 180, height: 180)
+                                Text("Scan in Recorder settings on your device. Keep this code private. It grants access to play and delete recordings.")
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }.padding(.vertical, 6)
+                        }
+                        Button("Revoke all devices…", role: .destructive) { confirmation = .revoke }
+                    }
+                    Section {
+                        Button("Disable recorder…", role: .destructive) { confirmation = .disable }
+                    }
+                }
+                if let message { Text(message).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
             }
-            if let message { Text(message).foregroundStyle(.orange) }
-            Button("Done") { dismiss() }
+            .formStyle(.grouped)
+            Divider()
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }.padding(16)
         }
         .disabled(busy)
-        .multilineTextAlignment(.center)
-        .padding(26)
-        .frame(width: 440)
+        .frame(width: 510, height: state == .enabled ? (showingCode ? 660 : 540) : 420)
+        .background(Palette.background)
+        .alert(item: $confirmation) { action in
+            Alert(title: Text(action.rawValue + "?"),
+                  message: Text("This disconnects all paired devices and may interrupt active recordings. Saved videos stay on this Mac."),
+                  primaryButton: .destructive(Text(action.rawValue)) {
+                      update(enable: action == .revoke, rotate: action == .revoke)
+                  }, secondaryButton: .cancel())
+        }
         .task(id: link) {
             while !Task.isCancelled {
                 state = RecorderAgent.service.status
@@ -82,7 +132,7 @@ struct RecorderSettings: View {
                 if state == .enabled {
                     try await RecorderAgent.service.unregister()
                 }
-                link = enable ? RecorderLink.create() : nil
+                link = enable ? (rotate ? RecorderLink.create() : (link ?? RecorderLink.create())) : nil
                 try RecorderLink.save(link)
                 if enable { try RecorderAgent.service.register() }
                 if rotate { message = "Previous pairing revoked. Pair each device again." }

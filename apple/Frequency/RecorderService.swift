@@ -69,6 +69,42 @@ final class RecordingStore {
         return RecorderReply(data: data)
     }
 
+    // Stage on the same volume. The remaining SQLite row determines whether a
+    // restart restores the folder or finishes a previously committed deletion.
+    func recoverDeletions(remaining: Set<String>) throws {
+        let files = FileManager.default
+        let prefix = ".deleting-"
+        for name in try files.contentsOfDirectory(atPath: directory.path) where name.hasPrefix(prefix) {
+            let id = String(name.dropFirst(prefix.count))
+            guard id.range(of: #"^[a-f0-9]{64}-xc:[0-9]+-[0-9]+$"#, options: .regularExpression) != nil else { continue }
+            let staged = directory.appendingPathComponent(name)
+            if remaining.contains(id) {
+                let original = directory.appendingPathComponent(id)
+                if !files.fileExists(atPath: original.path) { try files.moveItem(at: staged, to: original) }
+            } else {
+                try? files.removeItem(at: staged)
+            }
+        }
+    }
+
+    func delete(_ job: Recording) throws {
+        guard job.playable, !job.id.contains("/"), !job.id.contains("\0") else { throw RecorderIssue.unavailable }
+        let files = FileManager.default
+        let original = directory.appendingPathComponent(job.id)
+        let staged = directory.appendingPathComponent(".deleting-" + job.id)
+        let hasFiles = files.fileExists(atPath: original.path)
+        if hasFiles { try files.moveItem(at: original, to: staged) }
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_prepare_v2(db, "DELETE FROM jobs WHERE id=?", -1, &statement, nil) == SQLITE_OK,
+              sqlite3_bind_text(statement, 1, job.id, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self)) == SQLITE_OK,
+              sqlite3_step(statement) == SQLITE_DONE, sqlite3_changes(db) == 1 else {
+            if hasFiles { try files.moveItem(at: staged, to: original) }
+            throw storageError
+        }
+        if hasFiles { try? files.removeItem(at: staged) }
+    }
+
     func save(_ job: Recording) throws {
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }
@@ -105,6 +141,7 @@ actor RecorderService {
     init(directory: URL, resolve: @escaping Resolve = RecorderService.provider) throws {
         store = try RecordingStore(directory: directory)
         jobs = Dictionary(uniqueKeysWithValues: try store.load().map { ($0.id, $0) })
+        try store.recoverDeletions(remaining: Set(jobs.keys))
         self.resolve = resolve
     }
 
@@ -115,6 +152,7 @@ actor RecorderService {
 
     func handle(_ request: RecorderRequest) async -> RecorderReply {
         do {
+            var failed: [String] = []
             switch request {
             case .list: break
             case .schedule(let input):
@@ -141,11 +179,22 @@ actor RecorderService {
                 job.status = .cancelled
                 try save(job)
                 if current == id { task?.cancel() }
+            case .delete(let ids):
+                for id in Set(ids) {
+                    guard let job = jobs[id], job.playable, current != id else {
+                        failed.append(id)
+                        continue
+                    }
+                    do {
+                        try store.delete(job)
+                        jobs.removeValue(forKey: id)
+                    } catch { failed.append(id) }
+                }
             case .media(let id, let file):
                 guard let job = jobs[id] else { throw RecorderIssue.unavailable }
                 return try RecordingStore.media(job, file: file, directory: store.directory)
             }
-            return RecorderReply(jobs: jobs.values.sorted { $0.start > $1.start })
+            return RecorderReply(jobs: jobs.values.sorted { $0.start > $1.start }, supportsDelete: true, failedIDs: failed)
         } catch {
             return RecorderReply(error: (error as? RecorderIssue)?.message ?? "Check the provider and saved channels on the Mac.")
         }

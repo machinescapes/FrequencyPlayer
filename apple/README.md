@@ -137,8 +137,13 @@ To profile the full UI, replace the bundled fixture with a generated stress fixt
 
 ## Recorder trial on your home network
 
-On Mac, open **My Recordings → Recorder settings** to enable the recording agent and show a pairing code. On iPhone or iPad, open **Recorder settings** (the record icon) and pair with the Mac on the same network. In Guide, open a supported provider programme and choose the recording action. The app confirms a schedule only after the Mac acknowledges it. Open **My Recordings** beside Guide to play saved programmes, cancel active jobs or check recording history. On narrow screens look for the stacked play icon.
+On Mac, choose **My Recordings** beside Guide or press **⌘3**. Open **Recorder settings** and enable recording. Allow the background item in Login Items if prompted. You can also start setup directly from a programme in Guide.
 
-The Mac can play saved files with the agent disabled. Paired devices need the Mac online for playback. If it disconnects, the last list stays visible until you reconnect or unpair. Partial and cancelled recordings with saved segments remain playable. Back returns to the library.
+- **Record on Mac.** Choose an upcoming programme in Guide and click **Record**. For a programme already airing, choose **Record from now**. Check the channel and times, then confirm. The recorder starts up to two minutes early and ends two minutes late. Scheduled means the Mac has saved the job.
+- **Pair an iPhone or iPad (optional).** Choose **Pair iPhone or iPad** on Mac. On the same network, open the record icon on your device and scan the code. A paired device can play, schedule, cancel and permanently delete recordings. Keep the code private.
+- **Watch.** Choose **Play** in My Recordings. Click or drag the timeline to seek, or skip ten seconds using the arrows. Seeking preserves pause. The timeline reflects the captured video, including partial clips. Back returns to the library.
+- **Delete.** Use the trash button on one video, or choose **Select**, mark recordings individually or choose **Select All**, and confirm **Delete Selected**. This deletes the files on the Mac for all devices. Scheduled and active jobs have separate cancellation controls.
+
+Local playback works with the recorder off. Scheduling, cancellation and deletion require a running helper. Update the Mac recorder if deletion is missing on paired devices. Paired playback needs the Mac online. If it disconnects, the current list stays visible until you reconnect or unpair.
 
 This is an opt-in trial for authorised, clear live HLS MPEG-TS streams. Keep the Mac logged in, awake, and connected. Compatibility with the intended provider, physical-device pairing, and unattended capture with the Mac locked are not yet verified.

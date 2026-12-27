@@ -344,16 +344,18 @@
     },
     {
       "id": "frq-14-mac-guide-recording",
+      "github_issue": 36,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/36",
       "title": "Record from Mac Guide and simplify recorder controls",
-      "status": "not_started",
+      "status": "in_progress",
       "type": "feature",
-      "plan_status": "draft",
+      "plan_status": "approved",
       "plan": "docs/plans/frq-14-mac-guide-recording.md",
       "summary": "Schedule on Mac without a phone, refine recorder settings, seek through recordings and delete individual or selected recordings.",
       "summary_of_intent": "User also requested playback navigation, individual deletion and Select All. User: 'the mac app should be able to record a well. that record menu needs tidying up. it looks amateur. make it look professional. i can't see my recordings on the mac app'",
       "scope": ["apple/Frequency", "apple/Scripts", "apple/UITests"],
-      "verification": { "check": "not_run", "browser": "not_run" },
-      "next_steps": ["Obtain plan approval before implementation."]
+      "verification": { "check": "73/73 passed", "browser": "Chrome Watch, Listen, All and Guide. See docs/screenshots/frq-14/web.png", "native": "Mac RecorderProbe and iPhone simulator passed. See docs/screenshots/frq-14/recording-timeline.png." },
+      "next_steps": ["Read the approved plan at docs/plans/frq-14-mac-guide-recording.md."]
     }
   ]
 }
