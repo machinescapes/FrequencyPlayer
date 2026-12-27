@@ -8,7 +8,7 @@ The user wants one native Channels screen, square tiles readable from a TV, cate
 - Alphabetical category sections in Favourites and All channels, retaining saved order within each category. Keep the category picker, per-tile actions, Add favourites, and the flat reorder editor. Show all channels at the end of Favourites and its empty state selects All channels and returns to the start.
 - Full square tiles with a prominent, high-contrast multiline name, logo above, favourite star at the edge, and accessible full name and favourite status. Category headings replace repetitive tile metadata.
 
-- Autoplay on channel focus or first tap. The Channels preview audio starts on and remembers the device’s choice; the toggle changes the current preview in place. Guide and full-screen audio are independent.
+- Autoplay on channel focus or first tap. Channels and Guide share one preview audio setting, on by default and remembered on the device. Both provide the same toggle, which changes the current preview in place. Full-screen audio is independent.
 
 ## Implementation Steps
 1. Remove the Home destination and focus stop. Choose the default after loading the source and its favourites; keep Guide selection and ordering independent.

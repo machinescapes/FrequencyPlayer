@@ -299,6 +299,23 @@ final class FrequencyUITests: XCTestCase {
         app.launch()
         showPreview()
         XCTAssertEqual(audio.value as? String, "Off")
+        app.buttons["nav.guide"].tap()
+        XCTAssertTrue(app.buttons["Now"].waitForExistence(timeout: 5))
+        app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
+        let guideAudio = app.buttons["details.previewAudio"]
+        XCTAssertTrue(guideAudio.waitForExistence(timeout: 5))
+        XCTAssertEqual(guideAudio.value as? String, "Off")
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertEqual(guideAudio.value as? String, "On")
+        XCTAssertFalse(app.buttons["player.back"].exists)
+        capture("guide-preview-audio-on")
+        app.buttons["details.close"].tap()
+        app.buttons["nav.channels"].tap()
+        XCTAssertTrue(audio.waitForExistence(timeout: 5))
+        XCTAssertEqual(audio.value as? String, "On")
     }
 
     @MainActor
@@ -694,6 +711,15 @@ final class FrequencyUITests: XCTestCase {
         capture("details")
         #if os(tvOS)
         if !player.hasFocus { remote.press(.down) }
+        let audio = app.buttons["details.previewAudio"]
+        let previousAudio = audio.value as? String
+        XCTAssertNotNil(previousAudio)
+        remote.press(.right)
+        XCTAssertTrue(audio.hasFocus)
+        remote.press(.select)
+        XCTAssertEqual(audio.value as? String, previousAudio == "On" ? "Off" : "On")
+        remote.press(.left)
+        XCTAssertTrue(player.hasFocus)
         remote.press(.select)
         #else
         player.clickOrTap()

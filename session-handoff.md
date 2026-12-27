@@ -2,43 +2,53 @@
 
 ## Verified Now
 
-- What is currently working: Frequency 0.1 (build 3), built from `08a00dc`, installed over build 2 and launched on the connected 11-inch iPad Pro.
-- What verification actually ran: Startup passed 73/73. Device build and signature checks passed; `devicectl` confirmed build 3 and launch. Prior simulator and local playback verification is recorded in `frequency-progress.md`.
+- What is currently working: Channels and Guide use the same default-on preview audio preference. Full-screen audio is independent. Frequency 0.1 build 3 remains installed on the connected iPad from before the shared Guide control.
+- What verification actually ran: `./init.sh` and `pnpm run check` passed (73/73); macOS build and focused native simulator checks are recorded below. Existing XC/HLS playback and device installation evidence is in `frequency-progress.md`.
 
 ## Changed This Session
 
-- Code or behavior added: None; installed the existing FRQ-11 Channels redesign, including preview autoplay and audio.
-- Infrastructure or harness changes: Signed Debug device build using the existing bundle ID. No PR, remote branch, or unrelated worktree was changed.
+- Code or behavior added: Shared the Channels preview audio control and preference with Guide; added keyboard navigation and simulator assertions for both previews.
+- Infrastructure or harness changes: Linked issue #24. Publish a draft stacked on recorder PR #23; the branch also contains the guide-clock PR #19 changes from the iPad integration stack. Neither dependency branch is modified.
 
 ## Broken Or Unverified
 
-- Known defect: No installation defect observed.
-- Unverified path: Live provider playback, physical keyboard Return, audio output on the iPad, and TV viewing-distance readability still need hardware checks. Successful launch is not a playback test.
-- Risk for the next session: Use an in-place install with the existing signing team and bundle ID to keep local settings.
+- Known defect: None in the shared preference path. Native UI work remains in review.
+- Unverified path: The shared Guide toggle is not on iPad build 3. Physical keyboard Return, live-provider playback/audio, and TV viewing-distance readability are pending.
+- Risk for the next session: Preserve the existing bundle ID and signing team when installing an updated build; keep full-screen sound independent from preview mute.
 
 ## Next Best Step
 
 - Highest-priority unfinished feature: FRQ-11 native Channels (approved and in progress).
-- Why it is next: Build 3 is on the connected iPad and ready for hardware review.
-- What counts as passing: Preview retunes with arrows, starts audible by default, and the mute setting persists without affecting full screen. Verify hardware Return and TV readability separately.
-- What must not change during that step: Saved provider settings, favourites, and independent Guide and full-screen playback.
+- Why it is next: The redesign and shared preference need hardware review before merge.
+- What counts as passing: Focus retunes preview streams, the shared sound setting persists, and hardware Return opens full screen once.
+- What must not change during that step: Saved provider settings, favourites, and full-screen playback.
 
 ## Commands
 
 - Startup: `./init.sh`
-- Verification: `xcodebuild` signed Debug device build, `codesign --verify --deep --strict`, and `xcrun devicectl device install app`, `device info apps`, `device process launch`.
-- Focused debug command: `xcrun devicectl list devices`
+- Verification: `pnpm run check`; Apple simulator and macOS `xcodebuild` commands are in the logs below.
+- Focused debug command: `xcrun devicectl list devices` for the physical iPad.
 
-### Deployment log
+### Session log
 
-- `./init.sh` exited 0; see `/tmp/frq11-ipad-init.log`.
+- `./init.sh` exited 0; log `/tmp/frq11-pr-init.log`.
 
-- Signed `xcodebuild` for Frequency iOS (Debug, physical iPad, automatic signing, build 3) exited 0; full invocation in `/tmp/frq11-ipad-build3/build.log`.
+- Opened tracking issue https://github.com/machinescapes/FrequencyPlayer/issues/24.
 
-- `codesign --verify --deep --strict` and bundle ID/build number checks exited 0.
+- Final `pnpm run check` exited 0; log `/tmp/frq11-pr-check.log`.
 
-- `xcrun devicectl device install app` for build 3 exited 0; see `/tmp/frq11-ipad-build3/install.log`.
+- `xcodebuild` macOS shared preview build exited 0; see `/tmp/frq11-shared-preview-mac.log`.
 
-- `xcrun devicectl device info apps` exited 0; see `/tmp/frq11-ipad-build3/apps.log`.
+- `xcodebuild` Apple TV Guide round trip exited 0; see `/tmp/frq11-shared-preview-tvos.log`.
 
-- `xcrun devicectl device process launch --terminate-existing` exited 0; see `/tmp/frq11-ipad-build3/launch.log`.
+- `xcodebuild` shared preview iPhone XCTest exited 65; see `/tmp/frq11-shared-preview-ios.log`.
+
+- `xcodebuild` Apple TV Guide round trip with Right/Select audio toggle exited 0; see `/tmp/frq11-shared-preview-tvos-remote.log`.
+
+- Initial shared-preview iPhone XCTest hit two matching identifiers during the Guide transition (one disabled). Assigning the Guide button its own identifier and rerunning.
+
+- `pnpm run check` after the Guide follow-up exited 0; see `/tmp/frq11-pr-final-check.log`.
+
+- `xcodebuild` final Apple TV Guide round trip with audio toggle exited 0; see `/tmp/frq11-shared-preview-tvos-final.log`.
+
+- `xcodebuild` final shared preview iPhone XCTest exited 0; see `/tmp/frq11-shared-preview-ios-final.log`.

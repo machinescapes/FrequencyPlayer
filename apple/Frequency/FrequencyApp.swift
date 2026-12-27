@@ -171,6 +171,7 @@ private struct FrequencyRoot: View {
     @FocusState private var guideTabFocused: Bool
     @FocusState private var channelsTabFocused: Bool
     @FocusState private var detailPlayFocused: Bool
+    @State private var guidePreviewAudioFocused = false
 
     private var animated: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.22) }
 
@@ -270,6 +271,7 @@ private struct FrequencyRoot: View {
         .onDisappear { playback.stop() }
         .onChange(of: playing) { _, selection in
             if let selection {
+                guidePreviewAudioFocused = false
                 playback.tune(selection.channel, store: store, preview: false)
             } else {
                 resumePreview()
@@ -284,6 +286,7 @@ private struct FrequencyRoot: View {
             resumePreview()
         }
         .onChange(of: detail?.channel.id) { _, _ in
+            guidePreviewAudioFocused = false
             if destination == .guide { resumePreview() }
         }
         .onChange(of: guideFilter) { _, filter in
@@ -330,9 +333,7 @@ private struct FrequencyRoot: View {
             if destination == .channels { resumePreview() }
         }
         .onChange(of: previewAudioEnabled) { _, enabled in
-            if destination == .channels && playing == nil {
-                playback.setPreviewAudioEnabled(enabled)
-            }
+            if playing == nil { playback.setPreviewAudioEnabled(enabled) }
         }
         .onChange(of: previewSuspended) { _, _ in resumePreview() }
         .task(id: PreviewRequest(channel: previewChannel?.id, now: clock?.now)) {
@@ -651,7 +652,7 @@ private struct FrequencyRoot: View {
         let channel = destination == .guide ? detail?.channel : previewChannel
         if let channel {
             playback.tune(channel, store: store, preview: true,
-                          previewAudioEnabled: destination == .channels && previewAudioEnabled)
+                          previewAudioEnabled: previewAudioEnabled)
         } else {
             playback.stop()
         }
@@ -707,10 +708,17 @@ private struct FrequencyRoot: View {
             }
             return true
         }
-        if detail != nil {
-            if key == .escape { detail = nil; return true }
-            if key == .activate, let detail { playing = detail; return true }
-            return false
+        if let detail {
+            switch key {
+            case .escape: self.detail = nil
+            case .right: guidePreviewAudioFocused = true
+            case .left: guidePreviewAudioFocused = false
+            case .activate:
+                if guidePreviewAudioFocused { previewAudioEnabled.toggle() }
+                else { playing = detail }
+            default: return false
+            }
+            return true
         }
         if keyboardTarget == .guide && destination == .guide {
             if key == .escape { keyboardTarget = .guideTab }
@@ -897,6 +905,23 @@ private struct FrequencyRoot: View {
         }
     }
 
+    private func previewAudioButton(compact: Bool, keyboardFocus: Bool, id: String = "preview.audio") -> some View {
+        Button {
+            previewAudioEnabled.toggle()
+        } label: {
+            let icon = previewAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill"
+            if compact {
+                Image(systemName: icon)
+            } else {
+                Label("Preview audio", systemImage: icon)
+            }
+        }
+        .buttonStyle(ControlStyle(selected: previewAudioEnabled, keyboardFocus: keyboardFocus))
+        .accessibilityLabel("Preview audio")
+        .accessibilityValue(previewAudioEnabled ? "On" : "Off")
+        .accessibilityIdentifier(id)
+    }
+
     private func previewSidebar(_ channel: Channel, compact: Bool) -> some View {
         let picture = ChannelPicture(playback: playback, channel: channel)
             .aspectRatio(16 / 9, contentMode: .fit)
@@ -909,20 +934,7 @@ private struct FrequencyRoot: View {
         }
         .buttonStyle(ControlStyle())
         .accessibilityIdentifier("preview.watch")
-        let audio = Button {
-            previewAudioEnabled.toggle()
-        } label: {
-            let icon = previewAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill"
-            if compact {
-                Image(systemName: icon)
-            } else {
-                Label("Preview audio", systemImage: icon)
-            }
-        }
-        .buttonStyle(ControlStyle(selected: previewAudioEnabled, keyboardFocus: keyboardInUse && keyboardTarget == .previewAudio))
-        .accessibilityLabel("Preview audio")
-        .accessibilityValue(previewAudioEnabled ? "On" : "Off")
-        .accessibilityIdentifier("preview.audio")
+        let audio = previewAudioButton(compact: compact, keyboardFocus: keyboardInUse && keyboardTarget == .previewAudio)
 
         let info = VStack(alignment: .leading, spacing: 6) {
             Text(channel.title)
@@ -1373,17 +1385,20 @@ private struct FrequencyRoot: View {
                         .aspectRatio(16 / 9, contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         .accessibilityIdentifier("details.thumbnail")
-                    Button {
-                        playing = selection
-                    } label: {
-                        Label("Open full screen", systemImage: "arrow.up.left.and.arrow.down.right")
-                    }
-                    .buttonStyle(ControlStyle(primary: true))
-                    .accessibilityIdentifier("details.player")
-                    .focused($detailPlayFocused)
+                    HStack(spacing: 8) {
+                        Button {
+                            playing = selection
+                        } label: {
+                            Label("Open full screen", systemImage: "arrow.up.left.and.arrow.down.right")
+                        }
+                        .buttonStyle(ControlStyle(primary: true, keyboardFocus: keyboardInUse && !guidePreviewAudioFocused))
+                        .accessibilityIdentifier("details.player")
+                        .focused($detailPlayFocused)
                     #if os(tvOS)
-                    .onAppear { detailPlayFocused = true }
+                        .onAppear { detailPlayFocused = true }
                     #endif
+                        previewAudioButton(compact: true, keyboardFocus: keyboardInUse && guidePreviewAudioFocused, id: "details.previewAudio")
+                    }
                     Text(selection.programme?.title ?? selection.channel.title)
                         .font(.title.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
