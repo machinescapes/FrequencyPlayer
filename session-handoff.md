@@ -50,3 +50,7 @@
 - Waiting for a stable programme identifier did not fix XCTest’s hit-point calculation inside nested scrollers. Checking a direct touch at the visible cell center without XCTest’s implicit scroll-to-visible.
 
 - `xcodebuild` iPhone Guide direct programme touch round trip exited 0; see `/tmp/frq11-guide-scroll-ios-touch.log`.
+
+- `0b15590` committed shared Guide scrolling and verified gesture coverage.
+
+- Updated draft PR #25 with the Guide scrolling fix.
