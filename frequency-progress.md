@@ -114,3 +114,9 @@
 
 - A local, ignored apple/provider.local.json prefills the Mac Debug account form. It skips the bundled catalogue before login and on return to setup. Home, Channels and Guide use the saved XC list. The optional User-Agent defaults to Frequency/1.0. Account credentials stay in Keychain after saving channels. See apple/README.md.
 - Verified debug file parsing, offline/fixture isolation, Git exclusion and local permissions. The current Mac app launched with pnpm run mac:watch. pnpm run check 73/73 passed, and iOS and tvOS simulator builds passed. No live sign-in, playback or coverage verification yet. The remaining step is password entry in the app and selection of the desired channels.
+
+### 2026-12-26 — Live XC playback diagnosis
+
+- Mac playback logs show failed HLS attempts and TS fallback. The source accepted account, channel and guide requests. One HLS playlist returned HTTP 200 with a linked request returning 777. Direct TS and another channel returned 403. At the time of the account check the provider reported an active account with zero of one connection in use.
+- Later, muted AVPlayer playback advanced on the same test channel with both the saved override (equal to Frequency/1.0) and native AVPlayer default. Frequency’s ChannelPlayback also advanced on the first saved channel. A further sequential preview test observed 10 seconds of progress in 15 seconds and 10 seconds in 12 seconds after a channel switch. HLS only, no player errors during that pair.
+- No User-Agent or account change. Playback failures were intermittent. Testing used the saved source on this Mac with temporary ignored probes and filtered status codes only. No live URLs or credentials recorded. ./init.sh passed 73/73. Physical-device playback and the user’s specific failing channels remain unverified.
