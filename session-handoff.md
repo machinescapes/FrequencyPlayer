@@ -2,55 +2,52 @@
 
 ## Verified Now
 
-- What is currently working: Fixed wide Guide channel-column arrows on #32; signed Mac build opened with --guide, confirmed foreground PID 3083.
-- What verification actually ran: Baseline and final checks passed 73/73. Regression failed before the fix and passed afterward; three iPad simulator UI tests, one tvOS simulator test, Mac build-for-testing and a Mac in-process AppKit key probe passed.
+- What is currently working: Integrated #33 from the former #32 branch with main and fixed the native Mac sidebar keyboard ownership finding in a separate feature worktree.
+- What verification actually ran: Startup and final checks passed 73/73. macOS built for testing, tvOS Simulator built, iPad preview audio and channel arrow tests passed. The final AppKit focus probe passed.
 
 ## Changed This Session
 
-- Code or behavior added: Synchronize row and channel when choosing a channel name; keep arrows on that column while previewing; Right transfers to the same programme row.
-- Infrastructure or harness changes: New shared Mac/iPad XCTest and details.channel accessibility identifier. Native fixture screenshot at docs/screenshots/frq-12/ipad-guide-channel-keyboard.png.
+- Code or behavior added: One SwiftUI focus binding for Mac sidebar controls. Focus releases rail routing before monitor handling; selecting a channel clears sidebar focus.
+- Infrastructure or harness changes: Mac XCTest for keyboard activation and pop-out. Used a temporary offline AppKit fixture for event-level verification without launching a new build into the user’s main app.
 
 ## Broken Or Unverified
 
-- Known defect: The wider #28 audit is not complete. #32 has two open review findings on pop-out restoration and reorder.
-- Unverified path: Physical iPad keyboard, Mac XCTest click path and live-provider playback. Mac harness directly invoked the row action before sending native events.
-- Risk for the next session: Do not replace the running app’s DerivedData or disturb the shared recorder checkout.
+- Known defect: The rest of #28 remains open. The original #33 was merged only into its old parent after that parent landed.
+- Unverified path: Real hardware Tab, Mac XCTest execution and assistive technology. The harness used key-view traversal rather than a physical keyboard.
+- Risk for the next session: Keep the #32 review comments separate and avoid changing Silent mode or live provider preferences.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: Complete #28 keyboard and accessibility verification and address pop-out review comments on #32.
-- Why it is next: This PR targets only the reported Guide channel-column bug; it cannot close #28.
-- What counts as passing: Keyboard, assistive tech and focus restoration covered in all affected contexts, not just the channel column.
-- What must not change during that step: Preserve modal focus, Silent mode and settings; defer inline resize planning until the stack is tested.
+- Highest-priority unfinished feature: Finish the #28 accessibility audit and verify the sidebar with a physical Mac keyboard.
+- Why it is next: This follow-up addresses one review thread, not the entire audit.
+- What counts as passing: Native Tab moves into and out of Guide controls and Space operates only the focused button, including with keyboard navigation enabled.
+- What must not change during that step: Keep the Guide channel column, compact modal and native controls independent. Do not disturb the shared recorder checkout.
 
 ## Commands
 
-- Startup: `./init.sh` with Node 26.
-- Verification: `pnpm run check`; `xcodebuild` for macOS, iPad simulator and tvOS simulator.
-- Focused debug command: Xcode: run FrequencyUITests/testGuideChannelColumnKeepsArrowFocus on a wide iPad simulator or Mac.
+- Startup: `./init.sh` (Node 26).
+- Verification: `pnpm run check`; macOS build-for-testing, tvOS simulator build, iPad focused XCUITests.
+- Focused debug command: Run FrequencyUITests/testGuidePreviewKeyboardActionsStayOnFocusedControl on Mac with keyboard navigation enabled.
 
-### Work log
+### Review log
 
-- `./init.sh` passed 73/73 on branch off #32. Channel click opens sidebar but does not sync focusedRow, and detail takes priority over Guide keys.
-- iOS Simulator xcodebuild test (guide-before: testGuideChannelColumnKeepsArrowFocus) exited 65.
-- iOS Simulator xcodebuild test (guide-red: testGuideChannelColumnKeepsArrowFocus) exited 65.
-- xcodebuild mac mac1 exit 0.
-- xcodebuild tv tv1 exit 0.
-- iOS Simulator xcodebuild test (guide-green: testGuideChannelColumnKeepsArrowFocus testChannelsPreviewAudioPreference testGuideScrollsVerticallyFromBothColumnsAndOnlyProgrammesScrollTime) exited 0.
+- `./init.sh` passed 73/73. #33 merged into the old #32 branch but not main. 256fb0b integrates that merge into the feature branch. Codex thread 5067459948 reports stale rail focus after Tab.
+- macOS Debug build exited 0.
 
-- Temporary Mac harness 1: swiftc file-list argument failed.
+- Local AppKit sidebar event harness exited 4.
+- Mac AppKit sidebar harness 2 exited 4.
+- SwiftUI button focus was unavailable with keyboard navigation disabled. Added explicit Mac focus targets and reran the native key-view probe.
+- Mac AppKit sidebar harness 3 exited 0.
+- Mac AppKit sidebar harness 4 exited 4.
+- AppKit harness 3 verified direct SwiftUI control focus; synthetic Tab from no first responder did not advance in harness 4 with system keyboard navigation disabled. Testing AppKit focus traversal from player.
+- Mac AppKit sidebar harness 5 exited 0.
+- xcodebuild macOS build-for-testing (review) exited 0.
+- xcodebuild tvOS build (review) exited 0.
+- #33 original review: https://github.com/machinescapes/FrequencyPlayer/pull/33#discussion_r5067459948.
 
-- Temporary Mac harness 2: legacy accessibility traversal did not find the SwiftUI row.
+- Final `pnpm run check` exited 0.
+- Mac AppKit sidebar harness 6 exited 4.
+- iOS Simulator xcodebuild test (focus-ipad: testGuideChannelColumnKeepsArrowFocus testChannelsPreviewAudioPreference) exited 0.
+- Mac AppKit sidebar harness 7 exited 0.
 
-- Temporary Mac harness 3: incorrect protocol name in the AX probe.
-
-- `pnpm run check` exited 0 for #28 channel column.
-
-- Temporary Mac harness 4: app-local accessibility traversal could not locate the channel.
-
-- Temporary Mac harness 5 passed: invoked the real row action, posted Down/Up/Right to the AppKit window and observed BBC Two HD → Channel 4 → BBC Two HD → closed.
-
-- Verified Mac signature and relaunched only the #32 preview path with `open -n … --args --guide`; checked process and foreground app.
-
-- Activated only the signed Guide preview via NSRunningApplication; lsappinfo confirmed Frequency PID 3083 frontmost.
-- d8971ad committed rail routing, tests and evidence.
+- Harness 6 could not synthesize Tab traversal with keyboard navigation disabled. Harness 7 used NSWindow.selectNextKeyView and passed rail, audio, arrow and pop-out checks on the final code. Both iPad tests passed.

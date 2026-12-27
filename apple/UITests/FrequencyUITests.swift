@@ -676,6 +676,41 @@ final class FrequencyUITests: XCTestCase {
 
     #if os(macOS)
     @MainActor
+    func testGuidePreviewKeyboardActionsStayOnFocusedControl() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--guide", "--offline-review", "--xc-fixture", "--reset-home-fixture", "--reset-preview-audio-fixture"]
+        app.launch()
+        let row = app.buttons["guide.channel.channel:bbctwo.uk"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.click()
+        let speaker = app.buttons["details.previewAudio"]
+        XCTAssertTrue(speaker.waitForExistence(timeout: 5))
+
+        // Enter programme details from the same channel, then move to the
+        // speaker, the pop-out button, and back without activating the player.
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        XCTAssertTrue(speaker.waitForNonExistence(timeout: 3))
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(speaker.waitForExistence(timeout: 5))
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertEqual(speaker.value as? String, "Off")
+        XCTAssertFalse(app.buttons["player.back"].exists)
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey.leftArrow.rawValue, modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertEqual(speaker.value as? String, "On")
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
+        let window = app.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "Frequency Preview —")).firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 5))
+        XCTAssertEqual(window.title, "Frequency Preview — BBC Two HD")
+        XCTAssertFalse(app.buttons["player.back"].exists)
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(window.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
     func testPreviewPopOutKeepsChannelAndReturnsToOrigin() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--channels", "--offline-review", "--xc-fixture", "--reset-home-fixture", "--reset-preview-audio-fixture"]

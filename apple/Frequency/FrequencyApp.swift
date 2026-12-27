@@ -152,8 +152,6 @@ private struct FrequencyRoot: View {
     #if os(macOS)
     @State private var popOut = PreviewPopOut()
     @FocusState private var channelsPopOutFocused: Bool
-    @FocusState private var guidePopOutFocused: Bool
-    @State private var guidePreviewPopOutFocused = false
     @State private var restoringGuidePopOut = false
     #endif
     @FocusState private var channelFocus: String?
@@ -180,8 +178,11 @@ private struct FrequencyRoot: View {
     @State private var playing: Selection?
     @FocusState private var guideTabFocused: Bool
     @FocusState private var channelsTabFocused: Bool
-    @FocusState private var detailPlayFocused: Bool
+    private enum DetailControl: Hashable { case close, player, audio, popOut }
+    @FocusState private var detailFocus: DetailControl?
+    #if !os(macOS)
     @State private var guidePreviewAudioFocused = false
+    #endif
 
     private var animated: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.22) }
 
@@ -288,9 +289,10 @@ private struct FrequencyRoot: View {
             if let selection {
                 #if os(macOS)
                 popOut.close(restore: false)
-                guidePreviewPopOutFocused = false
-                #endif
+                detailFocus = nil
+                #else
                 guidePreviewAudioFocused = false
+                #endif
                 playback.tune(selection.channel, store: store, preview: false)
             } else {
                 resumePreview()
@@ -306,9 +308,10 @@ private struct FrequencyRoot: View {
         }
         .onChange(of: detail?.channel.id) { _, _ in
             #if os(macOS)
-            if !guidePopOutFocused { guidePreviewPopOutFocused = false }
-            #endif
+            if detail == nil { detailFocus = nil }
+            #else
             guidePreviewAudioFocused = false
+            #endif
             if detail == nil && keyboardTarget == .guideRail { keyboardTarget = .guide }
             if destination == .guide { resumePreview() }
         }
@@ -639,6 +642,9 @@ private struct FrequencyRoot: View {
                       railFocused: wide && keyboardTarget == .guideRail,
                       selectRail: { channel, programme in
                           // A persistent sidebar previews the row; only a modal sheet owns input.
+                          #if os(macOS)
+                          detailFocus = nil
+                          #endif
                           keyboardTarget = wide ? .guideRail : .guide
                           selectedChannel = channel
                           detail = Selection(channel: channel, programme: programme)
@@ -754,7 +760,7 @@ private struct FrequencyRoot: View {
             }
             return true
         }
-        if destination == .guide, keyboardTarget == .guideRail, detail != nil {
+        if destination == .guide, keyboardTarget == .guideRail, detail != nil, detailFocus == nil {
             switch key {
             case .up, .down: guideKey = GuideKeyEvent(key: key)
             case .right, .escape:
@@ -767,21 +773,23 @@ private struct FrequencyRoot: View {
         }
         if let detail {
             #if os(macOS)
-            if guidePreviewPopOutFocused {
-                switch key {
-                case .activate: showPopOut(detail, from: .guide); return true
-                case .left:
-                    guidePreviewPopOutFocused = false
-                    guidePreviewAudioFocused = true
-                    return true
-                default: break
+            // AppKit's key monitor runs before the focused SwiftUI button. Use
+            // the same focus for native Tab, directional keys and activation.
+            switch key {
+            case .escape: self.detail = nil
+            case .right:
+                if detailFocus != .popOut { detailFocus = detailFocus == .audio ? .popOut : .audio }
+            case .left: detailFocus = detailFocus == .popOut ? .audio : .player
+            case .activate:
+                switch detailFocus {
+                case .close: self.detail = nil
+                case .audio: previewAudioEnabled.toggle()
+                case .popOut: showPopOut(detail, from: .guide)
+                case .player, nil: playing = detail
                 }
-            } else if key == .right && guidePreviewAudioFocused {
-                guidePreviewPopOutFocused = true
-                guidePreviewAudioFocused = false
-                return true
+            default: return false
             }
-            #endif
+            #else
             switch key {
             case .escape: self.detail = nil
             case .right: guidePreviewAudioFocused = true
@@ -791,6 +799,7 @@ private struct FrequencyRoot: View {
                 else { playing = detail }
             default: return false
             }
+            #endif
             return true
         }
         if keyboardTarget == .guide && destination == .guide {
@@ -1008,7 +1017,6 @@ private struct FrequencyRoot: View {
         let originalCategory = categoryFilter
         let originalGuideFilter = guideFilter
         let originalGeneration = catalogueGeneration
-        let fromKeyboard = keyboardInUse
         // Resume only if the inline picture has not already tuned this channel.
         if playback.channelID != selection.channel.id { resumePreview() }
         popOut.show(channel: selection.channel, playback: playback, owner: NSApp.keyWindow) {
@@ -1021,8 +1029,7 @@ private struct FrequencyRoot: View {
                 keyboardTarget = .guide
                 selectedChannel = selection.channel
                 detail = selection
-                guidePopOutFocused = true
-                if fromKeyboard { guidePreviewPopOutFocused = true }
+                detailFocus = .popOut
             } else {
                 focusFirstAfterFilter = false
                 categoryFilter = originalCategory
@@ -1038,15 +1045,18 @@ private struct FrequencyRoot: View {
         let guide = origin == .guide
         let detached = popOut.channelID != nil
         let title = detached ? "Show preview window" : "Pop out preview"
-        return Button {
+        let button = Button {
             showPopOut(selection, from: origin)
         } label: {
             Image(systemName: "macwindow.on.rectangle")
         }
-        .buttonStyle(PreviewIconStyle(keyboardFocus: keyboardInUse && (guide ? guidePreviewPopOutFocused : keyboardTarget == .previewPopOut)))
+        .buttonStyle(PreviewIconStyle(keyboardFocus: keyboardInUse && (guide ? detailFocus == .popOut : keyboardTarget == .previewPopOut)))
         .accessibilityLabel(title)
         .accessibilityIdentifier(guide ? "details.popOut" : "preview.popOut")
-        .focused(guide ? $guidePopOutFocused : $channelsPopOutFocused)
+        return Group {
+            if guide { button.focusable().focused($detailFocus, equals: .popOut) }
+            else { button.focused($channelsPopOutFocused) }
+        }
     }
     #endif
 
@@ -1538,11 +1548,11 @@ private struct FrequencyRoot: View {
         moveChannel(channel.id, to: order[destination].id, scroll: true)
     }
 
-    private var guidePopOutHasKeyboardFocus: Bool {
+    private var guidePlayerHighlight: Bool {
         #if os(macOS)
-        guidePreviewPopOutFocused
+        keyboardInUse && keyboardTarget != .guideRail && (detailFocus == nil || detailFocus == .player)
         #else
-        false
+        keyboardInUse && keyboardTarget != .guideRail && !guidePreviewAudioFocused
         #endif
     }
 
@@ -1561,21 +1571,32 @@ private struct FrequencyRoot: View {
                     }
                     .buttonStyle(ControlStyle())
                     .accessibilityIdentifier("details.close")
+                    #if os(macOS)
+                    .focusable()
+                    .focused($detailFocus, equals: .close)
+                    #endif
                 }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 11) {
                     previewPicture(selection.channel, id: "details.thumbnail") {
-                        previewFullScreenButton(keyboardFocus: keyboardInUse && keyboardTarget != .guideRail && !guidePreviewAudioFocused && !guidePopOutHasKeyboardFocus, id: "details.player") {
+                        previewFullScreenButton(keyboardFocus: guidePlayerHighlight, id: "details.player") {
                             playing = selection
                         }
-                        .focused($detailPlayFocused)
-                        #if os(tvOS)
-                        .onAppear { detailPlayFocused = true }
-                        #endif
-                        previewAudioButton(keyboardFocus: keyboardInUse && guidePreviewAudioFocused, id: "details.previewAudio")
                         #if os(macOS)
+                        .focusable()
+                        #endif
+                        .focused($detailFocus, equals: .player)
+                        #if os(tvOS)
+                        .onAppear { detailFocus = .player }
+                        #endif
+                        #if os(macOS)
+                        previewAudioButton(keyboardFocus: keyboardInUse && detailFocus == .audio, id: "details.previewAudio")
+                            .focusable()
+                            .focused($detailFocus, equals: .audio)
                         popOutButton(for: selection, from: .guide)
+                        #else
+                        previewAudioButton(keyboardFocus: keyboardInUse && guidePreviewAudioFocused, id: "details.previewAudio")
                         #endif
                     }
                     Text(selection.programme?.title ?? selection.channel.title)
@@ -1610,6 +1631,11 @@ private struct FrequencyRoot: View {
         }
         .padding(18)
         .background(Palette.surface)
+        #if os(macOS)
+        .onChange(of: detailFocus) { _, control in
+            if control != nil && keyboardTarget == .guideRail { keyboardTarget = .guide }
+        }
+        #endif
     }
 
     private func player(_ selection: Selection, margin: CGFloat) -> some View {
@@ -1617,7 +1643,7 @@ private struct FrequencyRoot: View {
                          backTitle: destination == .guide ? "Back to guide" : "Back to channels") {
             playing = nil
         }
-            .onDisappear { detailPlayFocused = detail != nil }
+            .onDisappear { if detail != nil { detailFocus = .player } }
     }
 }
 
