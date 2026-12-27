@@ -54,3 +54,5 @@
 - `xcodebuild` final shared preview iPhone XCTest exited 0; see `/tmp/frq11-shared-preview-ios-final.log`.
 
 - `433a925` committed Guide and Channels preview parity and test evidence.
+
+- Opened draft PR https://github.com/machinescapes/FrequencyPlayer/pull/25, stacked on recorder PR #23; guide-clock PR #19 remains separate.

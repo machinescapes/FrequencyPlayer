@@ -173,3 +173,5 @@
 - Installed and launched Frequency 0.1 (build 3) on the connected 11-inch iPad Pro from redesign source `08a00dc`. Signed Debug build and signature verification passed; `devicectl` confirmed the installed build and launch. This was an in-place upgrade from build 2; live-provider playback and physical keyboard behavior were not exercised.
 
 - Follow-up for FRQ-11 (issue #24): Guide and Channels now share the default-on preview audio setting and both expose the same speaker control. Full-screen sound stays independent. iPhone Simulator verified keyboard activation in Guide and the shared setting in both directions; Apple TV Simulator verified the Guide toggle with Right/Select plus the full-screen round trip. `pnpm run check` passed 73/73; macOS build passed. See `docs/screenshots/frq-11/iphone-guide-preview-audio.png`. The Guide parity change was not installed on the physical iPad.
+
+- Published as draft PR #25, stacked on recorder PR #23.
