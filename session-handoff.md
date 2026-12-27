@@ -40,3 +40,13 @@
 - Resolved #22 merge conflicts by preserving both feature histories (FRQ-05 verified passing), both progress logs and this handoff.
 
 - Merged #22 candidate `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-pr-stack-22-merged-init.log`.
+
+- `27875ce` committed #22 main alignment.
+
+- Pushed #22 at `27875ce`, requested fresh Codex review; merge previews found downstream docs conflicts on #19 and #23.
+
+- Replied to #22 clock finding with the already-implemented #19 dependency and required landing order; started fixes for exported User-Agent.
+
+- `XCProbe` against local HTTP fixture (including edited and cleared User-Agent exports) exited 0; `/tmp/frequency-stack-xcprobe.log`.
+
+- `pnpm run check` for User-Agent fix exited 0 (73 checks on success).

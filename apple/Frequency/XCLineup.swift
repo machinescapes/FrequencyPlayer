@@ -16,7 +16,7 @@ struct XCLineup: Codable, Equatable {
     let version: Int
     let portal: URL
     let username: String
-    let userAgent: String?
+    private(set) var userAgent: String?
     var groups: [Group] = []
     var order: [Int] = []
     var updatedAt: Date = .now
@@ -30,6 +30,11 @@ struct XCLineup: Codable, Equatable {
 
     func matches(_ account: XCAccount) -> Bool {
         portal == account.portal && username == account.username
+    }
+
+    mutating func updateAccountMetadata(from account: XCAccount) {
+        guard matches(account) else { return }
+        userAgent = account.userAgent
     }
 
     mutating func restoreSelection(from channels: [Channel], categories: [XCChannelCategory], legacyCategoryID: String?) {
