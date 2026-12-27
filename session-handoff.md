@@ -42,3 +42,5 @@
 - Final tvOS `xcodebuild … -scheme 'Frequency tvOS' … -only-testing:Frequency tvOS UI Tests/FrequencyUITests/testChannelPreviewAndFullScreen … test` passed with the added right/up remote focus and Select to mute checks.
 - Final iPhone `xcodebuild … -scheme 'Frequency iOS' … test` passed `testChannelPreviewAndFullScreen` and `testChannelsPreviewAudioPreference` (2/2); `/tmp/frq11-preview-audio-ios-final.log` includes the full invocation.
 - iPad `xcodebuild … -scheme 'Frequency iOS' -destination 'platform=iOS Simulator,id=B68B93E6-EEE9-45BC-BAB7-AF96C2E0485C' … -only-testing:Frequency iOS UI Tests/FrequencyUITests/testChannelsPreviewAudioPreference … test-without-building` passed; full invocation in `/tmp/frq11-preview-audio-ipad.log`.
+
+- `4db4717` committed Channels preview autoplay, audio preference, and verification evidence.
