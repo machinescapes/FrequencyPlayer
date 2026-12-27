@@ -34,7 +34,7 @@ struct FrequencyApp: App {
 }
 
 private enum Destination {
-    case channels, guide
+    case channels, guide, recordings
 }
 
 private struct Selection: Equatable {
@@ -53,8 +53,7 @@ private struct FrequencyRoot: View {
     @State private var guideNowNext = false
     #if !os(tvOS)
     @State private var showingRecordings = false
-    #endif
-    #if os(iOS)
+    @State private var recording: Recording?
     @State private var recorder = RecorderClient()
     #endif
     @State private var showingSetup = false
@@ -137,7 +136,7 @@ private struct FrequencyRoot: View {
 
     private var previewSuspended: Bool {
         #if !os(tvOS)
-        if showingRecordings { return true }
+        if showingRecordings || destination == .recordings { return true }
         #endif
         return scenePhase == .background || showingSetup || addingFavourites || pendingRemoval != nil
     }
@@ -175,7 +174,7 @@ private struct FrequencyRoot: View {
     @State private var keyboardInUse = false
     @State private var guideKey: GuideKeyEvent?
 
-    private enum KeyboardTarget { case channelsTab, guideTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, previewAudio, previewFullScreen, previewPopOut, guide }
+    private enum KeyboardTarget { case channelsTab, guideTab, recordingsTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, previewAudio, previewFullScreen, previewPopOut, guide }
     @State private var detail: Selection?
     @State private var playing: Selection?
     @FocusState private var guideTabFocused: Bool
@@ -191,7 +190,21 @@ private struct FrequencyRoot: View {
             let margin: CGFloat = geometry.size.width < 590 ? 15 : 28
             ZStack {
                 Palette.background.ignoresSafeArea()
-                if let catalogue, let clock {
+                if destination == .recordings {
+                    #if !os(tvOS)
+                    VStack(spacing: 0) {
+                        header(margin: margin)
+                        Divider()
+                        RecordingsView(client: recorder, playing: $recording) { showingRecordings = true }
+                    }
+                    .accessibilityHidden(recording != nil)
+                    .allowsHitTesting(recording == nil)
+                    if let recording, let source = recorder.source(for: recording) {
+                        RecordingPlayer(job: recording, source: source) { self.recording = nil }
+                            .zIndex(3)
+                    }
+                    #endif
+                } else if let catalogue, let clock {
                     VStack(spacing: 0) {
                         header(margin: margin)
                         Rectangle().fill(Palette.border).frame(height: 1)
@@ -243,6 +256,14 @@ private struct FrequencyRoot: View {
                     ProgressView("Loading channels")
                         .tint(Palette.accent)
                 }
+                #if !os(tvOS)
+                if destination != .recordings && (catalogue == nil || clock == nil) {
+                    VStack {
+                        recorderButton(compact: false)
+                        Spacer()
+                    }.padding()
+                }
+                #endif
             }
         }
         .foregroundStyle(Palette.text)
@@ -253,8 +274,15 @@ private struct FrequencyRoot: View {
         #if os(macOS)
         .sheet(isPresented: $showingRecordings) { RecorderSettings() }
         #elseif os(iOS)
+        .onChange(of: recorder.link) { _, link in
+            if link == nil && destination == .recordings {
+                recording = nil
+                destination = .channels
+                keyboardTarget = .channelsTab
+            }
+        }
         .sheet(isPresented: $showingRecordings) {
-            RecordingsView(client: recorder)
+            RecorderPairing(client: recorder)
                 .preferredColorScheme(.dark)
         }
         #endif
@@ -469,7 +497,7 @@ private struct FrequencyRoot: View {
         }
         #if !os(tvOS)
         .background {
-            HardwareKeyboard(active: !showingSetup && !showingRecordings && !addingFavourites && pendingRemoval == nil, handle: handleKeyboard)
+            HardwareKeyboard(active: recording == nil && !showingSetup && !showingRecordings && !addingFavourites && pendingRemoval == nil, handle: handleKeyboard)
                 .frame(width: 1, height: 1)
                 .accessibilityHidden(true)
         }
@@ -485,6 +513,36 @@ private struct FrequencyRoot: View {
         }
         #endif
     }
+
+    #if !os(tvOS)
+    private func openRecorder() {
+        guard recorder.source() != nil else { showingRecordings = true; return }
+        #if os(macOS)
+        popOut.close(restore: false)
+        #endif
+        detail = nil
+        destination = .recordings
+        keyboardTarget = .recordingsTab
+    }
+
+    private func recorderButton(compact: Bool) -> some View {
+        let paired = recorder.source() != nil
+        let title = paired ? "My Recordings" : "Recorder settings"
+        return Button(action: openRecorder) {
+            if compact || !paired {
+                Image(systemName: paired ? "play.rectangle.on.rectangle" : "record.circle")
+            } else {
+                Text(title)
+            }
+        }
+        .buttonStyle(ControlStyle(selected: destination == .recordings,
+                                  keyboardFocus: keyboardInUse && keyboardTarget == .recordingsTab))
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(paired ? "nav.recordings" : "nav.recorderSettings")
+        .accessibilityAddTraits(destination == .recordings ? .isSelected : [])
+        .disabled(orderDraft != nil || savingOrder)
+    }
+    #endif
 
     private func header(margin: CGFloat) -> some View {
         HStack(spacing: 9) {
@@ -522,13 +580,7 @@ private struct FrequencyRoot: View {
                 #endif
                 .accessibilityAddTraits(destination == .guide ? .isSelected : [])
             #if !os(tvOS)
-            Button { showingRecordings = true } label: {
-                Image(systemName: "record.circle")
-                    .accessibilityLabel("Recordings")
-            }
-            .buttonStyle(ControlStyle())
-            .accessibilityIdentifier("nav.recordings")
-            .disabled(orderDraft != nil || savingOrder)
+            recorderButton(compact: margin <= 15)
             #endif
             Button { showingSetup = true } label: {
                 Image(systemName: "person.crop.circle")
@@ -616,8 +668,10 @@ private struct FrequencyRoot: View {
         self.catalogue = live ? catalogue : orderedCatalogue(catalogue, live: false)
         clock = GuideTime(snapshot: catalogue.snapshot, live: live)
         catalogueGeneration = UUID()
-        destination = Self.initialDestination
-        keyboardTarget = destination == .guide ? .guideTab : .channelsTab
+        if destination != .recordings {
+            destination = Self.initialDestination
+            keyboardTarget = destination == .guide ? .guideTab : .channelsTab
+        }
     }
 
     private func browser(catalogue: Catalogue, clock: GuideTime, margin: CGFloat) -> some View {
@@ -851,8 +905,10 @@ private struct FrequencyRoot: View {
         }
         switch (keyboardTarget, key) {
         case (.channelsTab, .right): keyboardTarget = .guideTab; guideTabFocused = true
-        case (.guideTab, .right): keyboardTarget = .sourceTab; sourceTabFocused = true
-        case (.sourceTab, .left): keyboardTarget = .guideTab; guideTabFocused = true
+        case (.guideTab, .right), (.sourceTab, .left): keyboardTarget = .recordingsTab
+        case (.recordingsTab, .activate): openRecorder()
+        case (.recordingsTab, .right): keyboardTarget = .sourceTab; sourceTabFocused = true
+        case (.recordingsTab, .left): keyboardTarget = .guideTab; guideTabFocused = true
         case (.guideTab, .left): keyboardTarget = .channelsTab; channelsTabFocused = true
         case (.channelsTab, .activate): destination = .channels
         case (.guideTab, .activate), (.guideTab, .down):
@@ -1566,7 +1622,7 @@ private struct FrequencyRoot: View {
                                 provider: account.recordingProvider, channel: selection.channel.id,
                                 station: selection.channel.title, title: programme.title,
                                 start: programme.start, end: programme.end
-                            ), open: { showingRecordings = true })
+                            ), open: openRecorder)
                             .id(programme.id)
                         }
                         #endif

@@ -21,3 +21,6 @@ User approved implementation of the proposed single-programme trial with iPhone/
 
 ## Verification
 Run pnpm run check and browser smoke with screenshot, exercise fixture scheduling and playback on iOS, verify interruption and restart. Hardware trial with the screen locked and main application quit requires real devices and an authorised source.
+
+## Approved extension — My Recordings (#34)
+Add a library beside Channels and Guide on Mac and paired iOS devices. Split setup from browsing. List playable, active and historical jobs. Read local SQLite and HLS on Mac without requiring the agent, use paired requests on iOS, and reuse full-screen controls. Verify the Mac store, iOS fixture, offline state, cancellation, playback and browser smoke.

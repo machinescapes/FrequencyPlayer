@@ -56,6 +56,19 @@ struct RecorderProbe {
         precondition(!text.contains("demo") && Set(clips).count == clips.count && clips.count >= 2)
         let media = try await link.request(.media(job.id, clips[0]))
         precondition(media.data?.first == 0x47)
+        let library = RecordingSource.local(root)
+        let savedJobs = try await library.request(.list)
+        guard let local = savedJobs.jobs.first, local.playable else { throw RecorderIssue.unavailable }
+        server.cancel()
+        let source = RecordingSource.local(root, local)
+        let bridge = try PlaybackBridge(source: source, job: local)
+        let url = try await bridge.start()
+        let (playlist, _) = try await URLSession.shared.data(from: url)
+        precondition(playlist == index.data)
+        let (segment, _) = try await URLSession.shared.data(from: url.deletingLastPathComponent().appendingPathComponent(clips[0]))
+        precondition(segment == media.data)
+        withExtendedLifetime(bridge) {}
+        print("Passed local playback bridge with recorder stopped")
         print("Passed sliding live window, cancellation and media retrieval")
     }
 

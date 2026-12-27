@@ -1,26 +1,67 @@
-#if os(iOS)
+#if !os(tvOS)
 import SwiftUI
+#if os(iOS)
 import VisionKit
 import AVFoundation
+#endif
+
+enum RecordingSource: Sendable {
+    case paired(RecorderLink)
+    #if os(macOS)
+    case local(URL, Recording? = nil)
+    #endif
+
+    func request(_ command: RecorderRequest) async throws -> RecorderReply {
+        switch self {
+        case .paired(let link): return try await link.request(command)
+        #if os(macOS)
+        case .local(let folder, let selection):
+            switch command {
+            case .list:
+                return RecorderReply(jobs: try RecordingStore(directory: folder).load().sorted { $0.start > $1.start })
+            case .media(let id, let file):
+                guard let selection, selection.id == id else { throw RecorderIssue.unavailable }
+                return try RecordingStore.media(selection, file: file, directory: folder)
+            case .cancel:
+                guard let link = RecorderLink.saved() else { throw RecorderIssue.unavailable }
+                return try await link.request(command)
+            case .schedule: throw RecorderIssue.unavailable
+            }
+        #endif
+        }
+    }
+}
 
 @MainActor @Observable
 final class RecorderClient {
+    #if os(iOS)
     var link = RecorderLink.saved()
+    #endif
+
+    func source(for job: Recording? = nil) -> RecordingSource? {
+        #if os(macOS)
+        return .local(RecorderAgent.folder, job)
+        #else
+        return link.map(RecordingSource.paired)
+        #endif
+    }
     var jobs: [Recording] = []
     var connected = false
     var busy = false
     var message: String?
 
     func send(_ command: RecorderRequest = .list, pairing: RecorderLink? = nil) async {
-        guard let mac = pairing ?? link, !busy else { return }
+        guard let mac = pairing.map(RecordingSource.paired) ?? source(), !busy else { return }
         busy = true
         defer { busy = false }
         do {
             let response = try await mac.request(command)
-            if pairing != nil {
+            #if os(iOS)
+            if let mac = pairing {
                 try RecorderLink.save(mac)
                 link = mac
             }
+            #endif
             jobs = response.jobs
             connected = true
             message = nil
@@ -35,6 +76,7 @@ final class RecorderClient {
         }
     }
 
+    #if os(iOS)
     func forget() {
         do {
             try RecorderLink.save(nil)
@@ -44,8 +86,10 @@ final class RecorderClient {
             message = nil
         } catch { message = error.localizedDescription }
     }
+    #endif
 }
 
+#if os(iOS)
 struct RecordAction: View {
     let client: RecorderClient
     let job: Recording
@@ -86,11 +130,10 @@ struct RecordAction: View {
     }
 }
 
-struct RecordingsView: View {
+struct RecorderPairing: View {
     let client: RecorderClient
     @Environment(\.dismiss) private var dismiss
     @State private var scanning = false
-    @State private var playing: Recording?
     @State private var issue: String?
 
     var body: some View {
@@ -107,7 +150,7 @@ struct RecordingsView: View {
                             Button("Unpair", role: .destructive) { client.forget() }
                         }.buttonStyle(.borderless).disabled(client.busy)
                     } else {
-                        Text("On your Mac, open Recordings and enable recording. Choose Pair iPhone or iPad and scan the code here.")
+                        Text("On your Mac, open Recorder settings and enable recording. Choose Pair iPhone or iPad and scan the code here.")
                         Button("Connect to Mac") {
                             Task {
                                 guard await AVCaptureDevice.requestAccess(for: .video),
@@ -123,39 +166,10 @@ struct RecordingsView: View {
                         Text(message).font(.footnote).foregroundStyle(.orange)
                     }
                 }
-                if client.link != nil {
-                    Section("Programmes") {
-                        if client.jobs.isEmpty && client.connected {
-                            Text("Choose a programme in Guide and tap Record.")
-                        }
-                        ForEach(client.jobs) { job in
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(job.title).font(.headline)
-                                Text(job.station + " · " + job.time).font(.subheadline)
-                                Text(job.status.rawValue.capitalized).foregroundStyle(Palette.accent)
-                                if let reason = job.reason { Text(reason).font(.footnote) }
-                                if job.active {
-                                    Button("Cancel recording", role: .destructive) {
-                                        Task { await client.send(.cancel(job.id)) }
-                                    }.disabled(client.busy)
-                                } else if job.playable {
-                                    Button("Play recording") { playing = job }
-                                        .accessibilityIdentifier("recording.play")
-                                }
-                            }.padding(.vertical, 4)
-                        }
-                    }
-                }
             }
-            .navigationTitle("Recordings")
+            .navigationTitle("Recorder settings")
             .toolbar { Button("Done") { dismiss() } }
-            .refreshable { await client.send() }
-            .task(id: client.link) {
-                while !Task.isCancelled && client.link != nil {
-                    if playing == nil { await client.send() }
-                    try? await Task.sleep(for: .seconds(5))
-                }
-            }
+            .task { await client.send() }
             .sheet(isPresented: $scanning) {
                 ZStack(alignment: .topTrailing) {
                     PairScanner { link in
@@ -167,9 +181,7 @@ struct RecordingsView: View {
                     Button("Cancel") { scanning = false }.buttonStyle(.borderedProminent).padding()
                 }
             }
-            .fullScreenCover(item: $playing) { job in
-                if let link = client.link { RecordingPlayer(job: job, link: link) }
-            }
+
         }
     }
 }
@@ -203,5 +215,70 @@ private struct PairScanner: UIViewControllerRepresentable {
         return scanner
     }
     func updateUIViewController(_ controller: DataScannerViewController, context: Context) {}
+}
+#endif
+
+struct RecordingsView: View {
+    let client: RecorderClient
+    @Binding var playing: Recording?
+    let settings: () -> Void
+
+    var body: some View {
+        List {
+            Section {
+                #if os(iOS)
+                if let link = client.link {
+                    Label(link.name, systemImage: "desktopcomputer")
+                    if !client.connected {
+                        Text(client.busy ? "Connecting…" : "Offline · Showing last known status")
+                        Button("Reconnect") { Task { await client.send() } }.disabled(client.busy)
+                    }
+                }
+                #endif
+                Button("Recorder settings", action: settings)
+                if let message = client.message { Text(message).foregroundStyle(.orange) }
+                if client.connected && client.jobs.isEmpty {
+                    Text("No recordings yet. Choose a programme in Guide on your paired iPhone or iPad and tap Record.")
+                }
+            }
+            group("My Recordings", client.jobs.filter(\.playable))
+            group("Recording & Scheduled", client.jobs.filter(\.active).reversed())
+            group("Recording History", client.jobs.filter { !$0.active && !$0.playable })
+        }
+        .scrollContentBackground(.hidden)
+        .preferredColorScheme(.dark)
+        .refreshable { await client.send() }
+        .task(id: playing?.id) {
+            guard playing == nil else { return }
+            while !Task.isCancelled {
+                await client.send()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+    }
+
+    @ViewBuilder private func group(_ title: String, _ jobs: [Recording]) -> some View {
+        if !jobs.isEmpty {
+            Section(title) {
+                ForEach(jobs) { job in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(job.title).font(.headline)
+                        Text(job.station + " · " + job.time).font(.subheadline)
+                        Text(job.status.rawValue.capitalized).foregroundStyle(Palette.accent)
+                        if let reason = job.reason { Text(reason).font(.footnote) }
+                        if job.active {
+                            Button("Cancel recording", role: .destructive) {
+                                Task { await client.send(.cancel(job.id)) }
+                            }.disabled(client.busy || !client.connected)
+                        } else if job.playable {
+                            Button("Play recording") { playing = job }
+                                .accessibilityIdentifier("recording.play")
+                                .disabled(!client.connected)
+                        }
+                    }.padding(.vertical, 4)
+                }
+            }
+        }
+    }
 }
 #endif

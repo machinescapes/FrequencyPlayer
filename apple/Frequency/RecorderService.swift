@@ -36,6 +36,16 @@ final class RecordingStore {
         }
     }
 
+    static func media(_ job: Recording, file: String, directory: URL) throws -> RecorderReply {
+        guard job.playable, !job.id.contains("/"),
+              file == "index.m3u8" || RecordingFiles.sourceSequence(in: file) != nil else {
+            throw RecorderIssue.unavailable
+        }
+        let url = directory.appendingPathComponent(job.id).appendingPathComponent(file)
+        guard let data = try? Data(contentsOf: url) else { throw RecorderIssue.unavailable }
+        return RecorderReply(data: data)
+    }
+
     func save(_ job: Recording) throws {
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }
@@ -109,13 +119,8 @@ actor RecorderService {
                 try save(job)
                 if current == id { task?.cancel() }
             case .media(let id, let file):
-                guard let job = jobs[id], job.playable,
-                      file == "index.m3u8" || RecordingFiles.sourceSequence(in: file) != nil else {
-                    throw RecorderIssue.unavailable
-                }
-                let url = store.directory.appendingPathComponent(job.id).appendingPathComponent(file)
-                guard let data = try? Data(contentsOf: url) else { throw RecorderIssue.unavailable }
-                return RecorderReply(data: data)
+                guard let job = jobs[id] else { throw RecorderIssue.unavailable }
+                return try RecordingStore.media(job, file: file, directory: store.directory)
             }
             return RecorderReply(jobs: jobs.values.sorted { $0.start > $1.start })
         } catch {

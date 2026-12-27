@@ -122,7 +122,7 @@ final class ChannelPlayback {
         }
     }
 
-    #if os(iOS)
+    #if !os(tvOS)
     func playRecording(_ channel: Channel, url: URL) {
         stop()
         channelID = channel.id
@@ -220,6 +220,7 @@ struct FullScreenPlayer: View {
     let channel: Channel
     let margin: CGFloat
     let backTitle: String
+    var recording = false
     let close: () -> Void
 
     @State private var visible = true
@@ -329,7 +330,7 @@ struct FullScreenPlayer: View {
                 if let window {
                     skipButton(forward: true, enabled: window.canGoForward)
                 }
-                if window?.canGoLive == true {
+                if !recording && window?.canGoLive == true {
                     Button("Go Live") {
                         reveal()
                         playback.goLive()
