@@ -127,3 +127,6 @@
 - xcodebuild test /tmp/FrequencyFilterLivePhone6.xcresult passed finite playback, seeking, paused live edge and setup after Back. Concurrent recorder work switched the shared checkout. Used an isolated FRQ-06 worktree for this commit and left the running Mac watcher on the shared files.
 - git diff --cached --check passed in the isolated feature checkout.
 - 4225ea9 committed full-screen controls, local HLS verification, UI tests and screenshot evidence.
+- Pre-push ./init.sh passed on 2ecec41 in an isolated FRQ-06 checkout. Full-screen player sources match the shared Mac build. GitHub identity differs from the guide.
+- pnpm run check passed in the isolated checkout immediately before the branch push.
+- git diff --check passed. All 73 tests passed and local source configuration was excluded from the branch.
