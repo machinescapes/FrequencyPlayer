@@ -119,6 +119,16 @@ final class ChannelPlayback {
         }
     }
 
+    #if os(iOS)
+    func playRecording(_ channel: Channel, url: URL) {
+        stop()
+        channelID = channel.id
+        player.isMuted = false
+        sources = [ChannelStream(url: url)]
+        tryNextSource()
+    }
+    #endif
+
     func stop() {
         request?.cancel()
         resetItem()

@@ -5,6 +5,44 @@ import UIKit
 
 final class FrequencyUITests: XCTestCase {
     #if os(iOS)
+    #if targetEnvironment(simulator)
+    @MainActor
+    func testHomeRecorderTrial() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--guide", "--xc-fixture", "--recorder-trial"]
+        app.launch()
+        let action = app.buttons["details.record"]
+        guard action.waitForExistence(timeout: 8) else {
+            throw XCTSkip("Run RecorderProbe with the simulator Documents folder to pair.")
+        }
+        action.tap()
+        let submit = app.alerts.buttons["Record from now"]
+        XCTAssertTrue(submit.waitForExistence(timeout: 5))
+        submit.tap()
+        XCTAssertTrue(app.buttons["Scheduled"].waitForExistence(timeout: 8))
+        capture("recorder-acknowledgement")
+        app.terminate()
+        Thread.sleep(forTimeInterval: 15)
+        app.launch()
+        let recordings = app.buttons["nav.recordings"]
+        XCTAssertTrue(recordings.waitForExistence(timeout: 8))
+        recordings.tap()
+        let cancel = app.buttons["Cancel recording"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 8))
+        cancel.tap()
+        let play = app.buttons["recording.play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 8))
+        capture("recorder-library")
+        play.tap()
+        let toggle = app.buttons["player.toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 16))
+        XCTAssertEqual(toggle.label, "Pause")
+        capture("recorder-playback")
+        toggle.tap()
+        XCTAssertEqual(toggle.label, "Play")
+    }
+    #endif
+
     @MainActor
     func testHomeFavourites() {
         let app = XCUIApplication()
