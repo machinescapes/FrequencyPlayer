@@ -46,6 +46,7 @@ private struct FrequencyRoot: View {
     @State private var needsProvider = false
     @State private var catalogueGeneration = UUID()
     @State private var catalogue: Catalogue?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var clock: GuideTime?
     @State private var failure: String?
     @State private var destination: Destination = initialDestination
@@ -115,6 +116,10 @@ private struct FrequencyRoot: View {
     }
     @State private var selectedChannel: Channel?
     @State private var previewChannel: Channel?
+    private struct PreviewRequest: Equatable {
+        let channel: String?
+        let now: Int64?
+    }
     @State private var previewProgramme: Programme?
     @State private var previewNext: Programme?
     @State private var playback = ChannelPlayback()
@@ -265,11 +270,25 @@ private struct FrequencyRoot: View {
             if let catalogue { scrollToChannel = visibleChannels(catalogue).first?.id }
             resumePreview()
         }
-        .task(id: previewChannel?.id) {
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                let current = Date.now
+                if let catalogue, let live = clock?.live {
+                    clock = GuideTime(snapshot: catalogue.snapshot, current: current, live: live)
+                }
+                let seconds = current.timeIntervalSince1970.truncatingRemainder(dividingBy: 60)
+                do { try await Task.sleep(for: .seconds(60 - seconds)) }
+                catch { return }
+            }
+        }
+        .onChange(of: previewChannel?.id) { _, id in
             previewProgramme = nil
             previewNext = nil
+            if id != nil { resumePreview() }
+        }
+        .task(id: PreviewRequest(channel: previewChannel?.id, now: clock?.now)) {
             guard let channel = previewChannel, let clock else { return }
-            resumePreview()
             guard let listings = try? await store.previewListings(for: channel, now: clock.now),
                   !Task.isCancelled else { return }
             previewProgramme = listings.first { $0.start <= clock.now && $0.end > clock.now }

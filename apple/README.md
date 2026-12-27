@@ -1,5 +1,7 @@
 # Frequency for Apple platforms
 
+The Apple guide checks live listings against the device clock every minute and on return to the app. The frozen review guide uses the device’s local time of day on the sample date.
+
 Frequency opens on **Home**. The bundled UK list includes a frozen Freeview guide. Tap a channel once for a muted preview, then tap it again or choose **Open full screen**. On iPad, the preview and action are in the right sidebar. On iPhone, the thumbnail sits on the right of a strip below the channel list. Guide details have the same preview and action. On Apple TV, arrow navigation updates the sidebar and Select opens full screen. With a hardware keyboard, use arrows to move and Escape to go back. Press Space on iPhone or iPad to activate, or Return on Mac. **Now** returns the bundled guide timeline to the review clock.
 
 In full screen, tap the picture or move the pointer to reveal the controls. Use **Pause** and **Play**, or press the Apple TV Play/Pause button. Space toggles playback with a hardware keyboard. Left and Right skip ten seconds within the stream’s seekable range. **Go Live** appears when you’re behind a live feed with a rewind window. It resumes at the live edge. The controls fade after five seconds of playback and stay visible while paused.
