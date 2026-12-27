@@ -50,3 +50,15 @@
 - `XCProbe` against local HTTP fixture (including edited and cleared User-Agent exports) exited 0; `/tmp/frequency-stack-xcprobe.log`.
 
 - `pnpm run check` for User-Agent fix exited 0 (73 checks on success).
+
+- `ba4d1b2` committed the User-Agent export fix.
+
+- Pushed #22 User-Agent fix, replied to both review threads and requested a rerun.
+
+- Codex round two flagged silent-mode audio behavior and multiline short EPG. Audio behavior needs a product decision; implementing the description decoding fix.
+
+- New short-EPG whitespace assertion on unpatched code exited 133 (expected failure at the new assertion); `/tmp/frequency-stack-epg-red.log`.
+
+- Updated short-EPG whitespace regression in `XCProbe` exited 0; `/tmp/frequency-stack-epg-green.log`.
+
+- `pnpm run check` passed 73/73 with XC whitespace fix.
