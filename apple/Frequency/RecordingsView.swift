@@ -137,7 +137,8 @@ struct RecordAction: View {
     let job: Recording
     let open: () -> Void
     @State private var confirm = false
-    @FocusState private var actionFocused: Bool
+    private enum ActionFocus: Hashable { case primary, cancel }
+    @FocusState private var actionFocused: ActionFocus?
     @Binding var handlingKeys: Bool
     #if os(macOS)
     @State private var setup = false
@@ -150,29 +151,30 @@ struct RecordAction: View {
         VStack(alignment: .leading, spacing: 8) {
             if let saved {
                 HStack {
-                    Button(saved.status.rawValue.capitalized, action: open).focused($actionFocused)
+                    Button(saved.status.rawValue.capitalized, action: open).focused($actionFocused, equals: .primary)
                     if saved.active {
                         Button("Cancel recording", role: .destructive) {
                             Task { await client.send(.cancel(job.id)) }
                         }
+                        .focused($actionFocused, equals: .cancel)
                     }
                 }
             } else if !client.enabled {
                 #if os(macOS)
                 Button { setup = true } label: { Label("Set up recording", systemImage: "record.circle") }
-                    .focused($actionFocused)
+                    .focused($actionFocused, equals: .primary)
                     .sheet(isPresented: $setup, onDismiss: {
                         client.enabled = RecorderAgent.service.status == .enabled
                         if client.enabled { confirm = true }
                     }) { RecorderSettings() }
                 #else
-                Button("Connect Mac to record", action: open)
+                Button("Connect Mac to record", action: open).focused($actionFocused, equals: .primary)
                 #endif
             } else {
                 Button { confirm = true } label: {
                     Label(label, systemImage: "record.circle").foregroundStyle(Palette.accent)
                 }
-                    .focused($actionFocused)
+                    .focused($actionFocused, equals: .primary)
                     .keyboardShortcut("r", modifiers: .command)
                     .accessibilityIdentifier("details.record")
                     .alert(label, isPresented: $confirm) {
@@ -186,7 +188,7 @@ struct RecordAction: View {
         }
         .buttonStyle(ControlStyle())
         .disabled(client.busy)
-        .onChange(of: actionFocused) { _, focused in handlingKeys = focused }
+        .onChange(of: actionFocused) { _, focused in handlingKeys = focused != nil }
         .onDisappear { handlingKeys = false }
         .task {
             #if os(macOS)

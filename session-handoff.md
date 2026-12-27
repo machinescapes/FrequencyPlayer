@@ -31,3 +31,15 @@
 - xcodebuild -scheme Frequency macOS -sdk macosx Debug exited 0
 - bash /tmp/fr14test.sh fr14 142 exited 0
 - bash /tmp/fr14probe.sh exited 0
+- 856c3ce implemented FRQ-14.
+- pnpm run mac exited 0
+- Opened draft https://github.com/machinescapes/FrequencyPlayer/pull/37 on #35.
+- /tmp/fr14snapshot2 simulated recorder-off state exited 0
+- bash /tmp/fr14test.sh fr14 143 exited 0
+- Checks on #37 passed. User requested a retry. Rechecking latest Mac build and registration.
+- Retry pnpm run mac exited 0
+- Codex #37 found keyboard focus on Guide cancellation re-enabled the playback monitor.
+- pnpm run check after review exited 0
+- pnpm run mac after review exited 0
+- xcodebuild -scheme Frequency iOS -sdk iphonesimulator Debug exited 0
+- xcodebuild -scheme Frequency tvOS -sdk appletvsimulator Debug exited 0
