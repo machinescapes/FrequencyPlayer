@@ -126,3 +126,4 @@
 - git diff --check -- apple docs session-handoff.md frequency-progress.md feature_list.json passed after updating assertions and evidence.
 - xcodebuild test /tmp/FrequencyFilterLivePhone6.xcresult passed finite playback, seeking, paused live edge and setup after Back. Concurrent recorder work switched the shared checkout. Used an isolated FRQ-06 worktree for this commit and left the running Mac watcher on the shared files.
 - git diff --cached --check passed in the isolated feature checkout.
+- 4225ea9 committed full-screen controls, local HLS verification, UI tests and screenshot evidence.
