@@ -166,3 +166,8 @@
 ### Apple stack — PR #19 alignment
 
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the native source is unchanged by the merge. `./init.sh` passed typecheck, lint and 73/73 tests.
+- PR #22 review: `XCProbe` verified edited and cleared User-Agent round-trips while preserving channel selection and order; authenticated HLS and guide checks passed. Clock correction remains in #19, verified separately.
+
+### Apple stack — PR #19 alignment
+
+- Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
