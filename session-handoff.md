@@ -62,3 +62,15 @@
 - Updated short-EPG whitespace regression in `XCProbe` exited 0; `/tmp/frequency-stack-epg-green.log`.
 
 - `pnpm run check` passed 73/73 with XC whitespace fix.
+
+- `0d8426e` committed the short-EPG fix.
+
+- Third #22 Codex review flagged hardware input in Now/Next; checking whether this belongs to the already-planned keyboard audit or needs a standalone fix.
+
+- Compact Now/Next keyboard XCTest exited 65; `/tmp/frequency-stack-compact.xcresult`.
+
+- First compact test opened programme details, but used the wrong fixture label (`BBC Two` instead of `BBC Two HD`). Corrected the assertion and rerunning.
+
+- Corrected compact Now/Next keyboard XCTest exited 0; `/tmp/frequency-stack-compact-retry.xcresult`.
+
+- `pnpm run check` passed 73/73 after the Now/Next keyboard fix.

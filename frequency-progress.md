@@ -162,3 +162,5 @@
 - PR #22 review: `XCProbe` verified edited and cleared User-Agent round-trips while preserving channel selection and order; authenticated HLS and guide checks passed. Clock correction remains in #19, verified separately.
 
 - #22 second Codex round: short-EPG line-break/tab regression failed before the patch and passed afterward; retained rejection of other controls. Silent-mode playback override remains a product decision.
+
+- #22 third review: compact Now/Next now handles Up/Down and keyboard activation. iPhone Simulator XCTest opened the expected BBC Two HD details; screenshot attached in `/tmp/frequency-stack-compact-retry.xcresult`. Broad keyboard audit remains #28.

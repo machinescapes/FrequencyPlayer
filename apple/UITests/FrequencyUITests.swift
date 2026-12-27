@@ -250,6 +250,25 @@ final class FrequencyUITests: XCTestCase {
     }
 
     @MainActor
+    func testCompactNowNextHardwareNavigation() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--channels", "--offline-review", "--xc-fixture", "--reset-home-fixture"]
+        app.launch()
+        let guide = app.buttons["nav.guide"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 8))
+        guide.tap()
+        let mode = app.buttons["guide.mode"]
+        try XCTSkipUnless(mode.waitForExistence(timeout: 3), "Requires a compact iPhone layout")
+        if mode.label == "Now/Next" { mode.tap() }
+        XCTAssertEqual(mode.label, "Timeline")
+        app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(app.buttons["details.player"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["BBC Two HD"].firstMatch.exists)
+        capture("now-next-keyboard-details")
+    }
+
+    @MainActor
     func testLiveSavedSourceSecondTap() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["FREQUENCY_LIVE_SMOKE"] == "1",
                           "Opt in on the simulator that has the owner's saved provider.")
