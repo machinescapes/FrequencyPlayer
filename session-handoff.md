@@ -42,3 +42,9 @@
 - Publication baseline: `./init.sh` exit 0; see `/tmp/frequency-apple-pr-init.log`.
 
 - Linked FRQ-06 to issue #20. GitHub authentication verified as `danr-machinescapes`. Guide-clock PR #19 remains separate.
+
+- Committed `d64b746` with FRQ-06 publication baseline and issue linkage.
+
+- Draft PR #22 opened against `main`; remote includes Mac signing commits `9bdd412` and `1bc4583`.
+
+- Git merge preview found only documentation and feature-metadata conflicts with guide-clock PR #19 after the signing push. Keep the code in PR #19.
