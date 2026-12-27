@@ -53,3 +53,4 @@
 - Verified Mac signature and relaunched only the #32 preview path with `open -n … --args --guide`; checked process and foreground app.
 
 - Activated only the signed Guide preview via NSRunningApplication; lsappinfo confirmed Frequency PID 3083 frontmost.
+- d8971ad committed rail routing, tests and evidence.
