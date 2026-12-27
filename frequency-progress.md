@@ -290,3 +290,9 @@
 
 - Added a Mac preview window to the stack above #31. It rehosts the active channel, does not retune when the user browses, closes with Escape or Command-W, and dismisses when opening full screen or changing provider. iPhone, iPad, and Apple TV retain full screen. The iOS Silent-mode policy is unchanged.
 - `./init.sh` and `pnpm run check` passed (73/73). macOS arm64, iOS Simulator and tvOS Simulator built. `PopOutProbe` exercised repeated native windows, window-scoped Escape and Command-W, an advancing local HLS stream, and retained item/mute state. Mac XCTest did not start execution in this session; end-to-end UI and screenshot evidence are still pending.
+
+### FRQ-12 — Guide channel column (#28)
+
+- Reproduced the wide-layout bug: channel clicks left the keyboard row behind and the preview sidebar took arrow keys. The rail now keeps focus, scrolls vertically with the schedule and updates the sidebar. Right enters the current programme on the same row. A compact sheet still owns its keys.
+- `./init.sh` and `pnpm run check` passed 73/73. iPad Simulator failed before the fix, then passed `testGuideChannelColumnKeepsArrowFocus`, shared preview audio and linked scroll tests. Apple TV Simulator passed `testUKGuideRoundTrip`. Signed Mac build-for-testing passed. An isolated SwiftUI Mac harness invoked the actual BBC Two HD row action and posted AppKit Down/Up/Right events; it observed Channel 4, BBC Two HD and sidebar dismissal. Mac XCTest click automation is not claimed. See `docs/screenshots/frq-12/ipad-guide-channel-keyboard.png`.
+- Relaunched the signed Mac build directly into Guide, verified foreground PID 3083. No iPad hardware deployment, feed changes or Silent-mode changes. The broader #28 audit is still open.
