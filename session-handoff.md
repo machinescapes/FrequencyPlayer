@@ -54,3 +54,5 @@
 - Final `pnpm run check` passed (73/73).
 
 - Final macOS arm64 Debug build passed.
+
+- `bb559b9` committed the Mac pop-out and its integration probe.
