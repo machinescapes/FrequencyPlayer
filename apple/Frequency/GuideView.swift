@@ -485,44 +485,70 @@ struct GuideView: View {
 
     private var nowNextList: some View {
         GeometryReader { geometry in
-            ScrollView {
-                LazyVStack(spacing: 6) {
-                    ForEach(catalogue.channels) { channel in
-                        let programmes = listings[channel.id] ?? []
-                        let now = programmes.first { $0.start <= clock.now && $0.end > clock.now }
-                        let next = programmes.first { $0.start > clock.now }
-                        Button {
-                            selectedChannel = channel
-                            showProgramme(channel, now ?? next)
-                        } label: {
-                            HStack(spacing: 12) {
-                                ChannelMark(channel: channel)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(channel.title).font(.caption.weight(.semibold)).foregroundStyle(Palette.accent)
-                                    Text(now?.title ?? "No current listing").font(.subheadline.weight(.semibold))
-                                    if let next { Text("Next  \(next.title)").font(.caption).foregroundStyle(Palette.muted) }
+            ScrollViewReader { reader in
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach(Array(catalogue.channels.enumerated()), id: \.element.id) { index, channel in
+                            let programmes = listings[channel.id] ?? []
+                            let now = programmes.first { $0.start <= clock.now && $0.end > clock.now }
+                            let next = programmes.first { $0.start > clock.now }
+                            Button {
+                                focusedRow = index
+                                selectedChannel = channel
+                                showProgramme(channel, now ?? next)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    ChannelMark(channel: channel)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(channel.title).font(.caption.weight(.semibold)).foregroundStyle(Palette.accent)
+                                        Text(now?.title ?? "No current listing").font(.subheadline.weight(.semibold))
+                                        if let next { Text("Next  \(next.title)").font(.caption).foregroundStyle(Palette.muted) }
+                                    }
+                                    Spacer(minLength: 0)
                                 }
-                                Spacer(minLength: 0)
+                                .padding(.horizontal, 12)
+                                .frame(height: rowHeight + 6)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 8))
+                                .overlay {
+                                    if keyboardEvent != nil && isActive && focusedRow == index {
+                                        RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.accent, lineWidth: 2)
+                                    }
+                                }
                             }
-                            .padding(.horizontal, 12)
-                            .frame(height: rowHeight + 6)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 8))
+                            .id(channel.id)
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("guide.channel.\(channel.id)")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("guide.channel.\(channel.id)")
+                    }
+                    .padding(.horizontal, 12)
+                }
+                .onScrollGeometryChange(for: Int.self) { Int(max(0, $0.contentOffset.y) / (rowHeight + 12)) } action: { _, row in
+                    listRow = row
+                }
+                .task(id: nowNextWindow(height: geometry.size.height)) {
+                    let window = nowNextWindow(height: geometry.size.height)
+                    guard let result = try? await store.listings(in: window, ordinals: catalogue.channels[window.rows].map(\.ordinal)), !Task.isCancelled else { return }
+                    listings = result
+                    loadedWindow = window
+                }
+                #if !os(tvOS)
+                .onChange(of: keyboardEvent) { _, event in
+                    guard isActive, let event, !catalogue.channels.isEmpty else { return }
+                    let row = min(max(focusedRow, 0), catalogue.channels.count - 1)
+                    switch event.key {
+                    case .up, .down:
+                        focusedRow = min(max(row + (event.key == .up ? -1 : 1), 0), catalogue.channels.count - 1)
+                        reader.scrollTo(catalogue.channels[focusedRow].id)
+                    case .activate:
+                        let channel = catalogue.channels[row]
+                        let programme = listings[channel.id]?.first { $0.end > clock.now }
+                        selectedChannel = channel
+                        showProgramme(channel, programme)
+                    case .left, .right, .escape: break
                     }
                 }
-                .padding(.horizontal, 12)
-            }
-            .onScrollGeometryChange(for: Int.self) { Int(max(0, $0.contentOffset.y) / (rowHeight + 12)) } action: { _, row in
-                listRow = row
-            }
-            .task(id: nowNextWindow(height: geometry.size.height)) {
-                let window = nowNextWindow(height: geometry.size.height)
-                guard let result = try? await store.listings(in: window, ordinals: catalogue.channels[window.rows].map(\.ordinal)), !Task.isCancelled else { return }
-                listings = result
-                loadedWindow = window
+                #endif
             }
         }
     }

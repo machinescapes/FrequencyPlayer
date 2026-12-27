@@ -231,3 +231,16 @@
 ### Apple stack — PR #30 alignment
 
 - Synchronized with its base `codex/frq-11-apple-channels`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+- #22 third review: compact Now/Next now handles Up/Down and keyboard activation. iPhone Simulator XCTest opened the expected BBC Two HD details; screenshot attached in `/tmp/frequency-stack-compact-retry.xcresult`. Broad keyboard audit remains #28.
+
+### Apple stack — PR #23 alignment
+
+- Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+
+### Apple stack — PR #25 alignment
+
+- Synchronized with its base `codex/frq-07-mac-recorder`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+
+### Apple stack — PR #30 alignment
+
+- Synchronized with its base `codex/frq-11-apple-channels`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
