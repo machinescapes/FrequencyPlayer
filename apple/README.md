@@ -124,3 +124,9 @@ apple/.build/review/GuideProbe apple/Fixture/UK.sqlite apple/.build/review/stres
 ```
 
 To profile the full UI, replace the bundled fixture with a generated stress fixture in a local build, run with the Animation Hitches and Allocations Instruments templates, and scroll through multiple channel screens and time windows. Compare both fixture sizes and repeat the player round-trip. Restore the committed UK fixture for design review.
+
+## Recorder trial on your home network
+
+On Mac, open **Recordings** to enable the recording agent and show a pairing code. On iPhone or iPad, open **Recordings** and pair with the Mac on the same network. In Guide, open a supported provider programme and choose the recording action. The app confirms a schedule only after the Mac acknowledges it. Open **Recordings** to see status, cancel, or play captured material.
+
+This is an opt-in trial for authorised, clear live HLS MPEG-TS streams. Keep the Mac logged in, awake, and connected. Compatibility with the intended provider, physical-device pairing, and unattended capture with the Mac locked are not yet verified.

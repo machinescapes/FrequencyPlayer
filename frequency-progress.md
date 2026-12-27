@@ -148,3 +148,7 @@
 - The first signed launch may ask for access to the existing Keychain item. Approval of that account and the next rebuild still need confirmation from the user. The shared recorder changes were kept outside the FRQ-06 commit.
 
 - FRQ-06 publication: linked Apple prototype issue #20; `./init.sh` passed 73/73 in the signing worktree. Guide-clock PR #19 is tracked separately.
+
+### FRQ-07 recorder draft review
+
+- Isolated the existing recorder changes for issue #21. `./init.sh` passed 73/73; macOS, iOS Simulator and tvOS Simulator builds passed, and the Mac bundle contained its launch-agent plist. `RecorderProbe` with the local XC fixture verified durable scheduling, deduplication, overlap rejection, live capture, cancellation and media retrieval. Physical pairing, unattended capture and intended-provider playback remain unverified.

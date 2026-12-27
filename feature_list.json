@@ -205,6 +205,31 @@
         "Read the implementation plan at docs/plans/frq-06-apple-uk-design.md before starting work.",
         "If failure recurs, identify a specific affected channel and time, compare the same channel with the other client sequentially, and check provider status codes. Verify programme coverage and real devices. Keep credentials in the app, isolate fixtures and preserve earlier simulator selections."
       ]
+    },
+    {
+      "id": "frq-07-mac-recorder",
+      "title": "FRQ-07 Schedule on iOS and record on Mac",
+      "status": "in_progress",
+      "type": "feature",
+      "plan": "docs/plans/frq-07-mac-recorder.md",
+      "plan_status": "approved",
+      "summary": "Home network single-programme recording and iOS playback.",
+      "summary_of_intent": "Schedule on iPhone or iPad, record on a Mac at home. Schedule a single programme, confirm it recorded and play it back on iOS.",
+      "scope": [
+        "apple/ — Mac agent and iOS scheduling and playback"
+      ],
+      "verification": {
+        "check": "73/73 passed in the isolated recorder review worktree",
+        "browser": "Not rerun for this native-only snapshot",
+        "native_build": "macOS, iOS Simulator and tvOS Simulator passed; Mac launch agent present in app bundle",
+        "recorder_probe": "Local fixture passed durable scheduling, deduplication, overlap rejection, live capture, cancellation, and media retrieval; physical device acceptance remains open"
+      },
+      "next_steps": [
+        "Read the approved plan at docs/plans/frq-07-mac-recorder.md.",
+        "Verify locked Mac capture and iOS playback."
+      ],
+      "github_issue": 21,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/21"
     }
   ]
 }

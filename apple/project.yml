@@ -47,6 +47,12 @@ targets:
   Frequency macOS:
     templates: [Frequency]
     platform: macOS
+    sources:
+      - path: wtf.frequency.recorder.plist
+        buildPhase:
+          copyFiles:
+            destination: wrapper
+            subpath: Contents/Library/LaunchAgents
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: wtf.frequency.design.mac

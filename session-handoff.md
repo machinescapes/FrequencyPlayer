@@ -2,49 +2,53 @@
 
 ## Verified Now
 
-- What is currently working: The current workspace Mac debug app relaunched with a stable development signature. Prior full-screen playback and favourite order evidence is in frequency-progress.md.
-- What verification actually ran: ./init.sh and pnpm run check passed 73/73. pnpm run mac relaunched the shared build. codesign verified separate compiled builds with different code hashes against the same designated requirement.
+- What is currently working: Recorder snapshot has been isolated on top of FRQ-06. Earlier local fixture and simulator build evidence is retained in the original checkout.
+- What verification actually ran: See the checks listed below.
 
 ## Changed This Session
 
-- Code or behavior added: Run Mac and Watch Mac select an installed Apple Development certificate. The existing account remains in Keychain.
-- Infrastructure or harness changes: Documented the signing identity override and first-launch approval in apple/README.md. Kept shared recorder edits outside the signing commit.
+- Code or behavior added: Captured opt-in Mac recording agent and iOS pairing, scheduling, and recordings UI for draft review.
+- Infrastructure or harness changes: Dedicated recorder review worktree. FRQ-06 draft PR #22 and guide-clock PR #19 are separate.
 
 ## Broken Or Unverified
 
-- Known defect: Ad hoc builds can trigger repeated Keychain approval. Earlier provider failures remain intermittent.
-- Unverified path: Confirm the existing account’s approval survives the next rebuild on this Mac after the user approves the newly signed copy.
-- Risk for the next session: Launching a build with a different certificate can prompt again. The active GitHub account spelling differs from the project guide.
+- Known defect: No product acceptance claim; this is an opt-in trial.
+- Unverified path: Physical pairing, unattended capture with the app closed and Mac locked, and playback on the intended provider.
+- Risk for the next session: Preserve the original working tree and do not duplicate guide-clock changes from PR #19.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: FRQ-06 provider reliability and physical playback controls.
-- Why it is next: The intended provider and physical remotes still need verification.
-- What counts as passing: Verify the saved account opens after rebuilding and check provider playback and its transport capabilities on the intended device.
-- What must not change during that step: Preserve the saved account, favourites and guide ordering.
+- Highest-priority unfinished feature: FRQ-07 recorder verification on authorised streams.
+- Why it is next: Local automation does not cover real-device pairing or unattended capture.
+- What counts as passing: Durable acknowledgement, capture while the app is closed, and playback on iPhone or iPad.
+- What must not change during that step: Existing provider settings, unrelated web worktrees, and isolated guide-clock PR.
 
 ## Commands
 
-- Startup: ./init.sh
-- Verification: pnpm run check and pnpm run mac
-- Focused debug command: codesign -dr - apple/.build/mac/Build/Products/Debug/Frequency.app
+- Startup: `./init.sh`
+- Verification: `pnpm run check`, `xcodegen generate`, and native builds and fixture probe below.
+- Focused debug command: `FREQUENCY_XC_FIXTURE_PORT=44187 node apple/Scripts/xc-fixture.mjs`
 
 ## Session events
 
-- ./init.sh passed typecheck, lint and all 73 tests. The shared recorder checkout has uncommitted changes. Existing local Mac build is ad hoc signed. GitHub identity differs from the project guide.
+- Preserved the original recorder working tree and based this isolated snapshot on FRQ-06 draft PR #22. Recorder issue: #21.
 
-- Manual Xcode build signed successfully with the existing Apple Development identity.
+- `./init.sh` exited 0; see `recorder-init.log`.
 
-- 9bdd412 committed stable signing for the Mac launch tasks and documented Keychain approval.
+- `xcodebuild` Frequency tvOS (generic/platform=tvOS Simulator) exited 65; see `build-tvOS.log`.
 
-- pnpm run check passed typecheck, lint and all 73 tests after the launch task change.
+- `xcodebuild` Frequency iOS (generic/platform=iOS Simulator) exited 65; see `build-iOS.log`.
 
-- Publication baseline: `./init.sh` exit 0; see `/tmp/frequency-apple-pr-init.log`.
+- `xcodebuild` Frequency macOS (platform=macOS) exited 65; see `build-macOS.log`.
 
-- Linked FRQ-06 to issue #20. GitHub authentication verified as `danr-machinescapes`. Guide-clock PR #19 remains separate.
+- Compiled `RecorderProbe` using `xcrun swiftc -parse-as-library`; probe against local port 44187 exited 0.
 
-- Committed `d64b746` with FRQ-06 publication baseline and issue linkage.
+- First native compile caught misplaced insertions from the zero-context snapshot; regenerated Swift changes using original base offsets and reran builds.
 
-- Draft PR #22 opened against `main`; remote includes Mac signing commits `9bdd412` and `1bc4583`.
+- Native build retry: `xcodebuild` Frequency macOS (platform=macOS) exited 0.
 
-- Git merge preview found only documentation and feature-metadata conflicts with guide-clock PR #19 after the signing push. Keep the code in PR #19.
+- Native build retry: `xcodebuild` Frequency tvOS (generic/platform=tvOS Simulator) exited 0.
+
+- Native build retry: `xcodebuild` Frequency iOS (generic/platform=iOS Simulator) exited 0.
+
+- Confirmed the launch-agent plist is packaged at `Frequency.app/Contents/Library/LaunchAgents/wtf.frequency.recorder.plist`. `./init.sh` passed 73/73; recorder probe and all three native build retries passed. No physical acceptance or new browser run.
