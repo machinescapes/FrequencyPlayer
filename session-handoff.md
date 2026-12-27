@@ -51,3 +51,4 @@
 - Mac AppKit sidebar harness 7 exited 0.
 
 - Harness 6 could not synthesize Tab traversal with keyboard navigation disabled. Harness 7 used NSWindow.selectNextKeyView and passed rail, audio, arrow and pop-out checks on the final code. Both iPad tests passed.
+- 9344b56 committed the #33 sidebar review correction and Mac UI test.
