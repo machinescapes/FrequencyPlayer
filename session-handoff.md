@@ -41,3 +41,7 @@
 - `ea71ef1` committed the FRQ-12 draft plan, registry and planning handoff.
 
 - Opened docs-only draft PR #30, stacked on PR #25; the four implementation issues remain open.
+
+- PR #30 synchronized with `codex/frq-11-apple-channels`; preserved the branch feature records and both progress histories.
+
+- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.
