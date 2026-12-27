@@ -3,10 +3,11 @@ import SwiftUI
 struct ChannelFilterPicker: View {
     @Binding var selection: ChannelFilter
     let categories: [String]
+    var allTitle = "All categories"
 
     var body: some View {
         Picker("Category", selection: $selection) {
-            Text("All categories").tag(ChannelFilter.all)
+            Text(allTitle).tag(ChannelFilter.all)
             Label("Favourites", systemImage: "star.fill").tag(ChannelFilter.favourites)
             Divider()
             ForEach(categories, id: \.self) { name in

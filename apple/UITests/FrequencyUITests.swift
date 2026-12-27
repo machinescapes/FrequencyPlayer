@@ -44,12 +44,15 @@ final class FrequencyUITests: XCTestCase {
     #endif
 
     @MainActor
-    func testHomeFavourites() {
+    func testGroupedChannelsFavouritesDefaultAndShowAll() {
         let app = XCUIApplication()
         app.launchArguments = ["--offline-review", "--xc-fixture", "--reset-home-fixture"]
         app.launch()
-        let add = app.buttons["home.add"]
+        let add = app.buttons["channels.add"]
+        let selector = app.buttons["channels.category"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["nav.home"].exists)
+        XCTAssertTrue(app.staticTexts["UK channels"].exists)
         add.tap()
         let one = "channel:bbconelondon.uk"
         let news = "channel:bbcnews.uk"
@@ -59,36 +62,28 @@ final class FrequencyUITests: XCTestCase {
             row.tap()
         }
         app.buttons["favourites.done"].tap()
-        let first = app.buttons["channel.\(one)"]
-        let second = app.buttons["channel.\(news)"]
-        XCTAssertTrue(first.waitForExistence(timeout: 5))
-        XCTAssertLessThan(first.frame.minY, second.frame.minY)
-        capture("home-categories")
         app.terminate()
         app.launchArguments = ["--offline-review", "--xc-fixture"]
         app.launch()
-        XCTAssertTrue(second.waitForExistence(timeout: 8))
-        let filter = app.buttons["home.category"]
-        filter.tap()
-        app.buttons["News"].tap()
-        XCTAssertFalse(first.exists)
-        second.tap()
-        XCTAssertTrue(app.staticTexts["preview.channel"].waitForExistence(timeout: 4))
-        second.tap()
-        app.buttons["player.back"].tap()
-        second.press(forDuration: 1)
-        app.alerts.buttons["Cancel"].tap()
+        let first = app.buttons["channel.\(one)"]
+        let second = app.buttons["channel.\(news)"]
+        XCTAssertTrue(first.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Favourites"].exists)
         XCTAssertTrue(second.exists)
-        second.press(forDuration: 1)
-        app.alerts.buttons["home.remove"].firstMatch.tap()
-        XCTAssertTrue(first.waitForExistence(timeout: 4))
-        XCTAssertFalse(second.exists)
-        first.press(forDuration: 1)
-        app.alerts.buttons["home.remove"].firstMatch.tap()
-        XCTAssertTrue(add.waitForExistence(timeout: 4))
-        capture("home-empty")
-        app.buttons["nav.channels"].tap()
+        XCTAssertLessThan(first.frame.minY, second.frame.minY)
+        XCTAssertEqual(first.frame.width, first.frame.height, accuracy: 2)
+        XCTAssertEqual(first.value as? String, "Favourite")
+        capture("channels-grouped-square-tiles")
+        let showAll = app.buttons["channels.showAll"]
+        for _ in 0..<3 where !showAll.isHittable { app.swipeUp() }
+        XCTAssertTrue(showAll.isHittable)
+        showAll.tap()
+        XCTAssertTrue(app.staticTexts["UK channels"].waitForExistence(timeout: 4))
+        XCTAssertTrue(selector.isHittable)
+        selector.tap()
+        app.buttons["News"].tap()
         XCTAssertTrue(second.waitForExistence(timeout: 4))
+        XCTAssertFalse(first.exists)
     }
 
     @MainActor
@@ -113,8 +108,8 @@ final class FrequencyUITests: XCTestCase {
         let guideNews = app.buttons["guide.channel.\(news)"]
         let channels = app.buttons["nav.channels"]
         let guide = app.buttons["nav.guide"]
-        XCTAssertTrue(app.buttons["home.add"].waitForExistence(timeout: 10))
-        app.buttons["home.add"].tap()
+        XCTAssertTrue(app.buttons["channels.add"].waitForExistence(timeout: 10))
+        app.buttons["channels.add"].tap()
         for id in [one, two, news] { app.buttons["favourite.\(id)"].tap() }
         app.buttons["favourites.done"].tap()
 
@@ -166,10 +161,7 @@ final class FrequencyUITests: XCTestCase {
         XCTAssertTrue(listing.waitForExistence(timeout: 6))
         channels.tap()
         XCTAssertTrue(first.waitForExistence(timeout: 4))
-        XCTAssertTrue(app.buttons["channel.channel:channel4london.uk"].exists)
-        XCTAssertLessThan(first.frame.minX, second.frame.minX)
-        selector.tap()
-        app.buttons["Favourites"].tap()
+        XCTAssertFalse(app.buttons["channel.channel:channel4london.uk"].exists)
         XCTAssertLessThan(second.frame.minX, first.frame.minX)
     }
 
@@ -268,17 +260,36 @@ final class FrequencyUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--channels", "--offline-review", "--xc-fixture", "--reset-home-fixture"]
         app.launch()
-        XCTAssertTrue(app.buttons["nav.channels"].waitForExistence(timeout: 8))
-        app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
+        let picker = app.buttons["channels.category"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        picker.tap()
+        app.buttons["General"].tap()
+        let first = app.buttons["channel.channel:bbconelondon.uk"]
+        let second = app.buttons["channel.channel:bbctwo.uk"]
+        XCTAssertTrue(second.waitForExistence(timeout: 8))
+        second.tap()
         let preview = app.staticTexts["preview.channel"]
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
-        let first = preview.label
-        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
-        XCTAssertNotEqual(preview.label, first)
-        app.typeKey(" ", modifierFlags: [])
+        XCTAssertEqual(preview.label, second.label)
+        app.typeKey(XCUIKeyboardKey.leftArrow.rawValue, modifierFlags: [])
+        XCTAssertEqual(preview.label, first.label)
+        capture("channels-keyboard-focus")
         let back = app.buttons["player.back"]
+        #if targetEnvironment(simulator)
+        // XCUI Return injection can be dropped before it reaches the simulator app.
+        // Keep the mixed-input assertion runnable while tracking physical Return separately.
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        if !back.waitForExistence(timeout: 2) {
+            app.typeKey(" ", modifierFlags: [])
+        }
+        #else
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        #endif
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         back.tap()
+        XCTAssertEqual(preview.label, first.label)
+        second.tap()
+        XCTAssertEqual(preview.label, second.label)
         app.buttons["nav.guide"].tap()
         XCTAssertTrue(app.buttons["Now"].waitForExistence(timeout: 5))
         app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
@@ -508,10 +519,10 @@ final class FrequencyUITests: XCTestCase {
         let second = app.buttons["channel.channel:bbctwo.uk"]
         let preview = app.staticTexts["preview.channel"]
         let back = app.buttons["player.back"]
-        XCTAssertTrue(first.waitForExistence(timeout: 10))
         #if os(tvOS)
         let remote = XCUIRemote.shared
-        for _ in 0..<3 where !preview.exists { remote.press(.down) }
+        XCTAssertTrue(app.buttons["channels.category"].waitForExistence(timeout: 10))
+        for _ in 0..<6 where !preview.exists { remote.press(.down) }
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
         let initialChannel = preview.label
         remote.press(.right)
@@ -521,6 +532,7 @@ final class FrequencyUITests: XCTestCase {
         capture("apple-tv-channel-sidebar")
         remote.press(.select)
         #else
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
         first.clickOrTap()
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
         XCTAssertEqual(preview.label, "BBC One")

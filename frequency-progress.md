@@ -158,3 +158,8 @@
 - Local pre-Channels iPad device build combines recorder PR #23 (`8af816b`) and guide-clock PR #19 (`305a8e2`) on Apple app PR #22. Existing PR branches are untouched.
 
 - Started FRQ-11 on top of the integrated source used for the physical iPad build 2.
+
+### FRQ-11 — Channels first pass
+
+- Stacked the redesign on the exact source deployed as iPad build 2 (`90d58a7`). Channels now combines grouped Favourites and All channels, uses square tiles with artwork expanded above the name, and resumes arrow navigation from a touched or clicked channel. Existing ordering, guide-clock, and recorder behavior remain in the stack.
+- `pnpm run check` passed 73/73; macOS build passed. iPhone grouping/default/footer and Apple TV remote preview/playback passed in simulators, and iPad mixed input passed with the simulator's Space fallback. See `docs/screenshots/frq-11/iphone-larger-channel-artwork.png` and `docs/screenshots/frq-11/apple-tv-larger-channel-artwork.png`. Physical Enter and remaining regression checks are open. The connected iPad is still on build 2.

@@ -235,7 +235,7 @@
     {
       "id": "frq-11-apple-channels",
       "title": "FRQ-11 Unify Apple Channels and keyboard navigation",
-      "status": "not_started",
+      "status": "in_progress",
       "type": "feature",
       "plan": "docs/plans/frq-11-apple-channels.md",
       "plan_status": "approved",
@@ -245,8 +245,9 @@
         "apple/ — native Channels browsing and focus"
       ],
       "verification": {
-        "check": "baseline passed; implementation not yet run",
-        "browser": "not_run"
+        "check": "73/73 passed; macOS, iOS Simulator, and tvOS Simulator built",
+        "browser": "Not rerun for this native-only in-progress change",
+        "native_ui": "iPhone grouping and square tiles, Apple TV remote preview/playback navigation and iPad mixed input passed on simulators; Return injection did not activate in iPhone XCTest, so physical keyboard verification remains open. Screenshots in docs/screenshots/frq-11/."
       },
       "next_steps": [
         "Read the implementation plan at docs/plans/frq-11-apple-channels.md before starting work.",
