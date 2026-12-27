@@ -223,3 +223,12 @@
 ### Apple stack — PR #25 alignment
 
 - Synchronized with its base `codex/frq-07-mac-recorder`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+- #22 review: imported/synced setup metadata updates the active category session before save. XCProbe verified password retention and successful authenticated resolution with the imported header rather than the stale one.
+
+### Apple stack — PR #23 alignment
+
+- Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+
+### Apple stack — PR #25 alignment
+
+- Synchronized with its base `codex/frq-07-mac-recorder`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.

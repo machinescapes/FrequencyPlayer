@@ -32,6 +32,12 @@ struct XCLineup: Codable, Equatable {
         portal == account.portal && username == account.username
     }
 
+    func applyingAccountMetadata(to account: XCAccount) throws -> XCAccount {
+        guard matches(account) else { throw XCLineupError.differentAccount }
+        return try XCAccount(portal: portal.absoluteString, username: username, password: account.password,
+                             userAgent: userAgent).selectingCategory(account.categoryID)
+    }
+
     mutating func updateAccountMetadata(from account: XCAccount) {
         guard matches(account) else { return }
         userAgent = account.userAgent
