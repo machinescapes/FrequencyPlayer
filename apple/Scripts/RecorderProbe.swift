@@ -9,6 +9,9 @@ struct RecorderProbe {
         try verifySequenceReset(at: root.appendingPathComponent("reset"))
         let account = try XCAccount(portal: "http://127.0.0.1:44187/agent", username: "demo",
                                     password: "demo-pass", userAgent: "Frequency Fixture Client/1.0")
+        if CommandLine.arguments.count == 1 {
+            try await verifyDelayedStart(account: account, at: root)
+        }
         let service = try RecorderService(directory: root) { input in
             guard input.provider == account.recordingProvider else { throw RecorderIssue.unavailable }
             return account
@@ -54,6 +57,19 @@ struct RecorderProbe {
         let media = try await link.request(.media(job.id, clips[0]))
         precondition(media.data?.first == 0x47)
         print("Passed sliding live window, cancellation and media retrieval")
+    }
+
+    static func verifyDelayedStart(account: XCAccount, at root: URL) async throws {
+        let now = Int64(Date.now.timeIntervalSince1970)
+        let late = root.appendingPathComponent("late")
+        let early = root.appendingPathComponent("early")
+        async let delayed = LiveCapture(account: account, streamID: 911, directory: late,
+                                        programmeStart: now - 30, until: now + 4).run { _ in }
+        async let onTime = LiveCapture(account: account, streamID: 911, directory: early,
+                                       programmeStart: now + 30, until: now + 4).run { _ in }
+        let (warning, healthy) = try await (delayed, onTime)
+        precondition(warning != nil && healthy == nil)
+        print("A recovered first segment after programme start keeps a warning; pre-roll acquisition does not.")
     }
 
     static func verifySequenceReset(at directory: URL) throws {

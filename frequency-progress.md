@@ -190,3 +190,5 @@
 ### Apple stack — PR #23 alignment
 
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+
+- RecorderProbe verified delayed first-playable-segment warnings and no warnings for acquisition during pre-roll. All existing recorder fixture checks also passed.
