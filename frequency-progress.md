@@ -177,3 +177,8 @@
 - Published as draft PR #25, stacked on recorder PR #23.
 
 - FRQ-11 Guide scrolling: a shared vertical scroll view keeps the channel names and programmes aligned, with horizontal scrolling confined to the programme grid. iPhone and iPad simulator checks covered vertical scrolling in both columns, ignored horizontal drags from the channel rail, horizontal timeline movement, and opening a channel after scrolling. iPhone Guide round trip confirmed a direct touch still opens the programme after scrolling and returning to Now. Apple TV Guide remote round trip and macOS build passed. Screenshot: `docs/screenshots/frq-11/iphone-guide-rail-scroll.png`. Physical build 3 unchanged.
+
+### FRQ-12 — Native preview, accessibility and feed search plan
+
+- Drafted `docs/plans/frq-12-apple-preview-navigation-search.md` on PR #25's `a85130f` baseline. It covers pop-out (#26), preview overlay controls (#27), keyboard and accessibility audit (#28), and active-feed search with favourites and Now/Next (#29).
+- `./init.sh` passed typecheck, lint and 73/73 tests. No native behavior changed or was verified for FRQ-12. The plan awaits approval; #25 remains a draft and its physical-device checks are still open.
