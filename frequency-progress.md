@@ -141,3 +141,7 @@
 - Local XCProbe verified the paused clock, movement in both directions and live resume in macOS AVPlayer. The iPhone and iPad UI tests passed finite playback, skip, pause, Go Live and Back. See docs/screenshots/frq-06/ipad-full-screen-live.png. Apple TV Simulator passed the remote preview and Guide flows. Native debug app relaunched with pnpm run mac:watch. pnpm run check passed 73/73. Chrome Guide screenshot at /tmp/frq-controls-web.png.
 - Verification uses the local HTTP fixture. The intended provider’s actual live seekable ranges and physical remote behaviour still require verification.
 - Pre-push verification of the full-screen controls on the FRQ-06 branch passed ./init.sh and pnpm run check with 73 tests. Playback implementation commit 4225ea9 and simulator evidence are present.
+
+### 2026-12-26 — FRQ-06 guide clock
+
+- Fixed stale native guide time and local sample replay. macOS Debug build, GuideProbe (Vancouver and Los Angeles) and pnpm run check (73 tests) passed. Verify a live provider boundary on device next.
