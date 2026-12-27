@@ -4,6 +4,25 @@ import Darwin
 @main
 struct GuideProbe {
     static func main() async throws {
+        // A summer fixture and winter system date cross the UK clock change.
+        let iso = ISO8601DateFormatter()
+        let snapshot = Int64(iso.date(from: "2026-07-10T12:00:00Z")!.timeIntervalSince1970)
+        let current = iso.date(from: "2026-12-27T05:15:00Z")!
+        for zone in ["America/Vancouver", "America/Los_Angeles"] {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: zone)!
+            let sample = GuideTime(snapshot: snapshot, current: current, calendar: calendar)
+            let replay = Date(timeIntervalSince1970: Double(sample.now))
+            for component in [Calendar.Component.hour, .minute, .second] {
+                precondition(calendar.component(component, from: replay) == calendar.component(component, from: current))
+            }
+            for elapsed in [0.0, 3600.0] {
+                let system = current.addingTimeInterval(elapsed)
+                let live = GuideTime(snapshot: snapshot, current: system, live: true, calendar: calendar)
+                precondition(live.now == Int64(system.timeIntervalSince1970))
+            }
+            print("\(zone): system and replay hour \(calendar.component(.hour, from: replay))")
+        }
         let paths = CommandLine.arguments.dropFirst()
         guard paths.count == 3 else {
             print("Usage: GuideProbe <UK.sqlite> <stress-50k.sqlite> <stress-100k.sqlite>")

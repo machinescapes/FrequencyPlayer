@@ -155,6 +155,9 @@
 - Isolated the existing recorder changes for issue #21. `./init.sh` passed 73/73; macOS, iOS Simulator and tvOS Simulator builds passed, and the Mac bundle contained its launch-agent plist. `RecorderProbe` with the local XC fixture verified durable scheduling, deduplication, overlap rejection, live capture, cancellation and media retrieval. Physical pairing, unattended capture and intended-provider playback remain unverified.
 
 - Recorder backed up in draft PR #23, stacked on the Apple app draft PR #22. Guide clock remains separately reviewable in PR #19.
+### 2026-12-26 — FRQ-06 guide clock
+
+- Fixed stale native guide time and local sample replay. macOS Debug build, GuideProbe (Vancouver and Los Angeles) and pnpm run check (73 tests) passed. Verify a live provider boundary on device next.
 ### Session 2026-11-27: frq-08 dependency upgrade
 
 - Upgraded in four green commits: tooling, pnpm, Remix 3.3.0, Node 26. No Remix upgrade guide exists for 3.x; package changelogs used.
@@ -173,16 +176,24 @@
 - PR #22 review: `XCProbe` verified edited and cleared User-Agent round-trips while preserving channel selection and order; authenticated HLS and guide checks passed. Clock correction remains in #19, verified separately.
 
 ### Apple stack — PR #23 alignment
+### Apple stack — PR #19 alignment
+
+- Synchronized with its base `codex/frq-06-apple-uk-design`; the native source is unchanged by the merge. `./init.sh` passed typecheck, lint and 73/73 tests.
+- PR #22 review: `XCProbe` verified edited and cleared User-Agent round-trips while preserving channel selection and order; authenticated HLS and guide checks passed. Clock correction remains in #19, verified separately.
+
+### Apple stack — PR #19 alignment
 
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
 - #22 second Codex round: short-EPG line-break/tab regression failed before the patch and passed afterward; retained rejection of other controls. Silent-mode playback override remains a product decision.
 
 ### Apple stack — PR #23 alignment
+### Apple stack — PR #19 alignment
 
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
 - #22 third review: compact Now/Next now handles Up/Down and keyboard activation. iPhone Simulator XCTest opened the expected BBC Two HD details; screenshot attached in `/tmp/frequency-stack-compact-retry.xcresult`. Broad keyboard audit remains #28.
 
 ### Apple stack — PR #23 alignment
+### Apple stack — PR #19 alignment
 
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
 - #22 review: imported/synced setup metadata updates the active category session before save. XCProbe verified password retention and successful authenticated resolution with the imported header rather than the stale one.
@@ -192,3 +203,6 @@
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
 
 - RecorderProbe verified delayed first-playable-segment warnings and no warnings for acquisition during pre-roll. All existing recorder fixture checks also passed.
+### Apple stack — PR #19 alignment
+
+- Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.

@@ -189,6 +189,16 @@ struct GuideView: View {
                     focusedTime = clock.now
                 }
             }
+            .onChange(of: clock.start) { old, new in
+                // Preserve the visible time when the half-hour window advances.
+                let shifted = offset.x + CGFloat(old - new) / 3600 * hourWidth
+                if shifted < 0 || shifted >= x(clock.end) {
+                    focusedTime = clock.now
+                    position.scrollTo(x: nowOffset, y: offset.y)
+                } else {
+                    position.scrollTo(x: shifted, y: offset.y)
+                }
+            }
             .onChange(of: selectedChannel?.id) { _, selected in
                 guard let selected,
                       let index = catalogue.channels.firstIndex(where: { $0.id == selected }),

@@ -346,17 +346,17 @@ struct GuideTime {
     let start: Int64
     let end: Int64
     let now: Int64
+    let live: Bool
 
-    init(snapshot: Int64, current: Date = .now, live: Bool = false) {
+    init(snapshot: Int64, current: Date = .now, live: Bool = false, calendar: Calendar = .autoupdatingCurrent) {
+        self.live = live
         let liveClock = Int64(current.timeIntervalSince1970)
         // Keep the frozen review build useful after its sample week has passed.
-        // Replay its captured date using the review device's current UK time of day.
+        // Replay its captured date using the review device's local time of day.
         let demoClock: Int64
         if live || abs(liveClock - snapshot) < 86400 {
             demoClock = liveClock
         } else {
-            var calendar = Calendar(identifier: .gregorian)
-            if let uk = TimeZone(identifier: "Europe/London") { calendar.timeZone = uk }
             let time = calendar.dateComponents([.hour, .minute, .second], from: current)
             let date = Date(timeIntervalSince1970: TimeInterval(snapshot))
             let clock = calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0,

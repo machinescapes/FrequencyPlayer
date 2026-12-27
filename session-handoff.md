@@ -90,3 +90,9 @@
 - Recorder warning change `pnpm run check` passed 73/73.
 
 - RecorderProbe with recovered first-segment warning cases exited 0.
+
+- PR #23 synchronized with `main`; preserved the branch feature records and both progress histories.
+
+- Inspected the carried #19 GuideStore, GuideView and App clock changes in the #23 merge candidate. No unexpected product changes.
+
+- #23 rebased onto main via merge, `./init.sh` exited 0.
