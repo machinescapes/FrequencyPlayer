@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 #if !os(tvOS)
 import UniformTypeIdentifiers
 #endif
@@ -146,6 +149,13 @@ private struct FrequencyRoot: View {
     @State private var previewProgramme: Programme?
     @State private var previewNext: Programme?
     @State private var playback = ChannelPlayback()
+    #if os(macOS)
+    @State private var popOut = PreviewPopOut()
+    @FocusState private var channelsPopOutFocused: Bool
+    @FocusState private var guidePopOutFocused: Bool
+    @State private var guidePreviewPopOutFocused = false
+    @State private var restoringGuidePopOut = false
+    #endif
     @FocusState private var channelFocus: String?
     @FocusState private var sourceTabFocused: Bool
     @State private var scrollToChannel: String?
@@ -165,7 +175,7 @@ private struct FrequencyRoot: View {
     @State private var keyboardInUse = false
     @State private var guideKey: GuideKeyEvent?
 
-    private enum KeyboardTarget { case channelsTab, guideTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, previewAudio, previewFullScreen, guide }
+    private enum KeyboardTarget { case channelsTab, guideTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, previewAudio, previewFullScreen, previewPopOut, guide }
     @State private var detail: Selection?
     @State private var playing: Selection?
     @FocusState private var guideTabFocused: Bool
@@ -268,9 +278,18 @@ private struct FrequencyRoot: View {
         } message: { channel in
             Text("\(channel.title) will still be available in Channels and Guide.")
         }
-        .onDisappear { playback.stop() }
+        .onDisappear {
+            #if os(macOS)
+            popOut.close(restore: false)
+            #endif
+            playback.stop()
+        }
         .onChange(of: playing) { _, selection in
             if let selection {
+                #if os(macOS)
+                popOut.close(restore: false)
+                guidePreviewPopOutFocused = false
+                #endif
                 guidePreviewAudioFocused = false
                 playback.tune(selection.channel, store: store, preview: false)
             } else {
@@ -282,14 +301,20 @@ private struct FrequencyRoot: View {
         }
         .onChange(of: destination) { _, new in
             keyboardFilterIndex = nil
-            if new == .guide, let catalogue { guideFilter = defaultGuideFilter(catalogue) }
+            if new == .guide, detail == nil, let catalogue { guideFilter = defaultGuideFilter(catalogue) }
             resumePreview()
         }
         .onChange(of: detail?.channel.id) { _, _ in
+            #if os(macOS)
+            if !guidePopOutFocused { guidePreviewPopOutFocused = false }
+            #endif
             guidePreviewAudioFocused = false
             if destination == .guide { resumePreview() }
         }
         .onChange(of: guideFilter) { _, filter in
+            #if os(macOS)
+            if restoringGuidePopOut { restoringGuidePopOut = false; return }
+            #endif
             if let selectedChannel, !filter.includes(selectedChannel, favourites: favouriteIDs) {
                 self.selectedChannel = nil
             }
@@ -329,7 +354,7 @@ private struct FrequencyRoot: View {
         .onChange(of: previewChannel?.id) { _, id in
             previewProgramme = nil
             previewNext = nil
-            if id == nil && (keyboardTarget == .previewAudio || keyboardTarget == .previewFullScreen) { focusChannelFilter() }
+            if id == nil && keyboardTargetIsPreview { focusChannelFilter() }
             if destination == .channels { resumePreview() }
         }
         .onChange(of: previewAudioEnabled) { _, enabled in
@@ -549,10 +574,13 @@ private struct FrequencyRoot: View {
 
     private func signOut() throws {
         try XCKeychain.remove()
+        #if os(macOS)
+        popOut.close(restore: false)
+        #endif
+        playback.stop()
         account = nil
         lineup = nil
         if providerOnly {
-            playback.stop()
             catalogue = nil
             clock = nil
             store = GuideStore()
@@ -571,6 +599,9 @@ private struct FrequencyRoot: View {
     private func activate(_ store: GuideStore, catalogue: Catalogue, live: Bool) {
         needsProvider = false
         failure = nil
+        #if os(macOS)
+        popOut.close(restore: false)
+        #endif
         playback.stop()
         detail = nil
         playing = nil
@@ -645,6 +676,9 @@ private struct FrequencyRoot: View {
 
     private func resumePreview() {
         guard playing == nil else { return }
+        #if os(macOS)
+        guard popOut.channelID == nil else { return }
+        #endif
         if orderDraft != nil || previewSuspended {
             playback.stop()
             return
@@ -709,6 +743,22 @@ private struct FrequencyRoot: View {
             return true
         }
         if let detail {
+            #if os(macOS)
+            if guidePreviewPopOutFocused {
+                switch key {
+                case .activate: showPopOut(detail, from: .guide); return true
+                case .left:
+                    guidePreviewPopOutFocused = false
+                    guidePreviewAudioFocused = true
+                    return true
+                default: break
+                }
+            } else if key == .right && guidePreviewAudioFocused {
+                guidePreviewPopOutFocused = true
+                guidePreviewAudioFocused = false
+                return true
+            }
+            #endif
             switch key {
             case .escape: self.detail = nil
             case .right: guidePreviewAudioFocused = true
@@ -740,7 +790,24 @@ private struct FrequencyRoot: View {
             }
             return true
         }
-        if destination == .channels && (keyboardTarget == .previewAudio || keyboardTarget == .previewFullScreen) {
+        if destination == .channels && keyboardTargetIsPreview {
+            #if os(macOS)
+            if keyboardTarget == .previewPopOut {
+                switch key {
+                case .activate:
+                    if let previewChannel {
+                        showPopOut(Selection(channel: previewChannel, programme: currentPreviewProgramme(for: previewChannel)), from: .channels)
+                    }
+                    return true
+                case .left: keyboardTarget = .previewFullScreen; return true
+                case .right: return true
+                default: break
+                }
+            } else if keyboardTarget == .previewFullScreen && key == .right {
+                keyboardTarget = .previewPopOut
+                return true
+            }
+            #endif
             switch key {
             case .activate:
                 if keyboardTarget == .previewAudio { previewAudioEnabled.toggle() }
@@ -908,10 +975,80 @@ private struct FrequencyRoot: View {
         }
     }
 
+    private var keyboardTargetIsPreview: Bool {
+        keyboardTarget == .previewAudio || keyboardTarget == .previewFullScreen || keyboardTarget == .previewPopOut
+    }
+
+    #if os(macOS)
+    private func showPopOut(_ selection: Selection, from origin: Destination) {
+        if popOut.channelID != nil { popOut.bringForward(); return }
+        let originalCategory = categoryFilter
+        let originalGuideFilter = guideFilter
+        let originalGeneration = catalogueGeneration
+        let fromKeyboard = keyboardInUse
+        // Resume only if the inline picture has not already tuned this channel.
+        if playback.channelID != selection.channel.id { resumePreview() }
+        popOut.show(channel: selection.channel, playback: playback, owner: NSApp.keyWindow) {
+            guard catalogueGeneration == originalGeneration else { return }
+            if orderDraft != nil || previewSuspended { resumePreview(); return }
+            destination = origin
+            if origin == .guide {
+                restoringGuidePopOut = guideFilter != originalGuideFilter
+                guideFilter = originalGuideFilter
+                selectedChannel = selection.channel
+                detail = selection
+                guidePopOutFocused = true
+                if fromKeyboard { guidePreviewPopOutFocused = true }
+            } else {
+                focusFirstAfterFilter = false
+                categoryFilter = originalCategory
+                selectedChannel = selection.channel
+                previewChannel = selection.channel
+                keyboardTarget = .previewPopOut
+                channelsPopOutFocused = true
+            }
+        }
+    }
+
+    private func popOutButton(for selection: Selection, from origin: Destination) -> some View {
+        let guide = origin == .guide
+        let detached = popOut.channelID != nil
+        let title = detached ? "Show preview window" : "Pop out preview"
+        return Button {
+            showPopOut(selection, from: origin)
+        } label: {
+            Image(systemName: "macwindow.on.rectangle")
+        }
+        .buttonStyle(PreviewIconStyle(keyboardFocus: keyboardInUse && (guide ? guidePreviewPopOutFocused : keyboardTarget == .previewPopOut)))
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(guide ? "details.popOut" : "preview.popOut")
+        .focused(guide ? $guidePopOutFocused : $channelsPopOutFocused)
+    }
+    #endif
+
+    private var previewIsDetached: Bool {
+        #if os(macOS)
+        popOut.channelID != nil
+        #else
+        false
+        #endif
+    }
+
     private func previewPicture<Controls: View>(_ channel: Channel, id: String,
                                                  @ViewBuilder controls: () -> Controls) -> some View {
-        ChannelPicture(playback: playback, channel: channel,
-                       controlsInset: PreviewIconStyle.target + 2 * PreviewIconStyle.overlayPadding)
+        Group {
+            if previewIsDetached {
+                Color.black.overlay(alignment: .top) {
+                    Text("Preview in separate window")
+                        .font(.caption)
+                        .foregroundStyle(Palette.muted)
+                        .padding(4)
+                }
+            } else {
+                ChannelPicture(playback: playback, channel: channel,
+                               controlsInset: PreviewIconStyle.target + 2 * PreviewIconStyle.overlayPadding)
+            }
+        }
             .aspectRatio(16 / 9, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .accessibilityIdentifier(id)
@@ -948,6 +1085,9 @@ private struct FrequencyRoot: View {
             previewFullScreenButton(keyboardFocus: keyboardInUse && keyboardTarget == .previewFullScreen, id: "preview.watch") {
                 watch(channel)
             }
+            #if os(macOS)
+            popOutButton(for: Selection(channel: channel, programme: currentPreviewProgramme(for: channel)), from: .channels)
+            #endif
         }
 
         let info = VStack(alignment: .leading, spacing: 6) {
@@ -1032,7 +1172,11 @@ private struct FrequencyRoot: View {
         orderDraft = editable
         let start = editable.first(where: { $0.id == id }) ?? editable.first
         orderSelection = start?.id
+        #if os(macOS)
+        if popOut.channelID == nil { playback.stop() }
+        #else
         playback.stop()
+        #endif
         #if os(tvOS)
         channelFocus = start?.id
         #endif
@@ -1369,6 +1513,14 @@ private struct FrequencyRoot: View {
         moveChannel(channel.id, to: order[destination].id, scroll: true)
     }
 
+    private var guidePopOutHasKeyboardFocus: Bool {
+        #if os(macOS)
+        guidePreviewPopOutFocused
+        #else
+        false
+        #endif
+    }
+
     private func details(_ selection: Selection, close: Bool) -> some View {
         VStack(alignment: .leading, spacing: 17) {
             HStack {
@@ -1388,7 +1540,7 @@ private struct FrequencyRoot: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 11) {
                     previewPicture(selection.channel, id: "details.thumbnail") {
-                        previewFullScreenButton(keyboardFocus: keyboardInUse && !guidePreviewAudioFocused, id: "details.player") {
+                        previewFullScreenButton(keyboardFocus: keyboardInUse && !guidePreviewAudioFocused && !guidePopOutHasKeyboardFocus, id: "details.player") {
                             playing = selection
                         }
                         .focused($detailPlayFocused)
@@ -1396,6 +1548,9 @@ private struct FrequencyRoot: View {
                         .onAppear { detailPlayFocused = true }
                         #endif
                         previewAudioButton(keyboardFocus: keyboardInUse && guidePreviewAudioFocused, id: "details.previewAudio")
+                        #if os(macOS)
+                        popOutButton(for: selection, from: .guide)
+                        #endif
                     }
                     Text(selection.programme?.title ?? selection.channel.title)
                         .font(.title.weight(.semibold))

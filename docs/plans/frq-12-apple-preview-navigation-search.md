@@ -10,7 +10,7 @@ The approved implementation stack starts with #27 (shared preview controls), the
 
 | Track | User-facing result |
 | --- | --- |
-| [#26 Pop out](https://github.com/machinescapes/FrequencyPlayer/issues/26) | Detach the live picture into an app-owned Mac window and use system Picture in Picture on supported iPhone/iPad configurations. Offer full-screen as the fallback, including on Apple TV; no custom floating Apple TV window. |
+| [#26 Pop out](https://github.com/machinescapes/FrequencyPlayer/issues/26) | Detach the live picture into an app-owned Mac window. Use full screen on iPhone/iPad and Apple TV: Apple’s documented iOS Picture in Picture setup requires media playback configuration that bypasses Silent mode, which Frequency must respect. No custom floating Apple TV window. |
 | [#27 Preview controls](https://github.com/machinescapes/FrequencyPlayer/issues/27) | Put speaker, full-screen and (where supported) pop-out icons on the video in both Channels and Guide. Keep labelled, focusable controls even when the video is loading or shows a fallback. |
 | [#28 Keyboard and accessibility](https://github.com/machinescapes/FrequencyPlayer/issues/28) | Audit the entire native app; fix keyboard and accessibility defects in the affected browse, search and playback paths, and file separately scoped issues for other audit findings. |
 | [#29 Feed search](https://github.com/machinescapes/FrequencyPlayer/issues/29) | Find live channels across the active feed, including channels outside the saved browse lineup; see Now/Next, change favourites, preview and watch without visiting Source setup. Not cross-provider or programme-title search. |

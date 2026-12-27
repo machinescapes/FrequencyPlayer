@@ -39,6 +39,18 @@ Choose **Add favourites**, search for channels, then select stars and choose **D
 
 Both Channels and Guide put **Preview audio** and **Open full screen** on the picture. The speaker setting is shared between the two previews and does not control full-screen audio. On Channels, use Right at the edge of a row to reach the speaker, then Right again for full screen. In Guide details, Left selects full screen and Right selects the speaker.
 
+### Pop out live video on Mac
+
+Choose **Pop out preview** on the Channels or Guide picture. The separate window keeps playing the same channel while you browse; choose **Show preview window** to bring it forward. Escape, Command-W or the window's close button returns the video to the app. Full screen replaces the pop-out. iPad, iPhone and Apple TV keep the full-screen action; Frequency does not switch iOS to the media audio-session policy that overrides Silent mode.
+
+To check playback continuity locally, start `node apple/Scripts/xc-fixture.mjs` then run:
+
+```sh
+mkdir -p apple/.build/review
+xcrun swiftc -parse-as-library apple/Frequency/{XCLineup,XCProvider,XCGuide,GuideStore,ChannelArtwork,ChannelPlayback,Theme,PreviewPopOut}.swift apple/Scripts/PopOutProbe.swift -lsqlite3 -o apple/.build/review/PopOutProbe
+apple/.build/review/PopOutProbe
+```
+
 ## Local Mac provider
 
 For development, create `apple/provider.local.json` beside `project.yml` and relaunch with `pnpm run mac`. Use your own values in this example.

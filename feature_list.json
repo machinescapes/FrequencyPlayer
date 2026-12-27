@@ -326,7 +326,8 @@
       "verification": {
         "check": "73/73 passed for #27 preview controls",
         "browser": "Not applicable: native-only; see native preview tests",
-        "preview_controls": "macOS Debug built; two targeted tests each passed on iPhone, iPad and tvOS simulators. See docs/screenshots/frq-12/. Hardware testing and remaining tracks pending."
+        "preview_controls": "macOS Debug built; two targeted tests each passed on iPhone, iPad and tvOS simulators. See docs/screenshots/frq-12/. Hardware testing and remaining tracks pending.",
+        "mac_pop_out": "Mac Debug, iOS Simulator and tvOS Simulator built; PopOutProbe passed native-window close and same AVPlayerItem across advancing local HLS. Mac XCTest/screenshot and physical-device playback remain unverified."
       },
       "next_steps": [
         "Read the implementation plan at docs/plans/frq-12-apple-preview-navigation-search.md before starting work.",

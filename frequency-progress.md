@@ -285,3 +285,8 @@
 
 - User approved the native FRQ-12 plan. Started the stack from `6b7cb71` with shared speaker and full-screen buttons on the Channels and Guide picture. Preserved shared preview audio, full-screen behavior and Silent mode. Added stable control labels, focus rings and 44-point minimum targets on iOS. No resize work started.
 - `./init.sh` and `pnpm run check` passed (73 tests); macOS Debug built. Two targeted tests each passed on iPhone, iPad and Apple TV simulators, covering shared speaker state, keyboard/remote use and full-screen round trips. Fixed fallback text overlapping the icons and reran all six tests. Evidence is in `docs/screenshots/frq-12/`. Hardware playback and the full accessibility audit remain open.
+
+### FRQ-12 — Mac pop-out playback (#26)
+
+- Added a Mac preview window to the stack above #31. It rehosts the active channel, does not retune when the user browses, closes with Escape or Command-W, and dismisses when opening full screen or changing provider. iPhone, iPad, and Apple TV retain full screen. The iOS Silent-mode policy is unchanged.
+- `./init.sh` and `pnpm run check` passed (73/73). macOS arm64, iOS Simulator and tvOS Simulator built. `PopOutProbe` exercised repeated native windows, window-scoped Escape and Command-W, an advancing local HLS stream, and retained item/mute state. Mac XCTest did not start execution in this session; end-to-end UI and screenshot evidence are still pending.

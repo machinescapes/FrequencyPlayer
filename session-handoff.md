@@ -2,59 +2,57 @@
 
 ## Verified Now
 
-- What is currently working: Approved FRQ-12 from merged main `6b7cb71`. Channels and Guide share labelled speaker and full-screen buttons drawn on the preview, with the existing audio preference and fallback status.
-- What verification actually ran: `./init.sh` and `pnpm run check` passed (73/73); macOS arm64 Debug build and two focused tests each on iPhone, iPad and tvOS simulators passed after the fallback-layout fix.
+- What is currently working: FRQ-12 #31 preview controls are mergeable; hosted Quality and Codex review completed without findings. #26 Mac pop-out is stacked on its branch.
+- What verification actually ran: `./init.sh` and `pnpm run check` (73/73), Debug builds on Mac/iOS Simulator/tvOS Simulator, and `PopOutProbe` using a local live HLS stream with native-window Escape and Command-W.
 
 ## Changed This Session
 
-- Code or behavior added: Preview controls (#27), keyboard and Apple TV remote paths to the icons, and targeted assertions for label, audio preference and icon size/placement.
-- Infrastructure or harness changes: Isolated feature worktree, with XCTest screenshots under `docs/screenshots/frq-12/`; shared recorder worktree was not altered.
+- Code or behavior added: Mac-only separate preview window with pinned playback, a button to bring it forward, close/restore, and cleanup on full-screen promotion or provider changes. Full screen remains the only iOS/tvOS expansion action.
+- Infrastructure or harness changes: Added an AppKit/HLS probe and a Mac XCTest path. Used an isolated worktree; did not switch the user’s shared checkout or deploy to their installed app.
 
 ## Broken Or Unverified
 
-- Known defect: Pop-out (#26), the full native accessibility audit (#28) and feed search (#29) are not part of this first track.
-- Unverified path: Physical input, live-provider playback and Silent mode were not exercised. This Swift-only change has no web browser impact.
-- Risk for the next session: Do not change the iOS audio session to bypass Silent mode to enable PiP. Keep a full-screen fallback if PiP cannot meet the policy.
+- Known defect: Mac XCTest runner launched but did not reach the test body, with and without signing. The probe validates window event dispatch and item continuity but not end-to-end app focus or screen appearance.
+- Unverified path: Mac click/resize/focus golden path, Guide pop-out return, and signed physical iPad playback. Screenshot could not be captured from this session.
+- Risk for the next session: Keep #26 draft until end-to-end tests/evidence. Respect iPhone Silent mode; do not change audio session for system PiP.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: Pop-out playback (#26), stacked on #27; then the accessibility audit and fixes (#28) and feed search (#29).
-- Why it is next: Pop-out needs the shared overlay and must be available before testing end-to-end focus restoration.
-- What counts as passing: Same player and item during presentation changes, no duplicate audio or stream reconnections, reliable Escape/Close, platform fallback, and native evidence.
-- What must not change during that step: Respect Silent mode and preserve existing history/prefs. No inline preview resize plan until the #26–#29 implementation stack is verified.
+- Highest-priority unfinished feature: Finish #26 app UI verification; stack the native accessibility audit and fixes (#28), then feed search (#29).
+- Why it is next: The pop-out adds a focused surface that must be covered by the keyboard/accessibility audit.
+- What counts as passing: Pass real Mac click, Escape, window controls, UI focus restoration and background channel browsing; then verify the remaining stack with native evidence.
+- What must not change during that step: Preserve audio/session policy and provider settings. Do not plan separately requested inline preview resizing before the stack is tested.
 
 ## Commands
 
 - Startup: `./init.sh` on Node 26; `cd apple && xcodegen generate`.
-- Verification: `pnpm run check`; `xcodebuild` for macOS and targeted iOS/tvOS simulator tests (`testChannelPreviewAndFullScreen`, `testChannelsPreviewAudioPreference`, and the tvOS `testUKGuideRoundTrip`).
-- Focused debug command: Run `xcrun xcresulttool get test-results summary --path <result.xcresult>` for the targeted suite.
+- Verification: `pnpm run check`; Mac/iOS/tvOS Debug builds; see `apple/README.md` for `PopOutProbe`.
+- Focused debug command: Run `testPreviewPopOutKeepsChannelAndReturnsToOrigin` from the `Frequency macOS` scheme in an interactive Xcode session.
 
 ### Work log
 
-- `./init.sh` passed: typecheck, lint, 73 tests.
+- `./init.sh` passed on the #31 branch base, 73/73 tests.
 
-- FRQ-12 plan approved by user; moved to `in_progress` on merged `main`.
+- macOS pop-out Debug build exited 0.
 
-- macOS Debug build exited 0 (`controls-mac.log`).
+- PopOutProbe passed against local live HLS (same item and playback advances through repeated windows; no audio preference changes).
 
-- `pnpm run check` exited 0 (`controls-check.log`).
+- iOS Simulator fallback Debug build exited 0.
 
-- tvOS simulator targeted XCTest exited 0 (`controls-tv.log`).
+- tvOS Simulator fallback Debug build exited 0.
 
-- iPad simulator targeted XCTest exited 0 (`controls-ipad.log`).
+- Pop-out `pnpm run check` exited 0; 73 tests in `check.log`.
 
-- iPhone simulator targeted XCTest exited 0 (`controls-iphone.log`).
+- Mac XCTest runner launched but did not start tests after two minutes. The standalone accessory probe could not become the key app; adjusted it to test direct, window-number-scoped event dispatch.
 
-- iPad Guide screenshot revealed fallback status partly covered by overlay. Reserved a separate fallback status area; rerunning device tests.
+- Final PopOutProbe passed live HLS, Escape and Cmd-W event dispatch to the pop-out window, and same-item playback.
 
-- Final macOS Debug build exited 0.
+- Signed Mac XCTest retry also did not reach test execution; stopped the stalled local runner. Native window screenshot capture was unavailable.
 
-- Final tv targeted XCTest exited 0 (`controls-tv-final.log`).
+- Signed Mac app/XCTest run exited 143 (`mac-popout-signed.log`).
 
-- Final `pnpm run check` exited 0 (`controls-check-final.log`).
+- Final `pnpm run check` passed (73/73).
 
-- Final iphone targeted XCTest exited 0 (`controls-iphone-final.log`).
+- Final macOS arm64 Debug build passed.
 
-- Final ipad targeted XCTest exited 0 (`controls-ipad-final.log`).
-
-- `79377a1` committed preview controls, tests, documentation and fixture screenshots.
+- `bb559b9` committed the Mac pop-out and its integration probe.
