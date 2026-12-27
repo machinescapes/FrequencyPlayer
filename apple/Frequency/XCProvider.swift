@@ -466,7 +466,9 @@ private struct XCShortGuide: Decodable {
             func text(_ key: Keys) -> String {
                 guard let value = try? entry.decode(String.self, forKey: key) else { return "" }
                 if let bytes = Data(base64Encoded: value), let decoded = String(data: bytes, encoding: .utf8),
-                   !decoded.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) {
+                   !decoded.unicodeScalars.contains(where: { scalar in
+                       CharacterSet.controlCharacters.contains(scalar) && ![9, 10, 13].contains(scalar.value)
+                   }) {
                     return decoded
                 }
                 return value
