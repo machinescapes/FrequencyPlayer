@@ -645,6 +645,52 @@ final class FrequencyUITests: XCTestCase {
     }
     #endif
 
+    #if os(macOS)
+    @MainActor
+    func testPreviewPopOutKeepsChannelAndReturnsToOrigin() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--channels", "--offline-review", "--xc-fixture", "--reset-home-fixture", "--reset-preview-audio-fixture"]
+        app.launch()
+        let picker = app.buttons["channels.category"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        picker.click()
+        app.buttons["General"].click()
+        let first = app.buttons["channel.channel:bbconelondon.uk"]
+        let second = app.buttons["channel.channel:bbctwo.uk"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        first.click()
+        let pop = app.buttons["preview.popOut"]
+        XCTAssertTrue(pop.waitForExistence(timeout: 5))
+        let preview = app.staticTexts["preview.channel"]
+        XCTAssertEqual(preview.label, "BBC One")
+        pop.click()
+        let window = app.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "Frequency Preview —")).firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 5))
+        XCTAssertEqual(window.title, "Frequency Preview — BBC One")
+        capture("mac-pop-out")
+        XCTAssertEqual(pop.label, "Show preview window")
+        second.click()
+        XCTAssertEqual(preview.label, "BBC Two HD")
+        XCTAssertEqual(window.title, "Frequency Preview — BBC One")
+        pop.click()
+        XCTAssertEqual(app.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "Frequency Preview —")).count, 1)
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(window.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(preview.label, "BBC One")
+        XCTAssertEqual(pop.label, "Pop out preview")
+        pop.click()
+        XCTAssertTrue(window.waitForExistence(timeout: 5))
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(window.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(preview.exists)
+        pop.click()
+        XCTAssertTrue(window.waitForExistence(timeout: 5))
+        app.buttons["preview.watch"].click()
+        XCTAssertTrue(app.buttons["player.back"].waitForExistence(timeout: 5))
+        XCTAssertTrue(window.waitForNonExistence(timeout: 5))
+    }
+    #endif
+
     @MainActor
     func testChannelPreviewAndFullScreen() {
         let app = XCUIApplication()
