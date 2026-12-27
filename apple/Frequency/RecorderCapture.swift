@@ -47,6 +47,26 @@ struct LivePlaylist {
     }
 }
 
+// Do not reset for a single stale response. A second low window must advance
+// before treating it as a new timeline. Keep the old cursor until a clip is saved.
+struct CaptureCursor {
+    private var rollbackCandidate: Int64?
+
+    mutating func pending(in list: LivePlaylist, after last: Int64?) -> (clips: [LivePlaylist.Segment], reset: Bool) {
+        guard let latest = list.clips.last else { return ([], false) }
+        guard let last else { return ([latest], false) }
+        if latest.number >= last {
+            rollbackCandidate = nil
+            return (list.clips.filter { $0.number > last }, false)
+        }
+        if let candidate = rollbackCandidate, latest.number > candidate {
+            return (list.clips, true)
+        }
+        rollbackCandidate = latest.number
+        return ([], false)
+    }
+}
+
 final class RecordingFiles {
     let directory: URL
     var manifest: URL { directory.appendingPathComponent("index.m3u8") }
@@ -65,7 +85,7 @@ final class RecordingFiles {
                 if line == "#EXT-X-DISCONTINUITY" || line.hasPrefix("#EXTINF:") || line.hasSuffix(".ts") {
                     lines += line + "\n"
                     if line.hasSuffix(".ts") {
-                        last = Int64(line.dropLast(3))
+                        last = Self.sourceSequence(in: line)
                         count += 1
                     }
                 }
@@ -73,12 +93,21 @@ final class RecordingFiles {
         }
     }
 
+    static func sourceSequence(in name: String) -> Int64? {
+        guard name.hasSuffix(".ts") else { return nil }
+        let parts = name.dropLast(3).split(separator: "-", omittingEmptySubsequences: false)
+        guard (1...2).contains(parts.count), parts.allSatisfy({ !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) } }),
+              parts.allSatisfy({ Int64($0) != nil }), let sequence = parts.last else { return nil }
+        return Int64(sequence)
+    }
+
     func append(_ data: Data, clip: LivePlaylist.Segment, gap: Bool) throws {
         guard data.count >= 188, data.count % 188 == 0,
               stride(from: 0, to: data.count, by: 188).allSatisfy({ data[$0] == 0x47 }) else {
             throw LivePlaylist.unsupported
         }
-        let name = "\(clip.number).ts"
+        // Include local ordinal to avoid overwriting footage after an upstream reset.
+        let name = "\(count)-\(clip.number).ts"
         try data.write(to: directory.appendingPathComponent(name), options: .atomic)
         target = max(target, Int(ceil(clip.duration)))
         var next = lines
@@ -141,6 +170,7 @@ struct LiveCapture {
         guard let url = account.streamURLs(id: streamID).first else { throw LivePlaylist.unsupported }
         var interrupted = files.count > 0
         var lastAdvance = Date.now
+        var cursor = CaptureCursor()
         while Int64(Date.now.timeIntervalSince1970) < until {
             try Task.checkCancellation()
             var delay = 2.0
@@ -148,11 +178,11 @@ struct LiveCapture {
                 let list = try await playlist(url, master: true)
                 guard let latest = list.clips.last else { throw LivePlaylist.unsupported }
                 delay = min(6, max(1, latest.duration / 2))
-                // Start at the live edge, without copying the whole rewind window.
-                for clip in list.clips where clip.number > (files.last ?? (latest.number - 1)) {
+                let pending = cursor.pending(in: list, after: files.last)
+                for (index, clip) in pending.clips.enumerated() {
                     try Task.checkCancellation()
                     guard Int64(Date.now.timeIntervalSince1970) < until else { break }
-                    let gap = files.last.map { clip.number != $0 + 1 } ?? false
+                    let gap = (pending.reset && index == 0) || (files.last.map { clip.number != $0 + 1 } ?? false)
                     let (data, _) = try await fetch(clip.url, limit: 32 * 1024 * 1024)
                     try Self.space(at: directory, seconds: 0)
                     try files.append(data, clip: clip, gap: gap)

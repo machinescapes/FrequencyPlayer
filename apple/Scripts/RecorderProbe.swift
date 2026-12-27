@@ -6,6 +6,7 @@ struct RecorderProbe {
     static func main() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
+        try verifySequenceReset(at: root.appendingPathComponent("reset"))
         let account = try XCAccount(portal: "http://127.0.0.1:44187/agent", username: "demo",
                                     password: "demo-pass", userAgent: "Frequency Fixture Client/1.0")
         let service = try RecorderService(directory: root) { input in
@@ -54,4 +55,37 @@ struct RecorderProbe {
         precondition(media.data?.first == 0x47)
         print("Passed sliding live window, cancellation and media retrieval")
     }
+
+    static func verifySequenceReset(at directory: URL) throws {
+        let base = URL(string: "http://127.0.0.1/stream.m3u8")!
+        func window(_ sequence: Int64) throws -> LivePlaylist {
+            try LivePlaylist("#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:\(sequence)\n#EXTINF:2,\nclip.ts", base: base)
+        }
+        var packet = Data(repeating: 0, count: 188)
+        packet[0] = 0x47
+        let files = try RecordingFiles(directory: directory)
+        // A legacy recording has sequence-only filenames; resume without rewriting it.
+        try packet.write(to: directory.appendingPathComponent("10000.ts"))
+        try "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\n10000.ts\n#EXT-X-ENDLIST\n"
+            .write(to: files.manifest, atomically: true, encoding: .utf8)
+        let resumed = try RecordingFiles(directory: directory)
+        precondition(resumed.last == 10000 && resumed.count == 1)
+        var cursor = CaptureCursor()
+        let initial = cursor.pending(in: try window(0), after: resumed.last)
+        let recovered = cursor.pending(in: try window(10000), after: resumed.last)
+        precondition(initial.clips.isEmpty && recovered.clips.isEmpty && !recovered.reset)
+        let lower = cursor.pending(in: try window(0), after: resumed.last)
+        let reset = cursor.pending(in: try window(1), after: resumed.last)
+        precondition(lower.clips.isEmpty && reset.reset && reset.clips.map(\.number) == [1])
+        try resumed.append(packet, clip: reset.clips[0], gap: reset.reset)
+        let reopened = try RecordingFiles(directory: directory)
+        let next = cursor.pending(in: try window(2), after: reopened.last)
+        precondition(reopened.last == 1 && !next.reset && next.clips.map(\.number) == [2])
+        try reopened.append(packet, clip: next.clips[0], gap: false)
+        let playlist = try String(contentsOf: reopened.manifest, encoding: .utf8)
+        precondition(playlist.contains("10000.ts\n#EXT-X-DISCONTINUITY\n#EXTINF:2.0,\n1-1.ts"))
+        precondition(playlist.contains("2-2.ts") && RecordingFiles.sourceSequence(in: "../1-1.ts") == nil)
+        print("Recovered from a rolled-back sequence after resume without overwriting earlier segments.")
+    }
+
 }

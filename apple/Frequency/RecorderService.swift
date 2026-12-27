@@ -110,7 +110,7 @@ actor RecorderService {
                 if current == id { task?.cancel() }
             case .media(let id, let file):
                 guard let job = jobs[id], job.playable,
-                      file == "index.m3u8" || (file.hasSuffix(".ts") && Int64(file.dropLast(3)) != nil) else {
+                      file == "index.m3u8" || RecordingFiles.sourceSequence(in: file) != nil else {
                     throw RecorderIssue.unavailable
                 }
                 let url = store.directory.appendingPathComponent(job.id).appendingPathComponent(file)

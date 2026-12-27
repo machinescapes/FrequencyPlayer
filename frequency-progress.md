@@ -204,3 +204,17 @@
 ### Apple stack — PR #30 alignment
 
 - Synchronized with its base `codex/frq-11-apple-channels`; the native source is unchanged by the merge. `./init.sh` passed typecheck, lint and 73/73 tests.
+- PR #23 review: RecorderProbe verified rollback detection across a resumed legacy manifest, discontinuity insertion, distinct local filenames, durable scheduling, cancellation and fixture media retrieval. `pnpm run check` passed 73/73.
+- PR #22 review: `XCProbe` verified edited and cleared User-Agent round-trips while preserving channel selection and order; authenticated HLS and guide checks passed. Clock correction remains in #19, verified separately.
+
+### Apple stack — PR #23 alignment
+
+- Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+
+### Apple stack — PR #25 alignment
+
+- Synchronized with its base `codex/frq-07-mac-recorder`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+
+### Apple stack — PR #30 alignment
+
+- Synchronized with its base `codex/frq-11-apple-channels`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
