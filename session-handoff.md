@@ -37,3 +37,7 @@
 - FRQ-12 registered as `not_started` with `plan_status: draft`; four implementation issues are open.
 
 - `pnpm run check` exited 0; see `/tmp/frequency-frq12-check.log`.
+
+- `ea71ef1` committed the FRQ-12 draft plan, registry and planning handoff.
+
+- Opened docs-only draft PR #30, stacked on PR #25; the four implementation issues remain open.
