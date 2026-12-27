@@ -256,6 +256,52 @@ final class FrequencyUITests: XCTestCase {
     }
 
     @MainActor
+    func testChannelsPreviewAudioPreference() {
+        let app = XCUIApplication()
+        let arguments = ["--channels", "--offline-review", "--xc-fixture", "--reset-home-fixture"]
+        app.launchArguments = arguments + ["--reset-preview-audio-fixture"]
+        app.launch()
+        let picker = app.buttons["channels.category"]
+        let first = app.buttons["channel.channel:bbconelondon.uk"]
+        let preview = app.staticTexts["preview.channel"]
+        let audio = app.buttons["preview.audio"]
+
+        func showPreview() {
+            XCTAssertTrue(picker.waitForExistence(timeout: 10))
+            picker.tap()
+            app.buttons["General"].tap()
+            XCTAssertTrue(first.waitForExistence(timeout: 5))
+            first.tap()
+            XCTAssertTrue(audio.waitForExistence(timeout: 5))
+        }
+
+        showPreview()
+        XCTAssertEqual(audio.value as? String, "On")
+        let initial = preview.label
+        capture("channels-preview-audio-on")
+        audio.tap()
+        XCTAssertEqual(audio.value as? String, "Off")
+        XCTAssertEqual(preview.label, initial)
+        app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
+        XCTAssertNotEqual(preview.label, initial)
+        XCTAssertEqual(audio.value as? String, "Off")
+
+        // The right edge leads from the current row to the audio button.
+        for _ in 0..<8 { app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: []) }
+        let beforeToggle = preview.label
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertEqual(audio.value as? String, "On")
+        XCTAssertEqual(preview.label, beforeToggle)
+        audio.tap()
+        capture("channels-preview-audio-off")
+        app.terminate()
+        app.launchArguments = arguments
+        app.launch()
+        showPreview()
+        XCTAssertEqual(audio.value as? String, "Off")
+    }
+
+    @MainActor
     func testHardwareKeyboardChannelNavigation() {
         let app = XCUIApplication()
         app.launchArguments = ["--channels", "--offline-review", "--xc-fixture", "--reset-home-fixture"]
@@ -513,7 +559,7 @@ final class FrequencyUITests: XCTestCase {
     @MainActor
     func testChannelPreviewAndFullScreen() {
         let app = XCUIApplication()
-        app.launchArguments = ["--channels", "--offline-review", "--xc-fixture", "--reset-home-fixture"]
+        app.launchArguments = ["--channels", "--offline-review", "--xc-fixture", "--reset-home-fixture", "--reset-preview-audio-fixture"]
         app.launch()
         let first = app.buttons["channel.channel:bbconelondon.uk"]
         let second = app.buttons["channel.channel:bbctwo.uk"]
@@ -532,6 +578,10 @@ final class FrequencyUITests: XCTestCase {
         capture("apple-tv-channel-sidebar")
         remote.press(.select)
         #else
+        let picker = app.buttons["channels.category"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        picker.clickOrTap()
+        app.buttons["General"].clickOrTap()
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         first.clickOrTap()
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
@@ -561,7 +611,18 @@ final class FrequencyUITests: XCTestCase {
         #endif
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
         XCTAssertEqual(preview.label, watchedChannel)
-        #if !os(tvOS)
+        #if os(tvOS)
+        let audio = app.buttons["preview.audio"]
+        let open = app.buttons["preview.watch"]
+        XCTAssertEqual(audio.value as? String, "On")
+        for _ in 0..<6 where !audio.hasFocus && !open.hasFocus { remote.press(.right) }
+        if open.hasFocus { remote.press(.up) }
+        XCTAssertTrue(audio.hasFocus)
+        remote.press(.select)
+        XCTAssertEqual(audio.value as? String, "Off")
+        XCTAssertFalse(back.exists)
+        capture("apple-tv-preview-audio-off")
+        #else
         app.buttons["preview.watch"].clickOrTap()
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         #endif

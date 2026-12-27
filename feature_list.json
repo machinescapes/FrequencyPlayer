@@ -239,7 +239,7 @@
       "type": "feature",
       "plan": "docs/plans/frq-11-apple-channels.md",
       "plan_status": "approved",
-      "summary": "Square TV-readable cards, grouped All channels and Favourites, and consistent mixed-input navigation.",
+      "summary": "Square TV-readable cards, grouped All channels and Favourites, mixed-input navigation, and autoplaying previews with a persistent audio toggle.",
       "summary_of_intent": "User: ‘the Home and Channels view should be merged and called \"Channels\"’; ‘navigation should be ensured to be working from touch to the keyboard arrow navigation/enter.’",
       "scope": [
         "apple/ — native Channels browsing and focus"
@@ -247,11 +247,12 @@
       "verification": {
         "check": "73/73 passed; macOS, iOS Simulator, and tvOS Simulator built",
         "browser": "Not rerun for this native-only in-progress change",
-        "native_ui": "iPhone grouping and square tiles, Apple TV remote preview/playback navigation and iPad mixed input passed on simulators; Return injection did not activate in iPhone XCTest, so physical keyboard verification remains open. Screenshots in docs/screenshots/frq-11/."
+        "native_ui": "iPhone grouping and square tiles, Apple TV remote preview/playback navigation and iPad mixed input passed on simulators; Return injection did not activate in iPhone XCTest, so physical keyboard verification remains open. Screenshots in docs/screenshots/frq-11/.",
+        "preview_audio": "Local XC/HLS probe verified retune, mute without player reset, and audible full-screen promotion; iPhone, iPad, and tvOS simulators verified their audio controls. Physical-device playback is pending."
       },
       "next_steps": [
         "Read the implementation plan at docs/plans/frq-11-apple-channels.md before starting work.",
-        "Merge the native destinations, then verify mixed-input navigation on each supported platform."
+        "Verify mixed-input navigation and preview playback on physical Apple devices before closing FRQ-11."
       ]
     }
   ]

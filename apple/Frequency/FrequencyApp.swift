@@ -5,13 +5,18 @@ import UniformTypeIdentifiers
 
 @main
 struct FrequencyApp: App {
-    #if os(macOS)
     init() {
+        #if DEBUG
+        if CommandLine.arguments.contains("--xc-fixture") && CommandLine.arguments.contains("--reset-preview-audio-fixture") {
+            XCLineupStore.preferences.removeObject(forKey: "frequency.channels.previewAudio")
+        }
+        #endif
+        #if os(macOS)
         if CommandLine.arguments.contains("--recorder-agent") {
             RecorderAgent.run()
         }
+        #endif
     }
-    #endif
 
     var body: some Scene {
         WindowGroup {
@@ -125,6 +130,15 @@ private struct FrequencyRoot: View {
     }
     @State private var selectedChannel: Channel?
     @State private var previewChannel: Channel?
+    @AppStorage("frequency.channels.previewAudio", store: XCLineupStore.preferences) private var previewAudioEnabled = true
+
+    private var previewSuspended: Bool {
+        #if !os(tvOS)
+        if showingRecordings { return true }
+        #endif
+        return scenePhase == .background || showingSetup || addingFavourites || pendingRemoval != nil
+    }
+
     private struct PreviewRequest: Equatable {
         let channel: String?
         let now: Int64?
@@ -151,7 +165,7 @@ private struct FrequencyRoot: View {
     @State private var keyboardInUse = false
     @State private var guideKey: GuideKeyEvent?
 
-    private enum KeyboardTarget { case channelsTab, guideTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, guide }
+    private enum KeyboardTarget { case channelsTab, guideTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, previewAudio, guide }
     @State private var detail: Selection?
     @State private var playing: Selection?
     @FocusState private var guideTabFocused: Bool
@@ -312,8 +326,15 @@ private struct FrequencyRoot: View {
         .onChange(of: previewChannel?.id) { _, id in
             previewProgramme = nil
             previewNext = nil
-            if id != nil { resumePreview() }
+            if id == nil && keyboardTarget == .previewAudio { focusChannelFilter() }
+            if destination == .channels { resumePreview() }
         }
+        .onChange(of: previewAudioEnabled) { _, enabled in
+            if destination == .channels && playing == nil {
+                playback.setPreviewAudioEnabled(enabled)
+            }
+        }
+        .onChange(of: previewSuspended) { _, _ in resumePreview() }
         .task(id: PreviewRequest(channel: previewChannel?.id, now: clock?.now)) {
             guard let channel = previewChannel, let clock else { return }
             guard let listings = try? await store.previewListings(for: channel, now: clock.now),
@@ -623,13 +644,14 @@ private struct FrequencyRoot: View {
 
     private func resumePreview() {
         guard playing == nil else { return }
-        if orderDraft != nil {
+        if orderDraft != nil || previewSuspended {
             playback.stop()
             return
         }
         let channel = destination == .guide ? detail?.channel : previewChannel
         if let channel {
-            playback.tune(channel, store: store, preview: true)
+            playback.tune(channel, store: store, preview: true,
+                          previewAudioEnabled: destination == .channels && previewAudioEnabled)
         } else {
             playback.stop()
         }
@@ -710,6 +732,16 @@ private struct FrequencyRoot: View {
             }
             return true
         }
+        if keyboardTarget == .previewAudio && destination == .channels {
+            switch key {
+            case .activate: previewAudioEnabled.toggle()
+            case .left, .escape, .up, .down:
+                keyboardTarget = .grid
+                if key == .up || key == .down { return handleKeyboard(key) }
+            case .right: break
+            }
+            return true
+        }
         if keyboardTarget == .grid, destination == .channels, let catalogue {
             let rows = channelSections(catalogue).flatMap { section in
                 stride(from: 0, to: section.channels.count, by: gridColumns).map {
@@ -734,6 +766,7 @@ private struct FrequencyRoot: View {
                 focusGridChannel(rows[row + 1][min(column, rows[row + 1].count - 1)])
             case .left where column > 0: focusGridChannel(rows[row][column - 1])
             case .right where column + 1 < rows[row].count: focusGridChannel(rows[row][column + 1])
+            case .right: keyboardTarget = .previewAudio
             default: break
             }
             return true
@@ -844,6 +877,9 @@ private struct FrequencyRoot: View {
                     Group {
                         if let previewChannel, playing == nil, orderDraft == nil {
                             previewSidebar(previewChannel, compact: false)
+                                #if os(tvOS)
+                                .focusSection()
+                                #endif
                         } else {
                             Color.clear
                         }
@@ -873,6 +909,20 @@ private struct FrequencyRoot: View {
         }
         .buttonStyle(ControlStyle())
         .accessibilityIdentifier("preview.watch")
+        let audio = Button {
+            previewAudioEnabled.toggle()
+        } label: {
+            let icon = previewAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill"
+            if compact {
+                Image(systemName: icon)
+            } else {
+                Label("Preview audio", systemImage: icon)
+            }
+        }
+        .buttonStyle(ControlStyle(selected: previewAudioEnabled, keyboardFocus: keyboardInUse && keyboardTarget == .previewAudio))
+        .accessibilityLabel("Preview audio")
+        .accessibilityValue(previewAudioEnabled ? "On" : "Off")
+        .accessibilityIdentifier("preview.audio")
 
         let info = VStack(alignment: .leading, spacing: 6) {
             Text(channel.title)
@@ -895,7 +945,10 @@ private struct FrequencyRoot: View {
         return Group {
             if compact {
                 HStack(spacing: 12) {
-                    info
+                    VStack(alignment: .leading, spacing: 8) {
+                        audio
+                        info
+                    }
                     Spacer(minLength: 0)
                     VStack(alignment: .trailing, spacing: 5) {
                         picture.frame(width: 142)
@@ -905,6 +958,7 @@ private struct FrequencyRoot: View {
             } else {
                 VStack(alignment: .leading, spacing: 16) {
                     picture
+                    audio
                     openPlayer
                     info
                     Spacer(minLength: 0)
