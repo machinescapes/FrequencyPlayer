@@ -4,7 +4,8 @@ import Foundation
 @main
 struct XCProbe {
     @MainActor static func main() async throws {
-        let portal = "http://127.0.0.1:44187"
+        let port = ProcessInfo.processInfo.environment["FREQUENCY_XC_FIXTURE_PORT"] ?? "44187"
+        let portal = "http://127.0.0.1:\(port)"
         let rejected = try XCAccount(portal: portal, username: "demo", password: "wrong")
         do {
             _ = try await XCClient(account: rejected).channels()
@@ -119,6 +120,7 @@ struct XCProbe {
         precondition(listings.first?.title == "XC Evening News & Weather")
         let short = try await store.previewListings(for: catalogue.channels[1], now: now)
         precondition(short.first?.title == "XC Now and Next")
+        precondition(short.first?.summary == "First paragraph.\n\nSecond paragraph.\tMore detail.")
         try await store.installProvider(channels: channels, guide: nil)
         let retained = try await store.previewListings(for: first, now: now)
         precondition(retained.first?.title == "XC Evening News & Weather")
