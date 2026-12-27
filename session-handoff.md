@@ -61,3 +61,7 @@
 - PR #30 synchronized with `codex/frq-11-apple-channels`; preserved the branch feature records and both progress histories.
 
 - `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.
+
+- PR #30 synchronized with `main`; preserved the branch feature records and both progress histories.
+
+- `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-stack-30-init.log`.

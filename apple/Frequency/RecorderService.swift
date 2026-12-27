@@ -158,7 +158,8 @@ actor RecorderService {
             let account = try await resolve(job)
             try Task.checkCancellation()
             guard let stream = Int(job.channel.dropFirst(3)) else { throw LivePlaylist.unsupported }
-            let capture = LiveCapture(account: account, streamID: stream, directory: folder, until: job.until)
+            let capture = LiveCapture(account: account, streamID: stream, directory: folder,
+                                      programmeStart: job.start, until: job.until)
             if let warning = try await capture.run(progress: { count in
                 try Task.checkCancellation()
                 guard var latest = self.jobs[job.id], latest.status == .recording else { throw CancellationError() }
