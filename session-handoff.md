@@ -14,3 +14,5 @@
 
 ## Commands
 - ./init.sh and pnpm run mac passed. Check pnpm run check and RecorderProbe during implementation.
+- ./init.sh passed 73/73 on b1d46af. FRQ-14 remains draft pending approval.
+- Added playback timeline and individual/bulk deletion to the pending FRQ-14 plan. No recordings changed.

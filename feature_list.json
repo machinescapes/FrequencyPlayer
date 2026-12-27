@@ -349,8 +349,8 @@
       "type": "feature",
       "plan_status": "draft",
       "plan": "docs/plans/frq-14-mac-guide-recording.md",
-      "summary": "Schedule on Mac without a phone and improve library and recorder settings.",
-      "summary_of_intent": "User: 'the mac app should be able to record a well. that record menu needs tidying up. it looks amateur. make it look professional. i can't see my recordings on the mac app'",
+      "summary": "Schedule on Mac without a phone, refine recorder settings, seek through recordings and delete individual or selected recordings.",
+      "summary_of_intent": "User also requested playback navigation, individual deletion and Select All. User: 'the mac app should be able to record a well. that record menu needs tidying up. it looks amateur. make it look professional. i can't see my recordings on the mac app'",
       "scope": ["apple/Frequency", "apple/Scripts", "apple/UITests"],
       "verification": { "check": "not_run", "browser": "not_run" },
       "next_steps": ["Obtain plan approval before implementation."]

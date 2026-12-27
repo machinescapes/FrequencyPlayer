@@ -301,3 +301,4 @@ Mac and paired iOS devices share a recording library. The fixture verified the M
 ### FRQ-14 — Mac Guide recording proposal
 
 - Draft based on #35. Confirmed the previous Mac debug product lacked My Recordings and launched the PR build with pnpm run mac. Mac Guide recording awaits approval.
+- Expanded the draft to cover playback seeking, individual deletion and Select All. Existing files and jobs untouched.
