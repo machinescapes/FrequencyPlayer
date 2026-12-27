@@ -15,6 +15,8 @@ From the project root, use the **Run Mac** or **Watch Mac** action in Codex, or 
 | `pnpm run mac` | Generate the Xcode project, build the Mac app, then reopen the new version. |
 | `pnpm run mac:watch` | Launch once and rebuild on changes to Apple sources, fixtures, the project spec or the private plist. Press Ctrl-C to stop watching and leave Frequency open. |
 
+The Mac tasks use an installed **Apple Development** signing identity when available. That gives macOS a consistent app identity for the saved provider password in Keychain across rebuilds. The first launch after switching from an ad hoc build may ask for access once. If macOS names Frequency and the provider Keychain item, choose **Always Allow**. With multiple certificates, set `FREQUENCY_MAC_SIGNING_IDENTITY` to the certificate name or fingerprint to select one consistently. Without a certificate the tasks use an ad hoc signature and Keychain may ask again after rebuilds.
+
 The task builds first, so a failed build keeps the current app running. Each successful save in watch mode restarts the app and interrupts playback. Finish any pending edits before saving Swift files. The launcher only asks this checkout’s local debug copies to close. Choose the Xcode scheme below for SwiftUI previews and debugging.
 
 ```sh

@@ -10,13 +10,26 @@ function run(command, args) {
   execFileSync(command, args, { cwd, stdio: 'inherit' })
 }
 
+function signingArguments() {
+  const configuredIdentity = process.env.FREQUENCY_MAC_SIGNING_IDENTITY?.trim() || undefined
+  const identities = configuredIdentity ? '' : execFileSync(
+    '/usr/bin/security', ['find-identity', '-v', '-p', 'codesigning'], { encoding: 'utf8' },
+  )
+  const identity = configuredIdentity ?? identities.match(/^\s*\d+\) ([A-Fa-f0-9]{40}) "Apple Development: /m)?.[1]
+  if (!identity || identity === '-') {
+    console.warn('Mac build is ad hoc signed. Keychain may ask again after a rebuild.')
+    return ['CODE_SIGN_STYLE=Manual', 'CODE_SIGN_IDENTITY=-']
+  }
+  return ['CODE_SIGN_STYLE=Manual', `CODE_SIGN_IDENTITY=${identity}`]
+}
+
 function launch() {
   try {
     run('xcodegen', ['generate', '--use-cache'])
     run('xcodebuild', [
       '-project', 'Frequency.xcodeproj', '-scheme', 'Frequency macOS',
       '-configuration', 'Debug', '-destination', 'platform=macOS,arch=' + process.arch.replace('x64', 'x86_64'),
-      '-derivedDataPath', '.build/mac', '-quiet', 'build',
+      '-derivedDataPath', '.build/mac', '-quiet', ...signingArguments(), 'build',
     ])
     run('xcrun', ['swift', 'Scripts/relaunch-mac.swift'])
     console.log('Frequency launched.')
