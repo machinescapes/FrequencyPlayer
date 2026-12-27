@@ -132,3 +132,5 @@
 - FRQ-06 remains in progress. Channels → Category → Favourites → Reorder opens a draft for two or more favourites. Done saves a local order per source for Channels, Guide and the channels within each Home group. Cancel restores the previous order. Full provider order and programme IDs stay independent.
 - iPhone and iPad simulator tests moved BBC Two before BBC One with BBC News third, cancelled and repeated the drag, saved, opened Guide, checked the listings and relaunched directly into Guide. All categories retained BBC One first. See docs/apple-uk-design-review.md for both screenshots. Apple TV simulator passed remote reorder and Guide navigation. Mac watch rebuilt and launched Frequency.
 - pnpm run check passed 73/73. GuideProbe verified duplicate, new and missing IDs plus sparse listing queries at 50k and 100k records. Physical devices and live provider coverage remain unverified.
+
+- Scheduled recording feasibility reviewed against Apple background limits. Mac helper proposed for authorised streams. ./init.sh passed 73/73 on retry. FRQ-06 transport edits pending review.

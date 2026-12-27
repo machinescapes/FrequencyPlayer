@@ -2,6 +2,50 @@
 
 ## Verified Now
 
+- What is currently working: FRQ-06 favourite order previously verified. Inherited transport checks below.
+- What verification actually ran: ./init.sh passed on retry, 73 tests.
+
+## Changed This Session
+
+- Code or behavior added: Assessed scheduled recording feasibility only.
+- Infrastructure or harness changes: Restored locked dependencies.
+
+## Broken Or Unverified
+
+- Known defect: GitHub CLI authentication failed.
+- Unverified path: Unattended recording on hardware.
+- Risk for the next session: Review inherited working tree before committing.
+
+## Next Best Step
+
+- Highest-priority unfinished feature: FRQ-06 Apple UK design, approved.
+- Why it is next: Transport changes await review.
+- What counts as passing: Verify controls on target devices and provider.
+- What must not change during that step: Preserve favourites and guide navigation.
+
+## Commands
+
+- Startup: ./init.sh
+- Verification: pnpm run check
+- Focused debug command: pnpm run mac:watch
+
+## Session events
+
+- gh auth status failed. danr-machinescapes has an invalid token and differs from the guide. Inherited uncommitted FRQ-06 transport work, last verified on local HLS, iPad and tvOS. Preserve for review.
+- xcodebuild test /tmp/FrequencyFilterLivePad.xcresult failed in provider flow after adding UI live edge checks. Inspecting assertions and screenshots.
+- ./init.sh stalled in pnpm install on registry.npmjs.org DNS. Checking baseline separately.
+- pnpm run check failed before typecheck (tsc missing during install).
+- LivePad failed waiting for rewind at line 385 with immediately paused live item. Attachment /tmp/frq-livepad-sm.png shows Go Live afterwards. Verify the moving window is published before pausing.
+- xcodebuild test /tmp/FrequencyFilterLivePhone.xcresult exit 65. Checking phone assertion location.
+- ./init.sh > /tmp/frq-recording-retry.log 2>&1 passed including pnpm run check with network access.
+- pnpm run mac:watch launched live pause network refresh change. git diff --check -- apple docs session-handoff.md passed.
+- Rebuilt XCProbe via xcrun swiftc and ran apple/.build/review/TransportProbe with live networking during pause. Passed both paused seeks and Go Live.
+- Original ./init.sh exited 1 on DNS. Network retry passed 73/73.
+
+## Previous verification record
+
+
+
 - What is currently working: Mac app relaunched with category menus in Channels and Guide. Watch Mac active. Channels → Favourites → Reorder saves per-source favourite order for Guide and within Home categories. Favourites is the default on Guide entry when saved channels exist for that source.
 - What verification actually ran: ./init.sh, pnpm run check 73/73, xcodebuild test iPad 5/5, iPhone 1/1 and tvOS 1/1. Header screenshot inspected on offline devices. Stress and sparse guide probes passed. iPhone and iPad passed testDragFavouriteOrderIntoGuide with Cancel, Done, listings, relaunch and full-list checks. Apple TV remote reorder passed.
 
@@ -66,3 +110,4 @@
 - git diff --check -- apple docs feature_list.json frequency-progress.md session-handoff.md passed.
 - xcodebuild test /tmp/FrequencyFilterFavouritesRepeat.xcresult passed the full iPhone favourite drag flow again on a fresh launch.
 - 9e4195c committed per-source favourite ordering shared by Channels and Guide with simulator evidence. git diff --cached --check passed.
+- git commit failed on sandbox .git/index.lock permission. Retrying documentation paths only with git access.

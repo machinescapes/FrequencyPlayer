@@ -197,6 +197,7 @@
         "favourite_order": "2026-12-26: iPhone and iPad simulator tests passed dragging, Cancel, Done, Guide order and listings, relaunch and independent full lineup. Apple TV simulator passed remote reorder and Guide navigation. GuideProbe passed partial and stale rankings and sparse listings. pnpm run check passed 73/73. See docs/screenshots/frq-06/ipad-favourites-edit-order.png and ipad-guide-saved-favourite-order.png."
       },
       "next_steps": [
+        "Review pending Apple full-screen transport changes and verify on physical hardware.",
         "Read the implementation plan at docs/plans/frq-06-apple-uk-design.md before starting work.",
         "If failure recurs, identify a specific affected channel and time, compare the same channel with the other client sequentially, and check provider status codes. Verify programme coverage and real devices. Keep credentials in the app, isolate fixtures and preserve earlier simulator selections."
       ]
