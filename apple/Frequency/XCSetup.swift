@@ -517,7 +517,10 @@ struct XCSetup: View {
     }
 
     private func importLineup(_ incoming: XCLineup) throws {
-        if let categoryAccount, !incoming.matches(categoryAccount) { throw XCLineupError.differentAccount }
+        if let categoryAccount {
+            self.categoryAccount = try incoming.applyingAccountMetadata(to: categoryAccount)
+            collapseCategory()
+        }
         if account.map({ incoming.matches($0) }) != true { password = "" }
         portal = incoming.portal.absoluteString
         username = incoming.username
