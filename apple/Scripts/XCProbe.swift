@@ -80,6 +80,17 @@ struct XCProbe {
         lineup.setGroup(.init(id: "200", name: "UK | Entertainment", included: [911]))
         lineup.setGroup(.init(id: "100", name: "Sports", included: nil))
         lineup.order = [912, 911]
+        var updated = lineup
+        let changed = try XCAccount(portal: account.portal.absoluteString, username: account.username,
+                                    password: account.password, userAgent: "Frequency Updated Fixture/2.0")
+        updated.updateAccountMetadata(from: changed)
+        let edited = try XCLineup.decode(updated.encoded())
+        precondition(edited.userAgent == changed.userAgent && edited.groups == lineup.groups && edited.order == lineup.order)
+        let cleared = try XCAccount(portal: account.portal.absoluteString, username: account.username, password: account.password)
+        updated.updateAccountMetadata(from: cleared)
+        let reset = try XCLineup.decode(updated.encoded())
+        precondition(reset.userAgent == nil && reset.groups == lineup.groups && reset.order == lineup.order)
+        print("Saved and exported edited and cleared User-Agent values without changing the lineup.")
         let shared = try lineup.encoded()
         precondition(!String(decoding: shared, as: UTF8.self).contains(account.password))
         let imported = try XCLineup.decode(shared)
