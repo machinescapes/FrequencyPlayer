@@ -37,6 +37,8 @@ Choose **Add favourites**, search for channels, then select stars and choose **D
 
 **Guide** uses its own filter and the saved channel order. It opens on **Favourites** when there are saved favourites and **All categories** otherwise. On Apple TV, press Up from the first guide row to focus its picker.
 
+On Mac and wide iPad layouts, click or tap a channel name in the Guide’s left column. **Up** and **Down** move the highlighted row and update the preview without opening full screen. **Right** moves into the current programme on that row. **Enter** or **Space** in the channel column opens full screen; **Escape** dismisses the sidebar. On narrow layouts, close the details sheet before navigating the grid.
+
 Both Channels and Guide put **Preview audio** and **Open full screen** on the picture. The speaker setting is shared between the two previews and does not control full-screen audio. On Channels, use Right at the edge of a row to reach the speaker, then Right again for full screen. In Guide details, Left selects full screen and Right selects the speaker.
 
 ### Pop out live video on Mac

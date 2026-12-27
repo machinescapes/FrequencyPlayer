@@ -645,6 +645,35 @@ final class FrequencyUITests: XCTestCase {
     }
     #endif
 
+    #if !os(tvOS)
+    @MainActor
+    func testGuideChannelColumnKeepsArrowFocus() throws {
+        #if os(iOS)
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires the wide Guide sidebar")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        #endif
+        let app = XCUIApplication()
+        app.launchArguments = ["--guide", "--offline-review", "--xc-fixture", "--reset-home-fixture"]
+        app.launch()
+        let second = app.buttons["guide.channel.channel:bbctwo.uk"]
+        XCTAssertTrue(second.waitForExistence(timeout: 10))
+        second.clickOrTap()
+        let title = app.staticTexts["details.channel"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.label, "BBC Two HD")
+        app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "Channel 4", timeout: 3))
+        capture("guide-channel-keyboard")
+        app.typeKey(XCUIKeyboardKey.upArrow.rawValue, modifierFlags: [])
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "BBC Two HD", timeout: 3))
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        XCTAssertTrue(app.buttons["details.close"].waitForNonExistence(timeout: 3))
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        XCTAssertEqual(title.label, "BBC Two HD")
+    }
+    #endif
+
     #if os(macOS)
     @MainActor
     func testPreviewPopOutKeepsChannelAndReturnsToOrigin() throws {
