@@ -142,6 +142,13 @@
 - Verification uses the local HTTP fixture. The intended provider’s actual live seekable ranges and physical remote behaviour still require verification.
 - Pre-push verification of the full-screen controls on the FRQ-06 branch passed ./init.sh and pnpm run check with 73 tests. Playback implementation commit 4225ea9 and simulator evidence are present.
 
+### Mac debug signing and Keychain
+
+- FRQ-06 Mac launch tasks select an installed Apple Development certificate so builds share a designated signing requirement. `pnpm run mac` relaunched the workspace build. `codesign` verified two builds with different code hashes against the same requirement. `./init.sh` and `pnpm run check` passed 73/73.
+- The first signed launch may ask for access to the existing Keychain item. Approval of that account and the next rebuild still need confirmation from the user. The shared recorder changes were kept outside the FRQ-06 commit.
+
+- FRQ-06 publication: linked Apple prototype issue #20; `./init.sh` passed 73/73 in the signing worktree. Guide-clock PR #19 is tracked separately.
+
 ### 2026-12-26 — FRQ-06 guide clock
 
 - Fixed stale native guide time and local sample replay. macOS Debug build, GuideProbe (Vancouver and Los Angeles) and pnpm run check (73 tests) passed. Verify a live provider boundary on device next.
