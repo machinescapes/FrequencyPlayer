@@ -2,32 +2,32 @@
 
 ## Verified Now
 
-- What is currently working: FRQ-06 favourite order previously verified. Inherited transport checks below.
-- What verification actually ran: ./init.sh passed on retry, 73 tests.
+- What is currently working: FRQ-06 full-screen AVPlayer controls, Mac launch and favourite order. The local live playlist supports paused seeks and Go Live.
+- What verification actually ran: ./init.sh and pnpm run check passed 73/73. TransportProbe passed local HLS. iPhone and iPad live and finite controls, tvOS navigation and browser Guide smoke passed.
 
 ## Changed This Session
 
-- Code or behavior added: Assessed scheduled recording feasibility only.
-- Infrastructure or harness changes: Restored locked dependencies.
+- Code or behavior added: Full-screen transport, auto-hide, touch, keyboard and remote interaction. Prior recording feasibility notes recorded separately by 7f9f76b.
+- Infrastructure or harness changes: Sliding playlist and longer recording on the local XC test portal, probe and UI assertions, docs and screenshots.
 
 ## Broken Or Unverified
 
-- Known defect: GitHub CLI authentication failed.
-- Unverified path: Unattended recording on hardware.
-- Risk for the next session: Review inherited working tree before committing.
+- Known defect: Provider responses have been intermittent in earlier sessions.
+- Unverified path: Live seek support for the intended account, physical devices and the physical TV remote.
+- Risk for the next session: Keep test portals isolated from the local source. GitHub identity differs from the guide.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: FRQ-06 Apple UK design, approved.
-- Why it is next: Transport changes await review.
-- What counts as passing: Verify controls on target devices and provider.
-- What must not change during that step: Preserve favourites and guide navigation.
+- Highest-priority unfinished feature: FRQ-06 provider reliability.
+- Why it is next: A provider can expose a live window on only some channels.
+- What counts as passing: Verify an affected channel’s listings, playback and available controls on the intended device.
+- What must not change during that step: Preserve provider settings, saved favourites, ordering and guide navigation.
 
 ## Commands
 
-- Startup: ./init.sh
-- Verification: pnpm run check
-- Focused debug command: pnpm run mac:watch
+- Startup: ./init.sh and pnpm run mac:watch
+- Verification: pnpm run check, node apple/Scripts/xc-fixture.mjs, XCProbe and xcodebuild test on isolated simulators.
+- Focused debug command: apple/.build/review/TransportProbe with the fixture running, or FrequencyUITests/testXCProviderSignInAndGuide.
 
 ## Session events
 
@@ -111,3 +111,18 @@
 - xcodebuild test /tmp/FrequencyFilterFavouritesRepeat.xcresult passed the full iPhone favourite drag flow again on a fresh launch.
 - 9e4195c committed per-source favourite ordering shared by Channels and Guide with simulator evidence. git diff --cached --check passed.
 - git commit failed on sandbox .git/index.lock permission. Retrying documentation paths only with git access.
+- pnpm run check > /tmp/frq-transport-check-end.log passed 73/73 on updated native sources.
+- 7f9f76b committed feasibility notes and session records.
+- xcodebuild test /tmp/FrequencyFilterLivePad3.xcresult failed on prior network policy build after waiting for the first moving range before pause.
+- xcodebuild test /tmp/FrequencyFilterLiveRemote4.xcresult passed tvOS remote and Guide on latest sources. LivePad3 lost the controls at five seconds while waiting for a 10-second playlist refresh. LivePad5 checks range movement while paused.
+- git diff --check -- apple docs passed.
+- xcodebuild test /tmp/FrequencyFilterLivePhone4.xcresult failed awaiting live seeks while playing before the revised pause-first sequence.
+- LivePhone4 also failed the original full-lineup order before playback. Use the same handle gesture as the favourite test, keeping both persistence assertions.
+- xcodebuild test Frequency iOS /tmp/FrequencyFilterLivePad5.xcresult passed testXCProviderSignInAndGuide including the refreshed paused live range, rewind, Go Live, resume and Back. Phone retry uses the previously verified drag handle.
+- git diff --check -- apple docs feature_list.json frequency-progress.md session-handoff.md passed. ps found one launched Mac debug app. Captured live controls screenshot in docs/screenshots/frq-06/ipad-full-screen-live.png.
+- xcodebuild test /tmp/FrequencyFilterLivePhone5.xcresult exited 65. Checking UI test errors for compact fixture.
+- LivePhone5 provider playback interactions completed. Remaining failure line 406 is a text field after reopening setup. Concurrent xcresult export failed with a database lock; retrying sequentially.
+- LivePhone5 attachment full-screen-live inspected. iPhone completed finite and live playback. Immediate Source tap after Back did not present the sheet. Wait for the transition back to preview and the XC field before asserting.
+- git diff --check -- apple docs session-handoff.md frequency-progress.md feature_list.json passed after updating assertions and evidence.
+- xcodebuild test /tmp/FrequencyFilterLivePhone6.xcresult passed finite playback, seeking, paused live edge and setup after Back. Concurrent recorder work switched the shared checkout. Used an isolated FRQ-06 worktree for this commit and left the running Mac watcher on the shared files.
+- git diff --cached --check passed in the isolated feature checkout.

@@ -136,7 +136,6 @@ private struct FrequencyRoot: View {
     private enum KeyboardTarget { case homeTab, channelsTab, guideTab, sourceTab, grid, guide }
     @State private var detail: Selection?
     @State private var playing: Selection?
-    @FocusState private var playerClose: Bool
     @FocusState private var guideTabFocused: Bool
     @FocusState private var channelsTabFocused: Bool
     @FocusState private var detailPlayFocused: Bool
@@ -597,8 +596,14 @@ private struct FrequencyRoot: View {
             return true
         }
         if playing != nil {
-            if key == .escape { playing = nil; return true }
-            return false
+            switch key {
+            case .escape: playing = nil
+            case .activate: playback.togglePlayback()
+            case .left: playback.skip(seconds: -10)
+            case .right: playback.skip(seconds: 10)
+            default: return false
+            }
+            return true
         }
         if detail != nil {
             if key == .escape { detail = nil; return true }
@@ -1172,31 +1177,10 @@ private struct FrequencyRoot: View {
     }
 
     private func player(_ selection: Selection, margin: CGFloat) -> some View {
-        ChannelPicture(playback: playback, channel: selection.channel)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.black.ignoresSafeArea())
-            .overlay(alignment: .topLeading) {
-                HStack(spacing: 12) {
-                    Button {
-                        playing = nil
-                    } label: {
-                        Label(destination == .guide ? "Back to guide" : (destination == .home ? "Back to Home" : "Back to channels"),
-                              systemImage: "chevron.left")
-                    }
-                    .buttonStyle(ControlStyle())
-                    .accessibilityIdentifier("player.back")
-                    #if os(tvOS)
-                    .focused($playerClose)
-                    #endif
-
-                    Text(selection.channel.title)
-                        .font(.subheadline.weight(.semibold))
-                        .padding(10)
-                        .background(Palette.background.opacity(0.8), in: RoundedRectangle(cornerRadius: 8))
-                }
-                .padding(margin)
-            }
-            .onAppear { playerClose = true }
+        FullScreenPlayer(playback: playback, channel: selection.channel, margin: margin,
+                         backTitle: destination == .guide ? "Back to guide" : (destination == .home ? "Back to Home" : "Back to channels")) {
+            playing = nil
+        }
             .onDisappear { detailPlayFocused = detail != nil }
     }
 }

@@ -66,6 +66,15 @@ createServer((request, response) => {
   }
   if (/^\/live\/demo\/demo-pass\/91[01]\.m3u8$/.test(path)) {
     const segment = mode ? `/${mode}/fixture.ts` : '/fixture.ts'
+    // Repeat the short test clip at explicit timestamp discontinuities for skip tests.
+    if (mode === 'agent') {
+      const live = path.endsWith('/911.m3u8')
+      const sequence = live ? Math.floor(now / 10) : 0
+      const clips = Array.from({ length: 6 }, (_, i) => '#EXTINF:10,\n' + segment + '?clip=' + (sequence + i) + '\n')
+      return send(200, 'application/vnd.apple.mpegurl',
+        '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXT-X-MEDIA-SEQUENCE:' + sequence + '\n' +
+        clips.join('#EXT-X-DISCONTINUITY\n') + (live ? '' : '#EXT-X-ENDLIST\n'))
+    }
     return send(200, 'application/vnd.apple.mpegurl',
       `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:10,\n${segment}\n#EXT-X-ENDLIST\n`)
   }

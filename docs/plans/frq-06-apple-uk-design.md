@@ -47,3 +47,7 @@ Use the same list of All categories, Favourites and source categories in Channel
 ## Favourite order in Channels and EPG
 
 While Channels shows Favourites, use the existing Reorder, drag, Cancel and Done interactions on just those channels. Store an optional per-source ordering of favourite IDs separately from membership and the full lineup. Keep the original order for previously unranked lists, append new favourites and reconcile missing channels without losing membership. Reuse this order in the Favourites guide for both modes and within Home groups. Check cancellation, Done, source isolation, immediate guide order, channel programmes and relaunch.
+
+## Full-screen player controls
+
+Use the current AVPlayer session for play, pause and ten-second skips. Read the current item's seekable window, respect its boundaries and offer a return to live when behind a live stream. Keep previews muted, preserve Back and remote navigation, and verify playback on a local HLS fixture plus the unavailable state.

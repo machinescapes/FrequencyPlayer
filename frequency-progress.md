@@ -134,3 +134,9 @@
 - pnpm run check passed 73/73. GuideProbe verified duplicate, new and missing IDs plus sparse listing queries at 50k and 100k records. Physical devices and live provider coverage remain unverified.
 
 - Scheduled recording feasibility reviewed against Apple background limits. Mac helper proposed for authorised streams. ./init.sh passed 73/73 on retry. FRQ-06 transport edits pending review.
+
+### 2026-12-26 — Apple full-screen playback
+
+- FRQ-06 full-screen playback keeps the preview’s AVPlayer item. Play, Pause and Replay follow the player state. Ten-second skips use the seekable range containing the playhead. Go Live uses the live edge while behind. Back, the remote Play/Pause command and keyboard shortcuts are documented in apple/README.md.
+- Local XCProbe verified the paused clock, movement in both directions and live resume in macOS AVPlayer. The iPhone and iPad UI tests passed finite playback, skip, pause, Go Live and Back. See docs/screenshots/frq-06/ipad-full-screen-live.png. Apple TV Simulator passed the remote preview and Guide flows. Native debug app relaunched with pnpm run mac:watch. pnpm run check passed 73/73. Chrome Guide screenshot at /tmp/frq-controls-web.png.
+- Verification uses the local HTTP fixture. The intended provider’s actual live seekable ranges and physical remote behaviour still require verification.

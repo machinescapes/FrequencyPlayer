@@ -34,3 +34,9 @@ The [iPhone Guide](screenshots/frq-06/iphone-guide-favourites.png) keeps the fil
 On the isolated iPad, [dragging the first favourite behind the second](screenshots/frq-06/ipad-favourites-edit-order.png) placed BBC Two ahead of BBC One. Cancel restored the previous order. Done saved the new order in the [Favourites guide](screenshots/frq-06/ipad-guide-saved-favourite-order.png) with BBC News third. The test switched back to the full channel list to check that BBC One still came first there, and reopened the app directly into Guide to verify persistence.
 
 The guide probe also checks duplicate IDs, missing channels, new favourites, channel order and the programme records resolved from the underlying database rows.
+
+## Full-screen playback controls
+
+The HLS test portal uses the repository’s local test clip. The first channel has a fixed duration. The second has a moving live window. The macOS AVPlayer probe checks that the preview becomes full-screen playback with the same item, pausing freezes the playhead, ten-second seeks move it in both directions, and returning to live resumes playback. The offline UI test checks that failed playback still offers Back and hides the transport.
+
+The [iPad live player](screenshots/frq-06/ipad-full-screen-live.png) shows the paused second channel after moving back. The simulator test tapped **Go Live**, verified the return to playing at the live edge, and went back to Channels. The first channel exposed skips and pause without a live button. The test clip is Big Buck Bunny © 2008 Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). See the [fixture source](../test/fixtures/tv/README.md).

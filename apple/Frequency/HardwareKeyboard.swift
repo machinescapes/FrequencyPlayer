@@ -111,7 +111,7 @@ struct HardwareKeyboard: NSViewRepresentable {
                 case 125: key = .down
                 case 123: key = .left
                 case 124: key = .right
-                case 36, 76: key = .activate
+                case 36, 76, 49: key = .activate
                 case 53: key = .escape
                 default: return event
                 }

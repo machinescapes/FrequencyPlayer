@@ -2,6 +2,8 @@
 
 Frequency opens on **Home**. The bundled UK list includes a frozen Freeview guide. Tap a channel once for a muted preview, then tap it again or choose **Open full screen**. On iPad, the preview and action are in the right sidebar. On iPhone, the thumbnail sits on the right of a strip below the channel list. Guide details have the same preview and action. On Apple TV, arrow navigation updates the sidebar and Select opens full screen. With a hardware keyboard, use arrows to move and Escape to go back. Press Space on iPhone or iPad to activate, or Return on Mac. **Now** returns the bundled guide timeline to the review clock.
 
+In full screen, tap the picture or move the pointer to reveal the controls. Use **Pause** and **Play**, or press the Apple TV Play/Pause button. Space toggles playback with a hardware keyboard. Left and Right skip ten seconds within the stream’s seekable range. **Go Live** appears when you’re behind a live feed with a rewind window. It resumes at the live edge. The controls fade after five seconds of playback and stay visible while paused.
+
 ## Run the private build
 
 Requirements include Xcode, XcodeGen, and iOS 18, iPadOS 18, tvOS 18, or macOS 15 and later.
@@ -87,7 +89,7 @@ xcrun simctl spawn <device-udid> log stream --style compact --level info \
   --predicate 'subsystem == "wtf.frequency" AND category == "XC"'
 ```
 
-For a local integration check, run `node apple/Scripts/xc-fixture.mjs` in one terminal and run the iOS `testXCProviderSignInAndGuide` test. The fixture accepts the test-only account `demo` / `demo-pass` at `http://127.0.0.1:44187/agent` when the User-Agent is `Frequency Fixture Client/1.0`. The `/frequency` test portal requires the default `Frequency/1.0` on every request, including XMLTV, the HLS playlist and video segments. The standalone probe verifies portal response variants, credentialed HLS playback, and persistence of an existing guide through a failed refresh:
+For a local integration check, run `node apple/Scripts/xc-fixture.mjs` in one terminal and run the iOS `testXCProviderSignInAndGuide` test. The fixture accepts the test-only account `demo` / `demo-pass` at `http://127.0.0.1:44187/agent` when the User-Agent is `Frequency Fixture Client/1.0`. The `/frequency` test portal requires the default `Frequency/1.0` on every request, including XMLTV, the HLS playlist and video segments. The first two channels on the local test server’s `/agent` route provide a finite playlist and a sliding live window. The standalone probe checks pause, forward and backward movement, return to live, and verifies portal response variants, credentialed HLS playback, and persistence of an existing guide through a failed refresh:
 
 ```sh
 mkdir -p apple/.build/review

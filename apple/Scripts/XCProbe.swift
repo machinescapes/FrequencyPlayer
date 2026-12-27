@@ -123,13 +123,15 @@ struct XCProbe {
         let defaultChannel = try unwrap(defaultCatalogue.channels.first)
         try await checkPlayback(defaultChannel, store: defaultStore)
         print("Frequency/1.0 passed portal, XMLTV, HLS manifest and segment checks with advancing playback.")
-        try await checkPlayback(first, store: store)
+        try await checkPlayback(first, store: store, longRecording: true)
+        try await checkPlayback(catalogue.channels[1], store: store, live: true)
         print("The configured User-Agent passed portal, manifest and segment checks. Playback advanced and promoted in place.")
     }
 
     @MainActor
-    static func checkPlayback(_ first: Channel, store: GuideStore) async throws {
+    static func checkPlayback(_ first: Channel, store: GuideStore, longRecording: Bool = false, live: Bool = false) async throws {
         let playback = ChannelPlayback()
+        defer { playback.stop() }
         playback.tune(first, store: store, preview: true)
         for _ in 0..<45 {
             if playback.state == .available && playback.player.currentTime().seconds > 0.5 { break }
@@ -139,7 +141,50 @@ struct XCProbe {
         precondition(playback.player.currentTime().seconds > 0.5, "XC HLS fixture did not play")
         playback.tune(first, store: store, preview: false)
         precondition(playback.player.currentItem === initial && !playback.player.isMuted)
-        playback.stop()
+        precondition(playback.action == .pause)
+        playback.togglePlayback()
+        for _ in 0..<20 where playback.action != .play {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let paused = playback.player.currentTime().seconds
+        try await Task.sleep(for: .milliseconds(300))
+        precondition(playback.action == .play && abs(playback.player.currentTime().seconds - paused) < 0.1)
+        if live {
+            let window = try unwrap(playback.seekWindow)
+            precondition(window.live && window.canGoBack)
+            playback.skip(seconds: -10)
+            for _ in 0..<40 where playback.seekWindow?.canGoLive != true {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            precondition(playback.seekWindow?.canGoLive == true)
+            playback.goLive()
+            for _ in 0..<60 where playback.seekWindow?.canGoLive != false || playback.action != .pause {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            precondition(playback.seekWindow?.canGoLive == false && playback.action == .pause)
+            print("Live playlist returned to the live edge and resumed.")
+            return
+        }
+        if longRecording {
+            let recording = try unwrap(playback.seekWindow)
+            precondition(!recording.live && recording.end - recording.start > 20)
+            playback.skip(seconds: 10)
+            for _ in 0..<40 where abs(playback.player.currentTime().seconds - paused - 10) > 0.3 {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            precondition(abs(playback.player.currentTime().seconds - paused - 10) < 0.3)
+            playback.skip(seconds: -10)
+            for _ in 0..<40 where abs(playback.player.currentTime().seconds - paused) > 0.3 {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            precondition(abs(playback.player.currentTime().seconds - paused) < 0.3 && playback.action == .play)
+            print("Ten-second seeks in both directions preserved the paused position.")
+        }
+        playback.togglePlayback()
+        for _ in 0..<30 where playback.player.currentTime().seconds <= paused + 0.2 {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        precondition(playback.player.currentTime().seconds > paused + 0.2)
     }
 
     static func unwrap<T>(_ value: T?) throws -> T {

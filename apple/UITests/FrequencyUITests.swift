@@ -54,6 +54,13 @@ final class FrequencyUITests: XCTestCase {
     }
 
     @MainActor
+    private func dragChannel(_ first: XCUIElement, after second: XCUIElement) {
+        let handle = first.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.5))
+        let target = second.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        handle.press(forDuration: 0.8, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.5)
+    }
+
+    @MainActor
     func testDragFavouriteOrderIntoGuide() {
         let app = XCUIApplication()
         app.launchArguments = ["--offline-review", "--xc-fixture", "--reset-home-fixture"]
@@ -87,9 +94,7 @@ final class FrequencyUITests: XCTestCase {
 
         func dragFirstAfterSecond() {
             XCTAssertTrue(done.waitForExistence(timeout: 4))
-            let handle = first.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.5))
-            let target = second.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            handle.press(forDuration: 0.8, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.5)
+            dragChannel(first, after: second)
             XCTAssertLessThan(second.frame.minX, first.frame.minX)
         }
 
@@ -330,7 +335,8 @@ final class FrequencyUITests: XCTestCase {
         app.buttons["channels.reorder"].tap()
         let first = app.buttons["channel.xc:910"]
         let second = app.buttons["channel.xc:911"]
-        first.press(forDuration: 0.6, thenDragTo: second)
+        XCTAssertTrue(app.buttons["channels.reorder.done"].waitForExistence(timeout: 4))
+        dragChannel(first, after: second)
         app.buttons["channels.reorder.done"].tap()
         XCTAssertLessThan(app.buttons["channel.xc:911"].frame.minX, app.buttons["channel.xc:910"].frame.minX)
         let filter = app.buttons["channels.category"]
@@ -354,8 +360,52 @@ final class FrequencyUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Provider channels"].waitForExistence(timeout: 8))
         XCTAssertLessThan(app.buttons["channel.xc:911"].frame.minX, app.buttons["channel.xc:910"].frame.minX)
+        channel.tap()
+        channel.tap()
+        let toggle = app.buttons["player.toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        XCTAssertEqual(toggle.label, "Pause")
+        toggle.tap()
+        XCTAssertEqual(toggle.label, "Play")
+        let forward = app.buttons["player.forward"]
+        let rewind = app.buttons["player.rewind"]
+        XCTAssertTrue(forward.waitForExistence(timeout: 5))
+        XCTAssertTrue(forward.isEnabled)
+        forward.tap()
+        let enabled = NSPredicate(format: "enabled == true")
+        await fulfillment(of: [expectation(for: enabled, evaluatedWith: rewind)], timeout: 6)
+        XCTAssertEqual(toggle.label, "Play")
+        capture("full-screen-transport")
+        rewind.tap()
+        toggle.tap()
+        XCTAssertEqual(toggle.label, "Pause")
+        XCTAssertFalse(app.buttons["player.live"].exists)
+        app.buttons["player.back"].tap()
+        XCTAssertFalse(toggle.exists)
+
+        let liveChannel = app.buttons["channel.xc:911"]
+        liveChannel.tap()
+        liveChannel.tap()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        toggle.tap()
+        XCTAssertEqual(toggle.label, "Play")
+        // A live HLS playlist may need a refresh (one 10-second segment)
+        // before the simulator publishes its first seekable range.
+        XCTAssertTrue(rewind.waitForExistence(timeout: 18))
+        await fulfillment(of: [expectation(for: enabled, evaluatedWith: rewind)], timeout: 6)
+        rewind.tap()
+        let live = app.buttons["player.live"]
+        XCTAssertTrue(live.waitForExistence(timeout: 6))
+        capture("full-screen-live")
+        live.tap()
+        XCTAssertTrue(live.waitForNonExistence(timeout: 6))
+        XCTAssertEqual(toggle.label, "Pause")
+        app.buttons["player.back"].tap()
+
+        XCTAssertTrue(app.staticTexts["preview.channel"].waitForExistence(timeout: 5))
         app.buttons["nav.source"].tap()
-        XCTAssertEqual(app.textFields["xc.userAgent"].value as? String, "Frequency Fixture Client/1.0")
+        XCTAssertTrue(agent.waitForExistence(timeout: 5))
+        XCTAssertEqual(agent.value as? String, "Frequency Fixture Client/1.0")
         app.buttons["xc.categories"].tap()
         XCTAssertTrue(approval.waitForExistence(timeout: 5))
         approval.tap()
@@ -450,6 +500,9 @@ final class FrequencyUITests: XCTestCase {
         #endif
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         XCTAssertEqual(back.label, "Back to channels")
+        XCTAssertFalse(app.buttons["player.toggle"].exists)
+        XCTAssertFalse(app.buttons["player.forward"].exists)
+        XCTAssertFalse(app.buttons["player.rewind"].exists)
         capture("full-screen-channel")
         #if os(tvOS)
         remote.press(.menu)
