@@ -2,49 +2,41 @@
 
 ## Verified Now
 
-- What is currently working: The current workspace Mac debug app relaunched with a stable development signature. Prior full-screen playback and favourite order evidence is in frequency-progress.md.
-- What verification actually ran: ./init.sh and pnpm run check passed 73/73. pnpm run mac relaunched the shared build. codesign verified separate compiled builds with different code hashes against the same designated requirement.
+- What is currently working: PR #22 incorporates the current main tooling and catalogue; Apple source is unchanged by the merge.
+- What verification actually ran: `./init.sh` passed before and after the merge (73/73), including the merged candidate on Node 26.15.1.
 
 ## Changed This Session
 
-- Code or behavior added: Run Mac and Watch Mac select an installed Apple Development certificate. The existing account remains in Keychain.
-- Infrastructure or harness changes: Documented the signing identity override and first-launch approval in apple/README.md. Kept shared recorder edits outside the signing commit.
+- Code or behavior added: No new product behavior; resolved conflicts in the feature registry, progress log and handoff, retaining both histories.
+- Infrastructure or harness changes: Merged main into the Apple PR branch without rewriting history. Working on the PR stack in isolated worktrees.
 
 ## Broken Or Unverified
 
-- Known defect: Ad hoc builds can trigger repeated Keychain approval. Earlier provider failures remain intermittent.
-- Unverified path: Confirm the existing account’s approval survives the next rebuild on this Mac after the user approves the newly signed copy.
-- Risk for the next session: Launching a build with a different certificate can prompt again. The active GitHub account spelling differs from the project guide.
+- Known defect: No implementation defect observed in this merge resolution.
+- Unverified path: Physical Apple device and live provider checks are unchanged; GitHub review findings will be handled on their owning branches.
+- Risk for the next session: Preserve stacked PR bases and do not treat draft status as a failing check or merge the stack without authorization.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: FRQ-06 provider reliability and physical playback controls.
-- Why it is next: The intended provider and physical remotes still need verification.
-- What counts as passing: Verify the saved account opens after rebuilding and check provider playback and its transport capabilities on the intended device.
-- What must not change during that step: Preserve the saved account, favourites and guide ordering.
+- Highest-priority unfinished feature: FRQ-06 Apple prototype review, then its dependent recorder, Channels and plan branches.
+- Why it is next: #22 is the base of the native stack.
+- What counts as passing: Every PR is conflict-free against its stated base, Quality is green and actionable review feedback has verification.
+- What must not change during that step: Preserve user worktree edits, feature approvals and unrelated web behavior.
 
 ## Commands
 
-- Startup: ./init.sh
-- Verification: pnpm run check and pnpm run mac
-- Focused debug command: codesign -dr - apple/.build/mac/Build/Products/Debug/Frequency.app
+- Startup: `./init.sh`
+- Verification: `pnpm run check` via `./init.sh`; `git diff --cached --check`
+- Focused debug command: `gh pr view 22 --json mergeable,mergeStateStatus,statusCheckRollup,reviews`
 
-## Session events
+### Review log
+- `./init.sh` exited 0; see `/tmp/frequency-pr-stack-init.log`.
 
-- ./init.sh passed typecheck, lint and all 73 tests. The shared recorder checkout has uncommitted changes. Existing local Mac build is ad hoc signed. GitHub identity differs from the project guide.
+- GitHub accepted reviewer request `gh pr edit 22 --add-reviewer codex`.
+- PR #22 conflicts with main in the feature registry, progress, and handoff; no code conflicts in merge preview.
 
-- Manual Xcode build signed successfully with the existing Apple Development identity.
+- Sent `@codex review` requests on #19, #23, #25 and #30; GitHub did not list the bot as a pending formal reviewer on #22 after `gh pr edit`.
 
-- 9bdd412 committed stable signing for the Mac launch tasks and documented Keychain approval.
+- Resolved #22 merge conflicts by preserving both feature histories (FRQ-05 verified passing), both progress logs and this handoff.
 
-- pnpm run check passed typecheck, lint and all 73 tests after the launch task change.
-
-- Publication baseline: `./init.sh` exit 0; see `/tmp/frequency-apple-pr-init.log`.
-
-- Linked FRQ-06 to issue #20. GitHub authentication verified as `danr-machinescapes`. Guide-clock PR #19 remains separate.
-
-- Committed `d64b746` with FRQ-06 publication baseline and issue linkage.
-
-- Draft PR #22 opened against `main`; remote includes Mac signing commits `9bdd412` and `1bc4583`.
-
-- Git merge preview found only documentation and feature-metadata conflicts with guide-clock PR #19 after the signing push. Keep the code in PR #19.
+- Merged #22 candidate `./init.sh` on v26.15.1 exited 0; see `/tmp/frequency-pr-stack-22-merged-init.log`.
