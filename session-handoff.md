@@ -2,45 +2,43 @@
 
 ## Verified Now
 
-- What is currently working: FRQ-11 Channels preview retunes on focus, and device-local preview audio defaults on. The branch remains stacked on the physical iPad build 2 source.
-- What verification actually ran: Startup and final web checks passed; the local XC/HLS probe, iPhone/iPad/tvOS simulator paths, and macOS build passed. See the verification log below.
+- What is currently working: Frequency 0.1 (build 3), built from `08a00dc`, installed over build 2 and launched on the connected 11-inch iPad Pro.
+- What verification actually ran: Startup passed 73/73. Device build and signature checks passed; `devicectl` confirmed build 3 and launch. Prior simulator and local playback verification is recorded in `frequency-progress.md`.
 
 ## Changed This Session
 
-- Code or behavior added: Added the preview-only audio control for touch, keyboard and remote; suspend previews behind modal UI and in the background. Guide stays muted and full screen does not inherit preview mute.
-- Infrastructure or harness changes: Extended simulator UI checks and the local XC/HLS probe in the isolated FRQ-11 worktree. No remote PR or device was updated.
+- Code or behavior added: None; installed the existing FRQ-11 Channels redesign, including preview autoplay and audio.
+- Infrastructure or harness changes: Signed Debug device build using the existing bundle ID. No PR, remote branch, or unrelated worktree was changed.
 
 ## Broken Or Unverified
 
-- Known defect: Physical Return/Enter not yet independently verified in the original Channels redesign.
-- Unverified path: Physical preview playback and intended provider.
-- Risk for the next session: Keep preview mute separate from Guide and full-screen playback.
+- Known defect: No installation defect observed.
+- Unverified path: Live provider playback, physical keyboard Return, audio output on the iPad, and TV viewing-distance readability still need hardware checks. Successful launch is not a playback test.
+- Risk for the next session: Use an in-place install with the existing signing team and bundle ID to keep local settings.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: FRQ-11 native Channels.
-- Why it is next: The requested audio change passed locally; hardware regression checks for FRQ-11 remain.
-- What counts as passing: Verify physical-device preview audio, keyboard Return, and TV viewing-distance readability after the user requests an install.
-- What must not change during that step: Guide, full-screen audio, saved provider settings, recording and the deployed build until a new install is requested.
+- Highest-priority unfinished feature: FRQ-11 native Channels (approved and in progress).
+- Why it is next: Build 3 is on the connected iPad and ready for hardware review.
+- What counts as passing: Preview retunes with arrows, starts audible by default, and the mute setting persists without affecting full screen. Verify hardware Return and TV readability separately.
+- What must not change during that step: Saved provider settings, favourites, and independent Guide and full-screen playback.
 
 ## Commands
 
 - Startup: `./init.sh`
-- Verification: `pnpm run check`, native builds and focused XCTest.
-- Focused debug command: `node apple/Scripts/xc-fixture.mjs` for authorised local test streams (no live provider required).
+- Verification: `xcodebuild` signed Debug device build, `codesign --verify --deep --strict`, and `xcrun devicectl device install app`, `device info apps`, `device process launch`.
+- Focused debug command: `xcrun devicectl list devices`
 
-### Verification log
+### Deployment log
 
-- `./init.sh` passed 73/73 before applying the preview change.
-- `xcrun swiftc -parse-as-library apple/Frequency/{XCLineup,XCProvider,XCGuide,GuideStore,ChannelArtwork,ChannelPlayback,Theme}.swift apple/Scripts/XCProbe.swift -lsqlite3 -o /tmp/frq11-preview-xcprobe && /tmp/frq11-preview-xcprobe` passed with the local XC fixture: advancing preview on retune, mute in place, full-screen sound restored.
-- `xcodebuild -project apple/Frequency.xcodeproj -scheme 'Frequency macOS' -destination 'platform=macOS' -derivedDataPath /tmp/frequency-publication/derived-macOS CODE_SIGNING_ALLOWED=NO build` passed.
+- `./init.sh` exited 0; see `/tmp/frq11-ipad-init.log`.
 
-- Final `pnpm run check` exited 0 (see `/tmp/frq11-preview-check.log`).
-- tvOS `xcodebuild … -scheme 'Frequency tvOS' … -only-testing:Frequency tvOS UI Tests/FrequencyUITests/testChannelPreviewAndFullScreen … test` passed on the Apple TV 4K simulator.
-- Initial iPhone `testChannelPreviewAndFullScreen` revealed an older test assumption: BBC tiles are not materialized at the top of grouped All channels. Updating test to opt into General before tapping those tiles and rerunning.
-- iPhone `testChannelsPreviewAudioPreference` passed: touch mute, Down updated preview, right-edge keyboard activation restored audio, and mute persisted after relaunch. Screenshot saved in `docs/screenshots/frq-11/iphone-preview-audio-on.png`.
-- Final tvOS `xcodebuild … -scheme 'Frequency tvOS' … -only-testing:Frequency tvOS UI Tests/FrequencyUITests/testChannelPreviewAndFullScreen … test` passed with the added right/up remote focus and Select to mute checks.
-- Final iPhone `xcodebuild … -scheme 'Frequency iOS' … test` passed `testChannelPreviewAndFullScreen` and `testChannelsPreviewAudioPreference` (2/2); `/tmp/frq11-preview-audio-ios-final.log` includes the full invocation.
-- iPad `xcodebuild … -scheme 'Frequency iOS' -destination 'platform=iOS Simulator,id=B68B93E6-EEE9-45BC-BAB7-AF96C2E0485C' … -only-testing:Frequency iOS UI Tests/FrequencyUITests/testChannelsPreviewAudioPreference … test-without-building` passed; full invocation in `/tmp/frq11-preview-audio-ipad.log`.
+- Signed `xcodebuild` for Frequency iOS (Debug, physical iPad, automatic signing, build 3) exited 0; full invocation in `/tmp/frq11-ipad-build3/build.log`.
 
-- `4db4717` committed Channels preview autoplay, audio preference, and verification evidence.
+- `codesign --verify --deep --strict` and bundle ID/build number checks exited 0.
+
+- `xcrun devicectl device install app` for build 3 exited 0; see `/tmp/frq11-ipad-build3/install.log`.
+
+- `xcrun devicectl device info apps` exited 0; see `/tmp/frq11-ipad-build3/apps.log`.
+
+- `xcrun devicectl device process launch --terminate-existing` exited 0; see `/tmp/frq11-ipad-build3/launch.log`.
