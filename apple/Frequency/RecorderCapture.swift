@@ -125,6 +125,7 @@ struct LiveCapture {
     let account: XCAccount
     let streamID: Int
     let directory: URL
+    let programmeStart: Int64
     let until: Int64
 
     private func fetch(_ url: URL, limit: Int) async throws -> (Data, URL) {
@@ -186,8 +187,11 @@ struct LiveCapture {
                     let (data, _) = try await fetch(clip.url, limit: 32 * 1024 * 1024)
                     try Self.space(at: directory, seconds: 0)
                     try files.append(data, clip: clip, gap: gap)
-                    interrupted = interrupted || gap
-                    lastAdvance = .now
+                    let acquired = Date.now
+                    let missedStart = files.count == 1 &&
+                        acquired.timeIntervalSince1970 - clip.duration > Double(programmeStart)
+                    interrupted = interrupted || gap || missedStart
+                    lastAdvance = acquired
                     try await progress(files.count)
                 }
                 if Date.now.timeIntervalSince(lastAdvance) > latest.duration * 3 { interrupted = true }

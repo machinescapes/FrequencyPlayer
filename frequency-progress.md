@@ -178,6 +178,9 @@
 - Published as draft PR #25, stacked on recorder PR #23.
 
 - FRQ-11 Guide scrolling: a shared vertical scroll view keeps the channel names and programmes aligned, with horizontal scrolling confined to the programme grid. iPhone and iPad simulator checks covered vertical scrolling in both columns, ignored horizontal drags from the channel rail, horizontal timeline movement, and opening a channel after scrolling. iPhone Guide round trip confirmed a direct touch still opens the programme after scrolling and returning to Now. Apple TV Guide remote round trip and macOS build passed. Screenshot: `docs/screenshots/frq-11/iphone-guide-rail-scroll.png`. Physical build 3 unchanged.
+### 2026-12-26 — FRQ-06 guide clock
+
+- Fixed stale native guide time and local sample replay. macOS Debug build, GuideProbe (Vancouver and Los Angeles) and pnpm run check (73 tests) passed. Verify a live provider boundary on device next.
 ### Session 2026-11-27: frq-08 dependency upgrade
 
 - Upgraded in four green commits: tooling, pnpm, Remix 3.3.0, Node 26. No Remix upgrade guide exists for 3.x; package changelogs used.
@@ -199,6 +202,12 @@
 - PR #22 review: `XCProbe` verified edited and cleared User-Agent round-trips while preserving channel selection and order; authenticated HLS and guide checks passed. Clock correction remains in #19, verified separately.
 
 ### Apple stack — PR #23 alignment
+### Apple stack — PR #19 alignment
+
+- Synchronized with its base `codex/frq-06-apple-uk-design`; the native source is unchanged by the merge. `./init.sh` passed typecheck, lint and 73/73 tests.
+- PR #22 review: `XCProbe` verified edited and cleared User-Agent round-trips while preserving channel selection and order; authenticated HLS and guide checks passed. Clock correction remains in #19, verified separately.
+
+### Apple stack — PR #19 alignment
 
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
 
@@ -208,6 +217,7 @@
 - #22 second Codex round: short-EPG line-break/tab regression failed before the patch and passed afterward; retained rejection of other controls. Silent-mode playback override remains a product decision.
 
 ### Apple stack — PR #23 alignment
+### Apple stack — PR #19 alignment
 
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
 
@@ -217,6 +227,7 @@
 - #22 third review: compact Now/Next now handles Up/Down and keyboard activation. iPhone Simulator XCTest opened the expected BBC Two HD details; screenshot attached in `/tmp/frequency-stack-compact-retry.xcresult`. Broad keyboard audit remains #28.
 
 ### Apple stack — PR #23 alignment
+### Apple stack — PR #19 alignment
 
 - Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
 
@@ -232,3 +243,11 @@
 ### Apple stack — PR #25 alignment
 
 - Synchronized with its base `codex/frq-07-mac-recorder`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+- RecorderProbe verified delayed first-playable-segment warnings and no warnings for acquisition during pre-roll. All existing recorder fixture checks also passed.
+### Apple stack — PR #19 alignment
+
+- Synchronized with its base `codex/frq-06-apple-uk-design`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
+
+### Apple stack — PR #25 alignment
+
+- Synchronized with its base `main`; the merge carries only the already-tested review fixes where inherited. `./init.sh` passed typecheck, lint and 73/73 tests.
