@@ -39,3 +39,4 @@
 - apple/.build/review/FeedCheck saved source: sign-in accepted and the actual ChannelPlayback preview clock advanced >1s in 2s on the first saved channel. Mac app log contained earlier rapid preview requests and CoreMedia HTTP 403 and 777. No verified root cause yet.
 - apple/.build/review/ChannelSwitchCheck passed. Using the saved account and real ChannelPlayback muted preview, first saved channel and separate news selection each advanced 10+ seconds in 15s and 12s, respectively. HLS only with no player error or retries. This did not establish why the earlier service requests were rejected.
 - The diagnostic processes completed and the four temporary checks and binaries were removed. FRQ-06 remains in progress. No code or saved account changes.
+- 31b7d42 recorded FRQ-06 live provider status and muted playback evidence in the session handoff, feature tracker and progress log. git diff --check passed and local portal and username were absent.
