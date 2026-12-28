@@ -70,3 +70,6 @@
 
 - Integrated latest base. See frequency-progress.md for merged features.
 - ./init.sh after #17 exited 0 ℹ pass 73
+
+- Integrated latest base. See frequency-progress.md for merged features.
+- #40 fd6f71a iPad regression passed with Back after failed Escape injection. Addressed review thread. Re-review requested.

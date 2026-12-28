@@ -317,6 +317,19 @@ Mac and paired iOS devices share a recording library. The fixture verified the M
 - FRQ-15 signed helper, low-space retry, failed remux fallback and deletion while finalising passed. Isolated iPhone simulator test passed recording, partial MP4 status, playback, seeking and deletion. Evidence in docs/screenshots/frq-15/.
 - PR #41 review fixed cancellation progress reconciliation. Codex re-review was clean on e77cd64. Signed Mac app and idle agent restarted on that build. Low available disk space can prevent new captures.
 
+### FRQ-12 — Guide channel column (#28)
+
+- Reproduced the wide-layout bug: channel clicks left the keyboard row behind and the preview sidebar took arrow keys. The rail now keeps focus, scrolls vertically with the schedule and updates the sidebar. Right enters the current programme on the same row. A compact sheet still owns its keys.
+- `./init.sh` and `pnpm run check` passed 73/73. iPad Simulator failed before the fix, then passed `testGuideChannelColumnKeepsArrowFocus`, shared preview audio and linked scroll tests. Apple TV Simulator passed `testUKGuideRoundTrip`. Signed Mac build-for-testing passed. An isolated SwiftUI Mac harness invoked the actual BBC Two HD row action and posted AppKit Down/Up/Right events; it observed Channel 4, BBC Two HD and sidebar dismissal. Mac XCTest click automation is not claimed. See `docs/screenshots/frq-12/ipad-guide-channel-keyboard.png`.
+- Relaunched the signed Mac build directly into Guide, verified foreground PID 3083. No iPad hardware deployment, feed changes or Silent-mode changes. The broader #28 audit is still open.
+
+### FRQ-12 — #33 Codex follow-up (#28)
+
+- #33 merged after #32 had already reached main. Integrated the missing channel keyboard changes and corrected the review finding: native Mac focus on close, full screen, speaker or pop-out releases the channel column. Clicking the channel column takes it back.
+- `pnpm run check` passed (73/73); Mac build-for-testing and tvOS Simulator build passed. Two iPad simulator UI tests passed (channel arrows and shared speaker preference). In a temporary Mac fixture app, AppKit key-view traversal followed by Space toggled mute, Right/Left moved between the buttons, and Space on pop-out opened a separate preview without launching full screen. The automated focus test used NSWindow.selectNextKeyView because synthetic Tab did not advance in this session. Mac XCTest built but was not run. Physical keyboard testing and the broader #28 audit remain open.
+- #40 wide iPad rail selection now clears stale preview focus. Generic iOS build and ./init.sh passed.
+- #40 iPad Pro 11-inch Simulator testGuideChannelColumnKeepsArrowFocus passed activation, full-screen Back, Down/Up and Right. Simulator Return and Escape injection were unreliable. Verify physical keyboard separately.
+
 ### FRQ-16 — KSPlayer evaluation (#38)
 
 - Approved, in progress. KSPlayer 2.3.4 decoded live fixture video (avc1/AAC, 320×184 at 30 fps). The Mac IPTVProbe passed cancellation, preview audio, view rehosting, pause/resume, paused segment rewind and Go Live. Standalone native XCProbe passed.

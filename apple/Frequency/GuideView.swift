@@ -30,6 +30,8 @@ struct GuideView: View {
     let addFavourites: () -> Void
     @Binding var selectedChannel: Channel?
     let isActive: Bool
+    let railFocused: Bool
+    let selectRail: (Channel, Programme?) -> Void
     let keyboardEvent: GuideKeyEvent?
     let focusTabs: () -> Void
     let showProgramme: (Channel, Programme?) -> Void
@@ -287,6 +289,19 @@ struct GuideView: View {
         #else
         .onChange(of: keyboardEvent) { _, event in
             guard isActive, let event else { return }
+            if railFocused {
+                guard event.key == .up || event.key == .down else { return }
+                let row = focusedRow + (event.key == .up ? -1 : 1)
+                guard catalogue.channels.indices.contains(row) else { return }
+                selectRailRow(row)
+                // Move the linked columns together without changing the time being browsed.
+                let top = CGFloat(row) * rowHeight
+                if top < offset.y { scroll(x: offset.x, y: top) }
+                else if top + rowHeight > offset.y + height {
+                    scroll(x: offset.x, y: top + rowHeight - height)
+                }
+                return
+            }
             switch event.key {
             case .up: move(.up, width: width, height: height)
             case .down: move(.down, width: width, height: height)
@@ -295,6 +310,9 @@ struct GuideView: View {
             case .activate: openFocused()
             case .escape: break
             }
+        }
+        .onChange(of: railFocused) { _, onRail in
+            if !onRail && isActive { timePosition.scrollTo(x: nowOffset) }
         }
         .onChange(of: isActive, initial: true) { _, active in
             if active, let selectedChannel, let row = catalogue.channels.firstIndex(where: { $0.id == selectedChannel.id }) { focusedRow = row }
@@ -365,7 +383,7 @@ struct GuideView: View {
         ZStack(alignment: .topLeading) {
             ForEach(visible, id: \.self) { index in
                 let channel = catalogue.channels[index]
-                railRow(channel, compact: width < 120)
+                railRow(channel, index: index, compact: width < 120)
                     .frame(width: width, height: rowHeight, alignment: .leading)
                     .offset(y: CGFloat(index) * rowHeight)
             }
@@ -377,20 +395,26 @@ struct GuideView: View {
     }
 
     @ViewBuilder
-    private func railRow(_ channel: Channel, compact: Bool) -> some View {
+    private func railRow(_ channel: Channel, index: Int, compact: Bool) -> some View {
         #if os(tvOS)
         railLabel(channel, compact: compact).accessibilityHidden(true)
         #else
         Button {
-            selectedChannel = channel
-            let programme = listings[channel.id]?.first { $0.start <= clock.now && $0.end > clock.now }
-            showProgramme(channel, programme)
+            selectRailRow(index)
         } label: {
             railLabel(channel, compact: compact)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("guide.channel.\(channel.id)")
+        .accessibilityAddTraits(selectedChannel?.id == channel.id ? .isSelected : [])
         #endif
+    }
+
+    private func selectRailRow(_ index: Int) {
+        focusedRow = index
+        focusedTime = clock.now
+        let channel = catalogue.channels[index]
+        selectRail(channel, focusedProgramme)
     }
 
     private func railLabel(_ channel: Channel, compact: Bool) -> some View {
@@ -405,7 +429,8 @@ struct GuideView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(selectedChannel?.id == channel.id ? Palette.selected : Palette.surface)
         .overlay {
-            if (guideFocused || (keyboardEvent != nil && isActive)) && catalogue.channels[focusedRow].id == channel.id && focusedProgramme == nil {
+            if (guideFocused || (isActive && (railFocused || keyboardEvent != nil))) &&
+                catalogue.channels[focusedRow].id == channel.id && (railFocused || focusedProgramme == nil) {
                 Rectangle().strokeBorder(Palette.accent, lineWidth: 2)
             }
         }
@@ -459,7 +484,7 @@ struct GuideView: View {
     private func cellLabel(_ programme: Programme, index: Int, width: CGFloat) -> some View {
         let onNow = programme.start <= clock.now && programme.end > clock.now
         let time = focusedTime ?? clock.now
-        let focused = (guideFocused || (keyboardEvent != nil && isActive)) && index == focusedRow && programme.start <= time && programme.end > time
+        let focused = !railFocused && (guideFocused || (keyboardEvent != nil && isActive)) && index == focusedRow && programme.start <= time && programme.end > time
         return VStack(alignment: .leading, spacing: 3) {
             if width >= 34 {
                 Text(programme.title).font(.subheadline.weight(.semibold)).lineLimit(1)
