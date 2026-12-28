@@ -391,6 +391,29 @@
       ]
     },
     {
+      "id": "frq-10-ts7-oxlint",
+      "title": "FRQ-10 Adopt TypeScript 7 and replace ESLint with oxlint",
+      "status": "passing",
+      "type": "chore",
+      "plan": "docs/plans/frq-10-ts7-oxlint.md",
+      "plan_status": "approved",
+      "summary": "typescript@7 no longer exports the compiler API from its package root (root maps to a version stub; the API is under typescript/unstable/*), so typescript-eslint cannot support it. Replace ESLint + typescript-eslint with oxlint (own Rust parser, no TypeScript API dependency) and move to TypeScript 7.0.2. Type analysis stays with tsc --noEmit.",
+      "summary_of_intent": "User: 'go with oxlint then push up for a draft pr adding codex as a reviewer'",
+      "scope": [
+        "package.json - typescript 7.0.2, +oxlint, -eslint, -typescript-eslint, lint script",
+        ".oxlintrc.json - new (correctness as errors, env, ignores)",
+        "Remove obsolete eslint.config.js",
+        "scripts/build.mjs, test/tv-catalogue.test.js - three oxlint findings fixed",
+        "AGENTS.md, docs/framework-3-x-assessment.md - lint command and TS 7 status"
+      ],
+      "verification": {
+        "check": "pnpm run check PASS 73/73 (tsc 7.0.2 --noEmit clean, oxlint clean); pnpm run build PASS, dist/assets/app.js 118.0kb",
+        "browser": "Chrome via Playwright 1.66 against the rebuilt static build on 127.0.0.1:44104: listen 29 cards, watch 291, all/guide 204 programmes, pageErrors []; screenshot docs/screenshots/frq-10-static-ts7-oxlint.png",
+        "negative_controls": "tsc 7.0.2 rejects a wrong assignment with TS2322 and accepts valid code; oxlint exits 1 on a correctness error with categories.correctness=error and exits 0 with defaults (defaults only warn, which is why the category is pinned)"
+      },
+      "next_steps": []
+    },
+    {
       "id": "frq-16-apple-ksplayer",
       "title": "FRQ-16 Apple IPTV playback with KSPlayer",
       "status": "in_progress",

@@ -67,3 +67,6 @@
 - xcodebuild Frequency macOS platform=macOS,arch=arm64 Debug exited 0 (/tmp/ks14macOS.log)
 - Codex flagged return from full screen in #40. Updated focus and added UI regression. #17 clean review and merged #41 into migration (dba3008). KSPlayer combined Mac build passed.
 - #17 passed CI and merged after Codex clean review.
+
+- Integrated latest base. See frequency-progress.md for merged features.
+- ./init.sh after #17 exited 0 ℹ pass 73
