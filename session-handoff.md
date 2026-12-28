@@ -84,3 +84,4 @@
 - #40 clean Codex review, both CI checks passed, merged. Simulator follow-up deferred by user.
 - xcodebuild Frequency tvOS platform=tvOS Simulator,id=3025AA91-D372-4AC6-A93D-10ACC1136D29 Debug exited 0 (/tmp/ks14tvOS.log)
 - Final pnpm run check against cf7db3d exited 0 ℹ pass 73.
+- 33b0ba5 pushed, draft #42 opened against main cf7db3d for #38. Keep in draft pending manual verification.
