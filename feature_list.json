@@ -328,6 +328,8 @@
         "check": "73/73 passed for #27 preview controls",
         "browser": "Not applicable: native-only; see native preview tests",
         "preview_controls": "macOS Debug built; two targeted tests each passed on iPhone, iPad and tvOS simulators. See docs/screenshots/frq-12/. Hardware testing and remaining tracks pending.",
+        "guide_sidebar_focus": "Review #33: Mac build-for-testing passed. In-process AppKit key-view traversal and Space/arrow events verified mute and pop-out without full screen. Physical Tab not tested. iPad simulator rail and audio preference tests passed; tvOS simulator built.",
+        "guide_channel_arrows": "Reproduced a failed Down/Right after selecting BBC Two HD on iPad Simulator. Fixed; rail, scrolling and preview controls passed on iPad Simulator. Native Mac AppKit key-event probe and Apple TV simulator Guide round trip passed. See docs/screenshots/frq-12/ipad-guide-channel-keyboard.png. Full #28 audit remains open.",
         "mac_pop_out": "Mac Debug, iOS Simulator and tvOS Simulator built; PopOutProbe passed native-window close and same AVPlayerItem across advancing local HLS. Mac XCTest/screenshot and physical-device playback remain unverified."
       },
       "next_steps": [
