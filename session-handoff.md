@@ -10,7 +10,7 @@
 - Low disk space. Real provider playback and hardware pairing unverified. Do not migrate previous recordings.
 
 ## Next Best Step
-- Verify simulator trial and review feedback. Preserve legacy HLS support and the Mac capture schedule.
+- Verify on hardware with adequate free space. Simulator and code review passed. Preserve legacy HLS support.
 
 ## Commands
 - ./init.sh, pnpm run check, pnpm run dev and apple/Scripts/build-remuxer.sh. See apple/README.md for the fixture probe.
@@ -41,3 +41,7 @@
 - Signed xcodebuild Frequency macOS via /tmp/fr15signed exited 0
 - pnpm run check after review exited 0
 - bash /tmp/fr15probe.sh exited 0
+- e77cd64 fixed cancellation and added failure-path tests.
+- Updated #41 with retry tests and simulator screenshots.
+- Launched signed MP4 app. Verified no active/scheduled recordings before restarting agent. lsof confirmed helper and SQLite from current build. Existing job counts unchanged.
+- Codex re-review of e77cd64 completed without findings. Both CI checks passed. Disk space under 1 GB may block new recordings. Draft PR #41 remains unmerged.
