@@ -45,8 +45,26 @@ final class FrequencyUITests: XCTestCase {
         toggle.tap()
         XCTAssertEqual(toggle.label, "Play")
         XCTAssertFalse(app.buttons["player.live"].exists)
+        let timeline = app.descendants(matching: .any)["recording.timeline"]
+        XCTAssertTrue(timeline.waitForExistence(timeout: 5))
+        timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5)).tap()
+        XCTAssertEqual(toggle.label, "Play")
+        capture("recording-timeline")
         app.buttons["player.back"].tap()
         XCTAssertTrue(play.waitForExistence(timeout: 5))
+        app.buttons["recording.delete"].tap()
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(play.exists)
+        app.buttons["Select"].tap()
+        app.buttons["Select All"].tap()
+        XCTAssertTrue(app.buttons["Deselect All"].waitForExistence(timeout: 3))
+        capture("recording-selection")
+        app.buttons["Deselect All"].tap()
+        XCTAssertFalse(app.buttons["Delete Selected (0)"].isEnabled)
+        app.buttons["Select All"].tap()
+        app.buttons["Delete Selected (1)"].tap()
+        app.alerts.buttons["Delete"].tap()
+        XCTAssertTrue(app.staticTexts["No recordings yet"].waitForExistence(timeout: 8))
     }
     #endif
 

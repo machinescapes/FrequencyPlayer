@@ -122,4 +122,4 @@ Updated station views: [desktop](docs/screenshots/stations-desktop.png) · [mobi
 
 ### My Recordings on Apple devices
 
-On Mac and paired iPhones and iPads, open **My Recordings** beside Guide to play saved programmes and check upcoming recordings. See [recorder setup and playback](apple/README.md#recorder-trial-on-your-home-network).
+Schedule from Guide on Mac without a phone, or use a paired iPhone or iPad. Open **My Recordings** beside Guide to play, seek, or delete saved programmes individually or in bulk. See [recorder setup and playback](apple/README.md#recorder-trial-on-your-home-network).

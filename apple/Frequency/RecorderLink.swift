@@ -50,6 +50,7 @@ enum RecorderRequest: Codable {
     case list
     case schedule(Recording)
     case cancel(String)
+    case delete([String])
     case media(String, String)
 }
 
@@ -57,6 +58,8 @@ struct RecorderReply: Codable {
     var jobs: [Recording] = []
     var data: Data?
     var error: String?
+    var supportsDelete: Bool?
+    var failedIDs: [String]?
 }
 
 struct RecorderLink: Codable, Equatable, Sendable {

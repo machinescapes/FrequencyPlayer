@@ -297,3 +297,15 @@ Mac and paired iOS devices share a recording library. The fixture verified the M
 
 - PR #35 review fixes use SQLite WAL, busy timeouts, and a read-only library connection. RecorderProbe saved progress while a read transaction was held open. The library now receives native keyboard events. The iPhone and iPad simulator trials passed recording, cancellation, playback, pause and return to the library. See docs/screenshots/frq-07/iphone-playback.png.
 - Codex re-review of 115af6a returned no findings. Both CI jobs passed. Final library screenshot in docs/screenshots/frq-07/ipad-library.png.
+
+### FRQ-14 — Mac Guide recording proposal
+
+- Draft based on #35. Confirmed the previous Mac debug product lacked My Recordings and launched the PR build with pnpm run mac. Mac Guide recording awaits approval.
+- Expanded the draft to cover playback seeking, individual deletion and Select All. Existing files and jobs untouched.
+
+### FRQ-14 — Mac recording, playback and deletion (#36)
+
+- Approved and implemented on top of #35. macOS, iOS and tvOS builds passed. RecorderProbe verified Mac scheduling and cancellation, protected active jobs, partial deletion failures, restart recovery and seeking during pause and playback. The initial iPhone run exposed stale state after cancellation. After isolating row identities the full simulator test passed, including timeline, selection, confirmation and empty library. See docs/screenshots/frq-14/.
+- Web checks passed 73/73. Chrome rendered Watch, Listen, All and Guide, with fallback schedules. Actual login item registration, physical pairing and real-provider capture are unverified.
+- PR #37 fixed Guide focus tracking across Record, status and Cancel recording. The signed Mac app relaunched. iPhone test 143 passed selection, deselection, cancellation and confirmed deletion of a disposable recording. See docs/screenshots/frq-14/mac-settings.png (simulated off state) and recording-selection.png.
+- FRQ-14 Mac deletion controls remain visible during helper negotiation. An older running helper omitted deletion support. After updating and restarting it idle, the signed app reported deletion enabled with one saved recording. No live media changed. Web checks 73/73 and iOS build passed.

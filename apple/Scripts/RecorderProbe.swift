@@ -35,7 +35,9 @@ struct RecorderProbe {
         let job = Recording(provider: account.recordingProvider, channel: "xc:911", station: "Fixture",
                             title: "Scheduled trial", start: now + 123, end: now + 140)
         try verifyConcurrentRead(job, at: root.appendingPathComponent("concurrency"))
-        let saved = try await link.request(.schedule(job))
+        try await verifyDeletion(job, at: root.appendingPathComponent("deletion"))
+        let mac = RecordingSource.local(root, recorder: link)
+        let saved = try await mac.request(.schedule(job))
         precondition(saved.jobs.first?.status == .scheduled)
         let retry = try await link.request(.schedule(job))
         precondition(retry.jobs.count == 1)
@@ -52,7 +54,9 @@ struct RecorderProbe {
         guard let active = live.jobs.first, active.segments > 0 else {
             throw RecorderIssue(live.jobs.first?.reason ?? "Missing live segments")
         }
-        let result = try await link.request(.cancel(job.id))
+        let rejected = try await link.request(.delete([job.id]))
+        precondition(rejected.failedIDs == [job.id] && rejected.jobs.first?.active == true)
+        let result = try await mac.request(.cancel(job.id))
         precondition(result.jobs.first?.status == .cancelled)
         let index = try await link.request(.media(job.id, "index.m3u8"))
         let text = String(decoding: index.data ?? Data(), as: UTF8.self)
@@ -80,10 +84,55 @@ struct RecorderProbe {
             try await Task.sleep(for: .milliseconds(100))
         }
         precondition(playback.player.currentTime().seconds > 0.5, "Local Mac recording did not advance")
+        playback.togglePlayback()
+        try await Task.sleep(for: .milliseconds(250))
+        guard let window = playback.seekWindow else { throw RecorderIssue("No recorded seek range") }
+        let midpoint = (window.start + window.end) / 2
+        playback.seekRecording(to: midpoint)
+        try await Task.sleep(for: .milliseconds(600))
+        precondition(abs(playback.player.currentTime().seconds - midpoint) < 0.5 && playback.player.rate == 0)
+        playback.togglePlayback()
+        playback.seekRecording(to: window.start + 1)
+        try await Task.sleep(for: .seconds(1))
+        precondition(playback.player.currentTime().seconds > window.start + 1.1)
+        print("Paused and playing timeline seeks passed")
         playback.stop()
         withExtendedLifetime(bridge) {}
         print("Passed local playback bridge with recorder stopped")
         print("Passed sliding live window, cancellation and media retrieval")
+    }
+
+    static func verifyDeletion(_ job: Recording, at root: URL) async throws {
+        let files = FileManager.default
+        let store = try RecordingStore(directory: root)
+        var first = job
+        first.status = .completed
+        first.segments = 1
+        var second = Recording(provider: job.provider, channel: "xc:912", station: job.station,
+                               title: "Other", start: job.start, end: job.end)
+        second.status = .partial
+        second.segments = 2
+        for item in [first, second] {
+            try store.save(item)
+            try files.createDirectory(at: root.appendingPathComponent(item.id), withIntermediateDirectories: false)
+        }
+        let folder = root.appendingPathComponent(first.id)
+        let staged = root.appendingPathComponent(".deleting-" + first.id)
+        try files.moveItem(at: folder, to: staged)
+        let service = try RecorderService(directory: root)
+        precondition(files.fileExists(atPath: folder.path))
+        let listing = await service.handle(.list)
+        precondition(listing.supportsDelete == true)
+        let partial = await service.handle(.delete([first.id, "unknown"]))
+        precondition(partial.failedIDs == ["unknown"] && partial.jobs.map(\.id) == [second.id])
+        precondition(!files.fileExists(atPath: folder.path))
+        let final = await service.handle(.delete([second.id]))
+        precondition(final.jobs.isEmpty && final.failedIDs == [])
+        try files.createDirectory(at: staged, withIntermediateDirectories: false)
+        let restarted = try RecorderService(directory: root)
+        let empty = await restarted.handle(.list)
+        precondition(empty.jobs.isEmpty && !files.fileExists(atPath: staged.path))
+        print("Deletion, partial failure and interrupted deletion recovery passed")
     }
 
     static func verifyConcurrentRead(_ job: Recording, at directory: URL) throws {

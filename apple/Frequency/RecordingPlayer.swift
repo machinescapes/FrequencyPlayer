@@ -68,7 +68,12 @@ struct RecordingPlayer: View {
         let channel = Channel(ordinal: 0, id: job.id, title: job.title, category: job.station, hasGuide: false)
         FullScreenPlayer(playback: playback, channel: channel, margin: 18, backTitle: "My Recordings", recording: true) { dismiss() }
             .overlay {
-                if let problem { Text(problem).padding().background(.black) }
+                if problem != nil || playback.state == .unavailable {
+                    VStack(spacing: 14) {
+                        Text(problem ?? "This recording is no longer available.")
+                        Button("Back to My Recordings", action: dismiss).buttonStyle(ControlStyle(primary: true))
+                    }.padding(24).background(Palette.surface, in: RoundedRectangle(cornerRadius: 16))
+                }
             }
             .task {
                 do {

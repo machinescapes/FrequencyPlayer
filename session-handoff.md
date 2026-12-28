@@ -1,45 +1,26 @@
 # Session Handoff
 
 ## Verified Now
-- All Apple Debug targets built. Mac probe verified local playback bytes with the service stopped. Web checks passed 73/73.
+- Updated the idle helper and confirmed live Mac deletion enabled with one saved video. One scheduled job and one partial recording remain intact.
 
 ## Changed This Session
-- FRQ-07 My Recordings, paired client and local Mac library with shared playback, issue #34.
+- FRQ-14 shows a labelled Delete button beside Play, Select above the list and an explanation if the helper is unavailable.
 
 ## Broken Or Unverified
-- Hardware pairing and actual provider playback pending. Check simulator results below. Keep the original dirty worktree untouched.
+- No real media deleted. Prior helper had been launched from a different debug deployment. Avoid restarting the agent during capture.
 
 ## Next Best Step
-- Verify pairing and playback on physical devices. Simulator playback and Back passed. Preserve the existing recorder protocol and preview behaviour.
+- Keep PR #37 stacked on #35 and verify release upgrades against an older installed agent.
 
 ## Commands
-- Startup and verification log follows. Run the fixture on port 44187 for RecorderProbe.
+- ./init.sh, pnpm run check, signed Mac build and iOS build passed. Debug --recordings opens the library.
+- #37 missing Delete and Select reported. Enabled service, one partial and one scheduled. Preserve both.
 - ./init.sh exited 0
-- FRQ-07 approved library extension in progress, issue #34. Main has Channels and Guide only. Prior Mac XCTest stalled.
-- xcodebuild -scheme Frequency macOS -sdk macosx Debug build exited 0
-- xcodebuild -scheme Frequency iOS -sdk iphonesimulator Debug build exited 0
-- xcodebuild -scheme Frequency tvOS -sdk appletvsimulator Debug build exited 0
-- Probe compile included two main entry points. Exclude FrequencyApp.swift.
-- node /tmp/myrec-browser.cjs exited 0
-- Chrome rendered Watch, Listen, All and Guide. Listen fell back to saved listings. Low disk space, using sequential simulations.
-- swiftc excluding FrequencyApp + /tmp/myrec-probe exited 0
+- launchctl and lsof confirmed an older helper in the prior temporary deployment. Same signing identity and launch plist, no supportsDelete.
+- Upgraded registered Mac helper in place while idle. Original app backed up at /private/tmp/fr14-helper.5XAaiB/previous.app.
+- launchctl kickstart refreshed idle helper. New PID 34354 loaded the current signed build and both jobs remain.
 - pnpm run check exited 0
-- 1605b46 added shared library and playback.
-- https://github.com/machinescapes/FrequencyPlayer/pull/35 opened as draft.
-- iPhone trial failed tapping a header hidden behind programme details. Close details explicitly on relaunch.
-- CI passed both checks on 1605b46. Disk space low. Cleaning generated Apple builds.
-- bash /tmp/myrec-test.sh iPhone-17 1 exited 65
-- bash /tmp/myrec-test.sh iPhone-17 2 exited 0
-- swiftc excluding FrequencyApp + /tmp/myrec-probe3 exited 0
-- Codex review on #35 flagged reader/writer lock contention and keyboard event interception.
-- pnpm run check after review exited 0
-- iPad bash /tmp/myrec-test.sh iPad-Pro-11-inch-M5-12GB 3 exited 0
-- xcodebuild -scheme Frequency macOS -sdk macosx Debug after review exited 0
-- swiftc excluding FrequencyApp + /tmp/myrec-probe4 exited 0
-- swiftc excluding FrequencyApp + /tmp/myrec-probe5 (AVPlayer) exited 0
-- 115af6a fixed both review findings and added concurrency and playback coverage.
-- Updated draft PR #35 with review fixes.
-- Updated #35 evidence and requested Codex re-review after resolving both threads.
-- iPad final bash /tmp/myrec-test.sh iPad-Pro-11-inch-M5-12GB 5 exited 0
-- Both GitHub checks passed on 115af6a. Final iPad fixture captured docs/screenshots/frq-07/ipad-library.png.
-- Codex re-review of 115af6a completed with no findings or unresolved threads. PR #35 remains draft.
+- Signed xcodebuild Frequency macOS via /tmp/fr14deletebuild exited 0
+- open -n Frequency.app --args --recordings confirmed live Mac UI state: delete enabled = true, saved = 1. No destructive action taken.
+- xcodebuild -scheme Frequency iOS -sdk iphonesimulator Debug exited 0
+- Signed xcodebuild Frequency macOS via /tmp/fr14deletebuild exited 0
