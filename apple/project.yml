@@ -12,6 +12,10 @@ settings:
     INFOPLIST_FILE: Frequency-Private.plist
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
+packages:
+  KSPlayer:
+    url: https://github.com/kingslay/KSPlayer.git
+    exactVersion: 2.3.4
 targetTemplates:
   Frequency:
     type: application
@@ -24,7 +28,31 @@ targetTemplates:
         buildPhase: resources
     dependencies:
       - sdk: libsqlite3.tbd
+      - package: KSPlayer
 targets:
+  IPTVProbe:
+    type: tool
+    platform: macOS
+    settings:
+      base:
+        INFOPLIST_FILE: ""
+        GENERATE_INFOPLIST_FILE: NO
+    sources:
+      - path: Scripts/IPTVProbe.swift
+      - path: Frequency
+        includes:
+          - "XCLineup.swift"
+          - "XCProvider.swift"
+          - "XCGuide.swift"
+          - "GuideStore.swift"
+          - "ChannelArtwork.swift"
+          - "ChannelPlayback.swift"
+          - "IPTVSession.swift"
+          - "Theme.swift"
+    dependencies:
+      - sdk: libsqlite3.tbd
+      - package: KSPlayer
+    scheme: {}
   Frequency iOS:
     templates: [Frequency]
     platform: iOS
@@ -47,6 +75,10 @@ targets:
   Frequency macOS:
     templates: [Frequency]
     platform: macOS
+    postBuildScripts:
+      - name: Omit static FFmpegKit placeholders
+        script: sh "$SRCROOT/Scripts/omit-static-frameworks.sh"
+        basedOnDependencyAnalysis: false
     sources:
       - path: wtf.frequency.recorder.plist
         buildPhase:

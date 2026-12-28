@@ -4,6 +4,8 @@ A dark, touch-friendly radio listening room built with **Remix 3 SPA APIs**. Use
 
 ## Native Apple design review
 
+Apple live TV is trialling [KSPlayer with an AVPlayer comparison option](apple/README.md#iptv-playback-trial-frq-14). Real-provider acceptance is pending on Mac, iPhone, iPad and Apple TV.
+
 The Apple guide checks live listings against the device clock every minute and on return to the app. The frozen review guide uses the device’s local time of day on the sample date.
 
 The UK-only SwiftUI prototype uses the existing channel catalogue and a frozen, disk-backed Freeview guide. Run the Mac app with `pnpm run mac` or rebuild on save with `pnpm run mac:watch`. See the [native build and verification instructions](apple/README.md).
