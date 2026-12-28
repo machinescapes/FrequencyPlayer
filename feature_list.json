@@ -214,7 +214,8 @@
       "type": "feature",
       "plan": "docs/plans/frq-07-mac-recorder.md",
       "plan_status": "approved",
-      "summary": "Home network single-programme recording and iOS playback.",
+      "summary": "Home network single-programme recording and My Recordings on Mac and paired iOS.",
+      "library_issue": 34,
       "summary_of_intent": "Schedule on iPhone or iPad, record on a Mac at home. Schedule a single programme, confirm it recorded and play it back on iOS.",
       "scope": [
         "apple/ \u2014 Mac agent and iOS scheduling and playback"
@@ -319,9 +320,9 @@
       "plan": "docs/plans/frq-12-apple-preview-navigation-search.md",
       "plan_status": "approved",
       "summary": "Plan native pop-out playback, preview controls, accessibility and keyboard fixes, and full active-feed channel search with favourites and Now/Next.",
-      "summary_of_intent": "User: \"Being able to display the picture popped out. Put the full screen and audio toggles as icons more within the preview. Keyboard nav doesn’t work consistently. Full audit of accessibility. Escape, arrow, tab keys should work (eg escape to close popout). Search should be available which searches all channels within feed. You should be able to add it to favourites and you see what’s on now/next etc.\"",
+      "summary_of_intent": "User: \"Being able to display the picture popped out. Put the full screen and audio toggles as icons more within the preview. Keyboard nav doesn\u2019t work consistently. Full audit of accessibility. Escape, arrow, tab keys should work (eg escape to close popout). Search should be available which searches all channels within feed. You should be able to add it to favourites and you see what\u2019s on now/next etc.\"",
       "scope": [
-        "apple/ — native preview, accessibility and feed search; no web changes"
+        "apple/ \u2014 native preview, accessibility and feed search; no web changes"
       ],
       "verification": {
         "check": "73/73 passed for #27 preview controls",
@@ -339,6 +340,54 @@
         27,
         28,
         29
+      ]
+    },
+    {
+      "id": "frq-14-mac-guide-recording",
+      "github_issue": 36,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/36",
+      "title": "Record from Mac Guide and simplify recorder controls",
+      "status": "in_progress",
+      "type": "feature",
+      "plan_status": "approved",
+      "plan": "docs/plans/frq-14-mac-guide-recording.md",
+      "summary": "Schedule on Mac without a phone, refine recorder settings, seek through recordings and delete individual or selected recordings.",
+      "summary_of_intent": "User also requested playback navigation, individual deletion and Select All. User: 'the mac app should be able to record a well. that record menu needs tidying up. it looks amateur. make it look professional. i can't see my recordings on the mac app'",
+      "scope": [
+        "apple/Frequency",
+        "apple/Scripts",
+        "apple/UITests"
+      ],
+      "verification": {
+        "check": "73/73 passed",
+        "browser": "Chrome Watch, Listen, All and Guide. See docs/screenshots/frq-14/web.png",
+        "native": "Mac RecorderProbe and iPhone simulator passed. Verified live Mac deletion capability after restarting the older helper. See docs/screenshots/frq-14/recording-timeline.png."
+      },
+      "next_steps": [
+        "Read the approved plan at docs/plans/frq-14-mac-guide-recording.md."
+      ]
+    },
+    {
+      "id": "frq-15-mp4",
+      "title": "Automatically finalise new recordings as MP4",
+      "status": "in_progress",
+      "type": "feature",
+      "plan": "docs/plans/frq-15-mp4.md",
+      "plan_status": "approved",
+      "github_issue": 39,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/39",
+      "summary": "Automatically remux and verify new captures on Mac. Preserve playback on Mac and paired devices.",
+      "summary_of_intent": "User: 'Please implement the plan.' No migration or manual conversion controls.",
+      "scope": [
+        "apple"
+      ],
+      "verification": {
+        "check": "73/73 passed",
+        "native": "Mac RecorderProbe and Apple Debug builds passed",
+        "browser": "Watch, Listen, All and Guide rendered. docs/screenshots/frq-15/web.png"
+      },
+      "next_steps": [
+        "Read docs/plans/frq-15-mp4.md."
       ]
     },
     {

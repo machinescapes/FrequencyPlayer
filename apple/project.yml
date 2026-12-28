@@ -79,6 +79,9 @@ targets:
       - name: Omit static FFmpegKit placeholders
         script: sh "$SRCROOT/Scripts/omit-static-frameworks.sh"
         basedOnDependencyAnalysis: false
+      - name: Bundle local MP4 remuxer
+        script: /bin/bash "$SRCROOT/Scripts/build-remuxer.sh"
+        basedOnDependencyAnalysis: false
     sources:
       - path: wtf.frequency.recorder.plist
         buildPhase:

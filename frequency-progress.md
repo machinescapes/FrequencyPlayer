@@ -291,6 +291,32 @@
 - Added a Mac preview window to the stack above #31. It rehosts the active channel, does not retune when the user browses, closes with Escape or Command-W, and dismisses when opening full screen or changing provider. iPhone, iPad, and Apple TV retain full screen. The iOS Silent-mode policy is unchanged.
 - `./init.sh` and `pnpm run check` passed (73/73). macOS arm64, iOS Simulator and tvOS Simulator built. `PopOutProbe` exercised repeated native windows, window-scoped Escape and Command-W, an advancing local HLS stream, and retained item/mute state. Mac XCTest did not start execution in this session; end-to-end UI and screenshot evidence are still pending.
 
+### FRQ-07 — My Recordings (#34)
+
+Mac and paired iOS devices share a recording library. The fixture verified the Mac loopback playlist and segment after stopping the agent. Debug builds passed for macOS, iOS and tvOS. Chrome rendered Watch, Listen, All and Guide with a saved schedule fallback. See docs/screenshots/frq-07/web.png. Web checks passed 73/73. Physical pairing remains unverified.
+
+- PR #35 review fixes use SQLite WAL, busy timeouts, and a read-only library connection. RecorderProbe saved progress while a read transaction was held open. The library now receives native keyboard events. The iPhone and iPad simulator trials passed recording, cancellation, playback, pause and return to the library. See docs/screenshots/frq-07/iphone-playback.png.
+- Codex re-review of 115af6a returned no findings. Both CI jobs passed. Final library screenshot in docs/screenshots/frq-07/ipad-library.png.
+
+### FRQ-14 — Mac Guide recording proposal
+
+- Draft based on #35. Confirmed the previous Mac debug product lacked My Recordings and launched the PR build with pnpm run mac. Mac Guide recording awaits approval.
+- Expanded the draft to cover playback seeking, individual deletion and Select All. Existing files and jobs untouched.
+
+### FRQ-14 — Mac recording, playback and deletion (#36)
+
+- Approved and implemented on top of #35. macOS, iOS and tvOS builds passed. RecorderProbe verified Mac scheduling and cancellation, protected active jobs, partial deletion failures, restart recovery and seeking during pause and playback. The initial iPhone run exposed stale state after cancellation. After isolating row identities the full simulator test passed, including timeline, selection, confirmation and empty library. See docs/screenshots/frq-14/.
+- Web checks passed 73/73. Chrome rendered Watch, Listen, All and Guide, with fallback schedules. Actual login item registration, physical pairing and real-provider capture are unverified.
+- PR #37 fixed Guide focus tracking across Record, status and Cancel recording. The signed Mac app relaunched. iPhone test 143 passed selection, deselection, cancellation and confirmed deletion of a disposable recording. See docs/screenshots/frq-14/mac-settings.png (simulated off state) and recording-selection.png.
+- FRQ-14 Mac deletion controls remain visible during helper negotiation. An older running helper omitted deletion support. After updating and restarting it idle, the signed app reported deletion enabled with one saved recording. No live media changed. Web checks 73/73 and iOS build passed.
+
+### FRQ-15 — Automatic MP4 (#39)
+
+- Added a Mac-only FFmpeg build, persisted finalisation queue, verified MP4 publication and cleanup, Finder, local file playback and authenticated ranged playback. Existing recordings remain HLS.
+- Mac, iOS and tvOS Debug builds passed. RecorderProbe passed local and paired AVPlayer playback and seeks, active-job protection, restart and legacy playback. QuickTime opened the fixture. Chrome rendered Watch, Listen, All and Guide. See docs/screenshots/frq-15/web.png. Web checks passed 73/73.
+- FRQ-15 signed helper, low-space retry, failed remux fallback and deletion while finalising passed. Isolated iPhone simulator test passed recording, partial MP4 status, playback, seeking and deletion. Evidence in docs/screenshots/frq-15/.
+- PR #41 review fixed cancellation progress reconciliation. Codex re-review was clean on e77cd64. Signed Mac app and idle agent restarted on that build. Low available disk space can prevent new captures.
+
 ### FRQ-16 — KSPlayer evaluation (#38)
 
 - Approved, in progress. KSPlayer 2.3.4 decoded live fixture video (avc1/AAC, 320×184 at 30 fps). The Mac IPTVProbe passed cancellation, preview audio, view rehosting, pause/resume, paused segment rewind and Go Live. Standalone native XCProbe passed.

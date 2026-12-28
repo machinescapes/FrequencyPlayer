@@ -24,14 +24,19 @@ final class FrequencyUITests: XCTestCase {
         app.terminate()
         Thread.sleep(forTimeInterval: 15)
         app.launch()
+        let close = app.buttons["details.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 8))
+        close.tap()
         let recordings = app.buttons["nav.recordings"]
         XCTAssertTrue(recordings.waitForExistence(timeout: 8))
+        XCTAssertEqual(recordings.label, "My Recordings")
         recordings.tap()
         let cancel = app.buttons["Cancel recording"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 8))
         cancel.tap()
         let play = app.buttons["recording.play"]
-        XCTAssertTrue(play.waitForExistence(timeout: 8))
+        XCTAssertTrue(play.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Partial"].exists, "Stopped capture should publish a partial MP4")
         capture("recorder-library")
         play.tap()
         let toggle = app.buttons["player.toggle"]
@@ -40,6 +45,27 @@ final class FrequencyUITests: XCTestCase {
         capture("recorder-playback")
         toggle.tap()
         XCTAssertEqual(toggle.label, "Play")
+        XCTAssertFalse(app.buttons["player.live"].exists)
+        let timeline = app.descendants(matching: .any)["recording.timeline"]
+        XCTAssertTrue(timeline.waitForExistence(timeout: 5))
+        timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5)).tap()
+        XCTAssertEqual(toggle.label, "Play")
+        capture("recording-timeline")
+        app.buttons["player.back"].tap()
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        app.buttons["recording.delete"].tap()
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(play.exists)
+        app.buttons["Select"].tap()
+        app.buttons["Select All"].tap()
+        XCTAssertTrue(app.buttons["Deselect All"].waitForExistence(timeout: 3))
+        capture("recording-selection")
+        app.buttons["Deselect All"].tap()
+        XCTAssertFalse(app.buttons["Delete Selected (0)"].isEnabled)
+        app.buttons["Select All"].tap()
+        app.buttons["Delete Selected (1)"].tap()
+        app.alerts.buttons["Delete"].tap()
+        XCTAssertTrue(app.staticTexts["No recordings yet"].waitForExistence(timeout: 8))
     }
     #endif
 
