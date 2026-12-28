@@ -1,18 +1,31 @@
 # Session Handoff
 
 ## Verified Now
-- ./init.sh passed 73/73 with network access after offline dependency failure. Node 24 warned that main expects 26.
-- Prior Mac pop-out build passed, Mac XCTest remained unverified.
+
+- What is currently working: Integrated main cf7db3d into the native On Demand plan branch.
+- What verification actually ran: ./init.sh passed 73/73 before integration.
 
 ## Changed This Session
-- FRQ-16 On Demand draft only. Separate branch from recorder and KSPlayer.
+
+- Code or behavior added: Planning only. FRQ-17 is not_started and the plan remains draft. Opened issue #43.
+- Infrastructure or harness changes: Renamed the branch and plan to avoid the FRQ-16 KSPlayer collision. Preserved main's recording and Guide updates.
 
 ## Broken Or Unverified
-- Provider access, media compatibility and physical KSPlayer acceptance unverified. gh auth status failed for danr-machinescapes. Low disk space.
+
+- Known defect: None identified in this documentation change.
+- Unverified path: XC provider catalogue, entitlement, playback and resume.
+- Risk for the next session: KSPlayer PR #42 is still a draft. Home is not present on main.
 
 ## Next Best Step
-- Review FRQ-16 and await approval. Confirm provider coverage and integrate after feat/frq-14-apple-ksplayer. Preserve live playback and recordings.
+
+- Highest-priority unfinished feature: FRQ-17 On Demand.
+- Why it is next: Review the proposed movie and series flows before implementation.
+- What counts as passing: Explicit plan approval and the verification matrix in docs/plans/frq-17-on-demand.md.
+- What must not change during that step: Live TV, recorder controls, recordings and web playback.
 
 ## Commands
-- Startup and verification via ./init.sh and pnpm run check.
-- Focused debug via local XC fixture with node apple/Scripts/xc-fixture.mjs.
+
+- Startup: ./init.sh
+- Verification: pnpm run check
+- Focused debug command: node apple/Scripts/xc-fixture.mjs once fixture coverage is extended.
+- After integration ./init.sh passed 73/73, git diff --cached --check origin/main passed and all 15 feature IDs were unique.

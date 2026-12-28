@@ -24,14 +24,19 @@ final class FrequencyUITests: XCTestCase {
         app.terminate()
         Thread.sleep(forTimeInterval: 15)
         app.launch()
+        let close = app.buttons["details.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 8))
+        close.tap()
         let recordings = app.buttons["nav.recordings"]
         XCTAssertTrue(recordings.waitForExistence(timeout: 8))
+        XCTAssertEqual(recordings.label, "My Recordings")
         recordings.tap()
         let cancel = app.buttons["Cancel recording"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 8))
         cancel.tap()
         let play = app.buttons["recording.play"]
-        XCTAssertTrue(play.waitForExistence(timeout: 8))
+        XCTAssertTrue(play.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Partial"].exists, "Stopped capture should publish a partial MP4")
         capture("recorder-library")
         play.tap()
         let toggle = app.buttons["player.toggle"]
@@ -40,6 +45,27 @@ final class FrequencyUITests: XCTestCase {
         capture("recorder-playback")
         toggle.tap()
         XCTAssertEqual(toggle.label, "Play")
+        XCTAssertFalse(app.buttons["player.live"].exists)
+        let timeline = app.descendants(matching: .any)["recording.timeline"]
+        XCTAssertTrue(timeline.waitForExistence(timeout: 5))
+        timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5)).tap()
+        XCTAssertEqual(toggle.label, "Play")
+        capture("recording-timeline")
+        app.buttons["player.back"].tap()
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        app.buttons["recording.delete"].tap()
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(play.exists)
+        app.buttons["Select"].tap()
+        app.buttons["Select All"].tap()
+        XCTAssertTrue(app.buttons["Deselect All"].waitForExistence(timeout: 3))
+        capture("recording-selection")
+        app.buttons["Deselect All"].tap()
+        XCTAssertFalse(app.buttons["Delete Selected (0)"].isEnabled)
+        app.buttons["Select All"].tap()
+        app.buttons["Delete Selected (1)"].tap()
+        app.alerts.buttons["Delete"].tap()
+        XCTAssertTrue(app.staticTexts["No recordings yet"].waitForExistence(timeout: 8))
     }
     #endif
 
@@ -645,7 +671,87 @@ final class FrequencyUITests: XCTestCase {
     }
     #endif
 
+    #if !os(tvOS)
+    @MainActor
+    func testGuideChannelColumnKeepsArrowFocus() throws {
+        #if os(iOS)
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires the wide Guide sidebar")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        #endif
+        let app = XCUIApplication()
+        app.launchArguments = ["--guide", "--offline-review", "--xc-fixture", "--reset-home-fixture"]
+        app.launch()
+        let second = app.buttons["guide.channel.channel:bbctwo.uk"]
+        XCTAssertTrue(second.waitForExistence(timeout: 10))
+        second.clickOrTap()
+        let title = app.staticTexts["details.channel"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.label, "BBC Two HD")
+        #if os(iOS)
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        let back = app.buttons["player.back"]
+        #if targetEnvironment(simulator)
+        // Simulator Return injection can be dropped. Space also activates the rail.
+        if !back.waitForExistence(timeout: 2) { app.typeKey(" ", modifierFlags: []) }
+        #endif
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        #if targetEnvironment(simulator)
+        // Exercise the same full-screen dismissal when XCUI drops Escape.
+        back.tap()
+        #else
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        #endif
+        XCTAssertTrue(back.waitForNonExistence(timeout: 5))
+        #endif
+        app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "Channel 4", timeout: 3))
+        capture("guide-channel-keyboard")
+        app.typeKey(XCUIKeyboardKey.upArrow.rawValue, modifierFlags: [])
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "BBC Two HD", timeout: 3))
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        XCTAssertTrue(app.buttons["details.close"].waitForNonExistence(timeout: 3))
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        XCTAssertEqual(title.label, "BBC Two HD")
+    }
+    #endif
+
     #if os(macOS)
+    @MainActor
+    func testGuidePreviewKeyboardActionsStayOnFocusedControl() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--guide", "--offline-review", "--xc-fixture", "--reset-home-fixture", "--reset-preview-audio-fixture"]
+        app.launch()
+        let row = app.buttons["guide.channel.channel:bbctwo.uk"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.click()
+        let speaker = app.buttons["details.previewAudio"]
+        XCTAssertTrue(speaker.waitForExistence(timeout: 5))
+
+        // Enter programme details from the same channel, then move to the
+        // speaker, the pop-out button, and back without activating the player.
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        XCTAssertTrue(speaker.waitForNonExistence(timeout: 3))
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(speaker.waitForExistence(timeout: 5))
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertEqual(speaker.value as? String, "Off")
+        XCTAssertFalse(app.buttons["player.back"].exists)
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey.leftArrow.rawValue, modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertEqual(speaker.value as? String, "On")
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
+        let window = app.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "Frequency Preview —")).firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 5))
+        XCTAssertEqual(window.title, "Frequency Preview — BBC Two HD")
+        XCTAssertFalse(app.buttons["player.back"].exists)
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(window.waitForNonExistence(timeout: 5))
+    }
+
     @MainActor
     func testPreviewPopOutKeepsChannelAndReturnsToOrigin() throws {
         let app = XCUIApplication()

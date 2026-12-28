@@ -119,3 +119,9 @@ The current browser check also verified first-use favourites setup, the empty-fa
 See [content source research](docs/sources.md) for verified endpoints and BBC/Global limitations.
 
 Updated station views: [desktop](docs/screenshots/stations-desktop.png) · [mobile](docs/screenshots/stations-mobile.png).
+
+### My Recordings on Apple devices
+
+Schedule from Guide on Mac without a phone, or use a paired iPhone or iPad. Open **My Recordings** beside Guide to play, seek, or delete saved programmes individually or in bulk. See [recorder setup and playback](apple/README.md#recorder-trial-on-your-home-network).
+
+The Mac recorder automatically prepares new recordings as MP4 files. See [automatic MP4 recording](apple/README.md#automatic-mp4-recording) for playback, storage and build details.

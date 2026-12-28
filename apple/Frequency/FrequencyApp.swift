@@ -29,12 +29,37 @@ struct FrequencyApp: App {
         #if os(macOS)
         .defaultSize(width: 1200, height: 800)
         .windowStyle(.hiddenTitleBar)
+        .commands { RecordingCommands() }
         #endif
     }
 }
 
+#if os(macOS)
+private struct ShowLibraryKey: FocusedValueKey {
+    typealias Value = () -> Void
+}
+
+private extension FocusedValues {
+    var showLibrary: (() -> Void)? {
+        get { self[ShowLibraryKey.self] }
+        set { self[ShowLibraryKey.self] = newValue }
+    }
+}
+
+private struct RecordingCommands: Commands {
+    @FocusedValue(\.showLibrary) var showLibrary
+    var body: some Commands {
+        CommandGroup(after: .windowArrangement) {
+            Button("My Recordings") { showLibrary?() }
+                .keyboardShortcut("3", modifiers: .command)
+                .disabled(showLibrary == nil)
+        }
+    }
+}
+#endif
+
 private enum Destination {
-    case channels, guide
+    case channels, guide, recordings
 }
 
 private struct Selection: Equatable {
@@ -53,8 +78,8 @@ private struct FrequencyRoot: View {
     @State private var guideNowNext = false
     #if !os(tvOS)
     @State private var showingRecordings = false
-    #endif
-    #if os(iOS)
+    @State private var recording: Recording?
+    @State private var recordingActionFocused = false
     @State private var recorder = RecorderClient()
     #endif
     @State private var showingSetup = false
@@ -74,6 +99,9 @@ private struct FrequencyRoot: View {
     @State private var destination: Destination = initialDestination
     private static var initialDestination: Destination {
         let args = CommandLine.arguments
+        #if DEBUG && os(macOS)
+        if args.contains("--recordings") { return .recordings }
+        #endif
         if args.contains("--guide") { return .guide }
         return .channels
     }
@@ -137,7 +165,7 @@ private struct FrequencyRoot: View {
 
     private var previewSuspended: Bool {
         #if !os(tvOS)
-        if showingRecordings { return true }
+        if showingRecordings || destination == .recordings { return true }
         #endif
         return scenePhase == .background || showingSetup || addingFavourites || pendingRemoval != nil
     }
@@ -152,8 +180,6 @@ private struct FrequencyRoot: View {
     #if os(macOS)
     @State private var popOut = PreviewPopOut()
     @FocusState private var channelsPopOutFocused: Bool
-    @FocusState private var guidePopOutFocused: Bool
-    @State private var guidePreviewPopOutFocused = false
     @State private var restoringGuidePopOut = false
     #endif
     @FocusState private var channelFocus: String?
@@ -175,13 +201,16 @@ private struct FrequencyRoot: View {
     @State private var keyboardInUse = false
     @State private var guideKey: GuideKeyEvent?
 
-    private enum KeyboardTarget { case channelsTab, guideTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, previewAudio, previewFullScreen, previewPopOut, guide }
+    private enum KeyboardTarget { case channelsTab, guideTab, recordingsTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, previewAudio, previewFullScreen, previewPopOut, guide, guideRail }
     @State private var detail: Selection?
     @State private var playing: Selection?
     @FocusState private var guideTabFocused: Bool
     @FocusState private var channelsTabFocused: Bool
-    @FocusState private var detailPlayFocused: Bool
+    private enum DetailControl: Hashable { case close, player, audio, popOut }
+    @FocusState private var detailFocus: DetailControl?
+    #if !os(macOS)
     @State private var guidePreviewAudioFocused = false
+    #endif
 
     private var animated: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.22) }
 
@@ -191,12 +220,26 @@ private struct FrequencyRoot: View {
             let margin: CGFloat = geometry.size.width < 590 ? 15 : 28
             ZStack {
                 Palette.background.ignoresSafeArea()
-                if let catalogue, let clock {
+                if destination == .recordings {
+                    #if !os(tvOS)
+                    VStack(spacing: 0) {
+                        header(margin: margin)
+                        Divider()
+                        RecordingsView(client: recorder, playing: $recording) { showingRecordings = true }
+                    }
+                    .accessibilityHidden(recording != nil)
+                    .allowsHitTesting(recording == nil)
+                    if let recording, let source = recorder.source(for: recording) {
+                        RecordingPlayer(job: recording, source: source) { self.recording = nil }
+                            .zIndex(3)
+                    }
+                    #endif
+                } else if let catalogue, let clock {
                     VStack(spacing: 0) {
                         header(margin: margin)
                         Rectangle().fill(Palette.border).frame(height: 1)
                         HStack(spacing: 0) {
-                            browser(catalogue: catalogue, clock: clock, margin: margin)
+                            browser(catalogue: catalogue, clock: clock, margin: margin, wide: wide)
                                 .id(catalogueGeneration)
                             if wide && destination == .guide, let detail {
                                 Rectangle().fill(Palette.border).frame(width: 1)
@@ -243,6 +286,14 @@ private struct FrequencyRoot: View {
                     ProgressView("Loading channels")
                         .tint(Palette.accent)
                 }
+                #if !os(tvOS)
+                if destination != .recordings && (catalogue == nil || clock == nil) {
+                    VStack {
+                        recorderButton(compact: false)
+                        Spacer()
+                    }.padding()
+                }
+                #endif
             }
         }
         .foregroundStyle(Palette.text)
@@ -251,10 +302,20 @@ private struct FrequencyRoot: View {
         .animation(animated, value: playing)
         .animation(animated, value: previewChannel != nil)
         #if os(macOS)
-        .sheet(isPresented: $showingRecordings) { RecorderSettings() }
+        .focusedSceneValue(\.showLibrary, libraryCommand)
+        .sheet(isPresented: $showingRecordings, onDismiss: {
+            Task { await recorder.refresh() }
+        }) { RecorderSettings() }
         #elseif os(iOS)
+        .onChange(of: recorder.link) { _, link in
+            if link == nil && destination == .recordings {
+                recording = nil
+                destination = .channels
+                keyboardTarget = .channelsTab
+            }
+        }
         .sheet(isPresented: $showingRecordings) {
-            RecordingsView(client: recorder)
+            RecorderPairing(client: recorder)
                 .preferredColorScheme(.dark)
         }
         #endif
@@ -288,9 +349,10 @@ private struct FrequencyRoot: View {
             if let selection {
                 #if os(macOS)
                 popOut.close(restore: false)
-                guidePreviewPopOutFocused = false
-                #endif
+                detailFocus = nil
+                #else
                 guidePreviewAudioFocused = false
+                #endif
                 playback.tune(selection.channel, store: store, preview: false)
             } else {
                 resumePreview()
@@ -306,9 +368,11 @@ private struct FrequencyRoot: View {
         }
         .onChange(of: detail?.channel.id) { _, _ in
             #if os(macOS)
-            if !guidePopOutFocused { guidePreviewPopOutFocused = false }
-            #endif
+            if detail == nil { detailFocus = nil }
+            #else
             guidePreviewAudioFocused = false
+            #endif
+            if detail == nil && keyboardTarget == .guideRail { keyboardTarget = .guide }
             if destination == .guide { resumePreview() }
         }
         .onChange(of: guideFilter) { _, filter in
@@ -384,92 +448,10 @@ private struct FrequencyRoot: View {
             }
         }
         #endif
-        .task {
-            guard catalogue == nil else { return }
-            #if DEBUG && os(iOS) && targetEnvironment(simulator)
-            if CommandLine.arguments.contains("--recorder-trial"),
-               let data = try? Data(contentsOf: URL.documentsDirectory.appendingPathComponent("trial.json")),
-               let link = try? JSONDecoder().decode(RecorderLink.self, from: data) {
-                do {
-                    recorder.link = link
-                    let fixture = try XCAccount(portal: "http://127.0.0.1:44187/agent", username: "demo",
-                                                password: "demo-pass", userAgent: "Frequency Fixture Client/1.0")
-                    let provider = try GuideStore.provider(for: fixture)
-                    let channels = try await XCClient(account: fixture).channels()
-                    try await provider.installProvider(channels: channels, guide: nil)
-                    let local = try await provider.catalogue()
-                    account = fixture
-                    activate(provider, catalogue: local, live: true)
-                    if let channel = local.channels.first(where: { $0.id == "xc:911" }),
-                       let programme = try await XCClient(account: fixture).shortGuide(channelID: channel.id, streamID: 911).first {
-                        detail = Selection(channel: channel, programme: programme)
-                    }
-                } catch { failure = error.localizedDescription }
-                return
-            }
-            #endif
-            let review = ProcessInfo.processInfo.arguments.contains("--offline-review")
-            let saved = review ? nil : try? XCKeychain.load()
-            #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--xc-live-debug") {
-                showingSetup = true
-            }
-            #endif
-            if !providerOnly {
-                do {
-                    let result = try await store.catalogue()
-                    clock = GuideTime(snapshot: result.snapshot)
-                    loadFavourites(for: nil)
-                    catalogue = orderedCatalogue(result, live: false)
-                    categoryFilter = defaultGuideFilter(result)
-                    guideFilter = defaultGuideFilter(result)
-                } catch {
-                    failure = error.localizedDescription
-                }
-            }
-            guard let saved else {
-                if providerOnly {
-                    needsProvider = true
-                    showingSetup = true
-                }
-                return
-            }
-            account = saved
-            lineup = XCLineupStore.load(for: saved)
-            if let provider = try? GuideStore.provider(for: saved),
-               let cached = try? await provider.catalogue() {
-                activate(provider, catalogue: orderedCatalogue(cached, live: true), live: true)
-                if lineup == nil, let categoryID = saved.categoryID,
-                   !cached.channels.contains(where: \.hasGuide),
-                   let categories = try? await XCClient(account: saved).categories(),
-                   let category = categories.first(where: { $0.id == categoryID }),
-                   !showingSetup, playing == nil {
-                    var migrated = XCLineup(account: saved)
-                    migrated.groups = [.init(id: categoryID, name: category.name, included: nil)]
-                    migrated.order = cached.channels.compactMap { Int($0.id.dropFirst(3)) }
-                    try? await saveLineup(saved, migrated)
-                }
-            } else {
-                do {
-                    if let lineup {
-                        try await saveLineup(saved, lineup)
-                    } else if saved.categoryID != nil {
-                        try await connectProvider(saved)
-                    } else {
-                        needsProvider = true
-                        showingSetup = true
-                    }
-                } catch {
-                    if providerOnly {
-                        needsProvider = true
-                        failure = "Could not restore your channel list. Open Source setup to reconnect."
-                    }
-                }
-            }
-        }
+        .task { await restoreCatalogue() }
         #if !os(tvOS)
         .background {
-            HardwareKeyboard(active: !showingSetup && !showingRecordings && !addingFavourites && pendingRemoval == nil, handle: handleKeyboard)
+            HardwareKeyboard(active: !recordingActionFocused && destination != .recordings && !showingSetup && !showingRecordings && !addingFavourites && pendingRemoval == nil, handle: handleKeyboard)
                 .frame(width: 1, height: 1)
                 .accessibilityHidden(true)
         }
@@ -484,6 +466,131 @@ private struct FrequencyRoot: View {
             else { destination = .channels; channelsTabFocused = true }
         }
         #endif
+    }
+
+    #if !os(tvOS)
+    #if os(macOS)
+    private var libraryCommand: (() -> Void)? {
+        guard !previewSuspended, orderDraft == nil, playing == nil else { return nil }
+        return openRecorder
+    }
+    #endif
+
+    private func openRecorder() {
+        guard recorder.source() != nil else { showingRecordings = true; return }
+        #if os(macOS)
+        popOut.close(restore: false)
+        #endif
+        detail = nil
+        destination = .recordings
+        keyboardInUse = false
+        keyboardTarget = .recordingsTab
+    }
+
+    private func recorderButton(compact: Bool) -> some View {
+        #if os(macOS)
+        let compact = false
+        #endif
+        let paired = recorder.source() != nil
+        let title = paired ? "My Recordings" : "Recorder settings"
+        return Button(action: openRecorder) {
+            if compact || !paired {
+                Image(systemName: paired ? "play.rectangle.on.rectangle" : "record.circle")
+            } else {
+                Text(title)
+            }
+        }
+        .buttonStyle(ControlStyle(selected: destination == .recordings,
+                                  keyboardFocus: keyboardInUse && keyboardTarget == .recordingsTab))
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(paired ? "nav.recordings" : "nav.recorderSettings")
+        .accessibilityAddTraits(destination == .recordings ? .isSelected : [])
+        .disabled(orderDraft != nil || savingOrder)
+    }
+    #endif
+
+    private func restoreCatalogue() async {
+        guard catalogue == nil else { return }
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("--recorder-trial"),
+           let data = try? Data(contentsOf: URL.documentsDirectory.appendingPathComponent("trial.json")),
+           let link = try? JSONDecoder().decode(RecorderLink.self, from: data) {
+            do {
+                recorder.link = link
+                let fixture = try XCAccount(portal: "http://127.0.0.1:44187/agent", username: "demo",
+                                            password: "demo-pass", userAgent: "Frequency Fixture Client/1.0")
+                let provider = try GuideStore.provider(for: fixture)
+                let channels = try await XCClient(account: fixture).channels()
+                try await provider.installProvider(channels: channels, guide: nil)
+                let local = try await provider.catalogue()
+                account = fixture
+                activate(provider, catalogue: local, live: true)
+                if let channel = local.channels.first(where: { $0.id == "xc:911" }),
+                   let programme = try await XCClient(account: fixture).shortGuide(channelID: channel.id, streamID: 911).first {
+                    detail = Selection(channel: channel, programme: programme)
+                }
+            } catch { failure = error.localizedDescription }
+            return
+        }
+        #endif
+        let review = ProcessInfo.processInfo.arguments.contains("--offline-review")
+        let saved = review ? nil : try? XCKeychain.load()
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--xc-live-debug") {
+            showingSetup = true
+        }
+        #endif
+        if !providerOnly {
+            do {
+                let result = try await store.catalogue()
+                clock = GuideTime(snapshot: result.snapshot)
+                loadFavourites(for: nil)
+                catalogue = orderedCatalogue(result, live: false)
+                categoryFilter = defaultGuideFilter(result)
+                guideFilter = defaultGuideFilter(result)
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+        guard let saved else {
+            if providerOnly {
+                needsProvider = true
+                showingSetup = true
+            }
+            return
+        }
+        account = saved
+        lineup = XCLineupStore.load(for: saved)
+        if let provider = try? GuideStore.provider(for: saved),
+           let cached = try? await provider.catalogue() {
+            activate(provider, catalogue: orderedCatalogue(cached, live: true), live: true)
+            if lineup == nil, let categoryID = saved.categoryID,
+               !cached.channels.contains(where: \.hasGuide),
+               let categories = try? await XCClient(account: saved).categories(),
+               let category = categories.first(where: { $0.id == categoryID }),
+               !showingSetup, playing == nil {
+                var migrated = XCLineup(account: saved)
+                migrated.groups = [.init(id: categoryID, name: category.name, included: nil)]
+                migrated.order = cached.channels.compactMap { Int($0.id.dropFirst(3)) }
+                try? await saveLineup(saved, migrated)
+            }
+        } else {
+            do {
+                if let lineup {
+                    try await saveLineup(saved, lineup)
+                } else if saved.categoryID != nil {
+                    try await connectProvider(saved)
+                } else {
+                    needsProvider = true
+                    showingSetup = true
+                }
+            } catch {
+                if providerOnly {
+                    needsProvider = true
+                    failure = "Could not restore your channel list. Open Source setup to reconnect."
+                }
+            }
+        }
     }
 
     private func header(margin: CGFloat) -> some View {
@@ -522,13 +629,7 @@ private struct FrequencyRoot: View {
                 #endif
                 .accessibilityAddTraits(destination == .guide ? .isSelected : [])
             #if !os(tvOS)
-            Button { showingRecordings = true } label: {
-                Image(systemName: "record.circle")
-                    .accessibilityLabel("Recordings")
-            }
-            .buttonStyle(ControlStyle())
-            .accessibilityIdentifier("nav.recordings")
-            .disabled(orderDraft != nil || savingOrder)
+            recorderButton(compact: margin <= 15)
             #endif
             Button { showingSetup = true } label: {
                 Image(systemName: "person.crop.circle")
@@ -616,11 +717,13 @@ private struct FrequencyRoot: View {
         self.catalogue = live ? catalogue : orderedCatalogue(catalogue, live: false)
         clock = GuideTime(snapshot: catalogue.snapshot, live: live)
         catalogueGeneration = UUID()
-        destination = Self.initialDestination
-        keyboardTarget = destination == .guide ? .guideTab : .channelsTab
+        if destination != .recordings {
+            destination = Self.initialDestination
+            keyboardTarget = destination == .guide ? .guideTab : .channelsTab
+        }
     }
 
-    private func browser(catalogue: Catalogue, clock: GuideTime, margin: CGFloat) -> some View {
+    private func browser(catalogue: Catalogue, clock: GuideTime, margin: CGFloat, wide: Bool) -> some View {
         let filtered = guideFilter.channels(in: catalogue, favourites: favouriteIDs, favouriteOrder: favouriteOrder)
         let guide = Catalogue(channels: filtered, snapshot: catalogue.snapshot)
         return ZStack {
@@ -634,11 +737,23 @@ private struct FrequencyRoot: View {
                       filter: $guideFilter, categories: catalogue.categoryNames, nowNext: $guideNowNext,
                       addFavourites: { addingFavourites = true },
                       selectedChannel: $selectedChannel,
-                      isActive: destination == .guide && detail == nil && playing == nil,
+                      isActive: destination == .guide && (detail == nil || (wide && keyboardTarget == .guideRail)) && playing == nil,
+                      railFocused: wide && keyboardTarget == .guideRail,
+                      selectRail: { channel, programme in
+                          // A persistent sidebar previews the row; only a modal sheet owns input.
+                          detailFocus = nil
+                          keyboardTarget = wide ? .guideRail : .guide
+                          selectedChannel = channel
+                          detail = Selection(channel: channel, programme: programme)
+                      },
                       keyboardEvent: guideKey,
                       focusTabs: { guideTabFocused = true; keyboardTarget = .guideTab }) { channel, programme in
+                keyboardTarget = .guide
                 selectedChannel = channel
                 detail = Selection(channel: channel, programme: programme)
+            }
+            .onChange(of: wide) { _, expanded in
+                if !expanded && keyboardTarget == .guideRail { keyboardTarget = .guide }
             }
             // Window row ranges can be identical even when every channel in them changed.
             .id(guideFilter)
@@ -742,23 +857,36 @@ private struct FrequencyRoot: View {
             }
             return true
         }
+        if destination == .guide, keyboardTarget == .guideRail, detail != nil, detailFocus == nil {
+            switch key {
+            case .up, .down: guideKey = GuideKeyEvent(key: key)
+            case .right, .escape:
+                keyboardTarget = .guide
+                detail = nil
+            case .activate: playing = detail
+            case .left: break // The channel column is the left edge.
+            }
+            return true
+        }
         if let detail {
             #if os(macOS)
-            if guidePreviewPopOutFocused {
-                switch key {
-                case .activate: showPopOut(detail, from: .guide); return true
-                case .left:
-                    guidePreviewPopOutFocused = false
-                    guidePreviewAudioFocused = true
-                    return true
-                default: break
+            // AppKit's key monitor runs before the focused SwiftUI button. Use
+            // the same focus for native Tab, directional keys and activation.
+            switch key {
+            case .escape: self.detail = nil
+            case .right:
+                if detailFocus != .popOut { detailFocus = detailFocus == .audio ? .popOut : .audio }
+            case .left: detailFocus = detailFocus == .popOut ? .audio : .player
+            case .activate:
+                switch detailFocus {
+                case .close: self.detail = nil
+                case .audio: previewAudioEnabled.toggle()
+                case .popOut: showPopOut(detail, from: .guide)
+                case .player, nil: playing = detail
                 }
-            } else if key == .right && guidePreviewAudioFocused {
-                guidePreviewPopOutFocused = true
-                guidePreviewAudioFocused = false
-                return true
+            default: return false
             }
-            #endif
+            #else
             switch key {
             case .escape: self.detail = nil
             case .right: guidePreviewAudioFocused = true
@@ -768,6 +896,7 @@ private struct FrequencyRoot: View {
                 else { playing = detail }
             default: return false
             }
+            #endif
             return true
         }
         if keyboardTarget == .guide && destination == .guide {
@@ -851,8 +980,10 @@ private struct FrequencyRoot: View {
         }
         switch (keyboardTarget, key) {
         case (.channelsTab, .right): keyboardTarget = .guideTab; guideTabFocused = true
-        case (.guideTab, .right): keyboardTarget = .sourceTab; sourceTabFocused = true
-        case (.sourceTab, .left): keyboardTarget = .guideTab; guideTabFocused = true
+        case (.guideTab, .right), (.sourceTab, .left): keyboardTarget = .recordingsTab
+        case (.recordingsTab, .activate): openRecorder()
+        case (.recordingsTab, .right): keyboardTarget = .sourceTab; sourceTabFocused = true
+        case (.recordingsTab, .left): keyboardTarget = .guideTab; guideTabFocused = true
         case (.guideTab, .left): keyboardTarget = .channelsTab; channelsTabFocused = true
         case (.channelsTab, .activate): destination = .channels
         case (.guideTab, .activate), (.guideTab, .down):
@@ -985,7 +1116,6 @@ private struct FrequencyRoot: View {
         let originalCategory = categoryFilter
         let originalGuideFilter = guideFilter
         let originalGeneration = catalogueGeneration
-        let fromKeyboard = keyboardInUse
         // Resume only if the inline picture has not already tuned this channel.
         if playback.channelID != selection.channel.id { resumePreview() }
         popOut.show(channel: selection.channel, playback: playback, owner: NSApp.keyWindow) {
@@ -995,10 +1125,10 @@ private struct FrequencyRoot: View {
             if origin == .guide {
                 restoringGuidePopOut = guideFilter != originalGuideFilter
                 guideFilter = originalGuideFilter
+                keyboardTarget = .guide
                 selectedChannel = selection.channel
                 detail = selection
-                guidePopOutFocused = true
-                if fromKeyboard { guidePreviewPopOutFocused = true }
+                detailFocus = .popOut
             } else {
                 focusFirstAfterFilter = false
                 categoryFilter = originalCategory
@@ -1014,15 +1144,18 @@ private struct FrequencyRoot: View {
         let guide = origin == .guide
         let detached = popOut.channelID != nil
         let title = detached ? "Show preview window" : "Pop out preview"
-        return Button {
+        let button = Button {
             showPopOut(selection, from: origin)
         } label: {
             Image(systemName: "macwindow.on.rectangle")
         }
-        .buttonStyle(PreviewIconStyle(keyboardFocus: keyboardInUse && (guide ? guidePreviewPopOutFocused : keyboardTarget == .previewPopOut)))
+        .buttonStyle(PreviewIconStyle(keyboardFocus: keyboardInUse && (guide ? detailFocus == .popOut : keyboardTarget == .previewPopOut)))
         .accessibilityLabel(title)
         .accessibilityIdentifier(guide ? "details.popOut" : "preview.popOut")
-        .focused(guide ? $guidePopOutFocused : $channelsPopOutFocused)
+        return Group {
+            if guide { button.focusable().focused($detailFocus, equals: .popOut) }
+            else { button.focused($channelsPopOutFocused) }
+        }
     }
     #endif
 
@@ -1060,6 +1193,7 @@ private struct FrequencyRoot: View {
 
     private func previewAudioButton(keyboardFocus: Bool, id: String) -> some View {
         Button {
+            if keyboardTarget == .guideRail { keyboardTarget = .guide }
             previewAudioEnabled.toggle()
         } label: {
             Image(systemName: previewAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
@@ -1513,11 +1647,11 @@ private struct FrequencyRoot: View {
         moveChannel(channel.id, to: order[destination].id, scroll: true)
     }
 
-    private var guidePopOutHasKeyboardFocus: Bool {
+    private var guidePlayerHighlight: Bool {
         #if os(macOS)
-        guidePreviewPopOutFocused
+        keyboardInUse && keyboardTarget != .guideRail && (detailFocus == nil || detailFocus == .player)
         #else
-        false
+        keyboardInUse && keyboardTarget != .guideRail && !guidePreviewAudioFocused
         #endif
     }
 
@@ -1526,6 +1660,7 @@ private struct FrequencyRoot: View {
             HStack {
                 ChannelMark(channel: selection.channel)
                 Text(selection.channel.title)
+                    .accessibilityIdentifier("details.channel")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Palette.accent)
                 Spacer(minLength: 0)
@@ -1535,21 +1670,32 @@ private struct FrequencyRoot: View {
                     }
                     .buttonStyle(ControlStyle())
                     .accessibilityIdentifier("details.close")
+                    #if os(macOS)
+                    .focusable()
+                    .focused($detailFocus, equals: .close)
+                    #endif
                 }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 11) {
                     previewPicture(selection.channel, id: "details.thumbnail") {
-                        previewFullScreenButton(keyboardFocus: keyboardInUse && !guidePreviewAudioFocused && !guidePopOutHasKeyboardFocus, id: "details.player") {
+                        previewFullScreenButton(keyboardFocus: guidePlayerHighlight, id: "details.player") {
                             playing = selection
                         }
-                        .focused($detailPlayFocused)
-                        #if os(tvOS)
-                        .onAppear { detailPlayFocused = true }
-                        #endif
-                        previewAudioButton(keyboardFocus: keyboardInUse && guidePreviewAudioFocused, id: "details.previewAudio")
                         #if os(macOS)
+                        .focusable()
+                        #endif
+                        .focused($detailFocus, equals: .player)
+                        #if os(tvOS)
+                        .onAppear { detailFocus = .player }
+                        #endif
+                        #if os(macOS)
+                        previewAudioButton(keyboardFocus: keyboardInUse && detailFocus == .audio, id: "details.previewAudio")
+                            .focusable()
+                            .focused($detailFocus, equals: .audio)
                         popOutButton(for: selection, from: .guide)
+                        #else
+                        previewAudioButton(keyboardFocus: keyboardInUse && guidePreviewAudioFocused, id: "details.previewAudio")
                         #endif
                     }
                     Text(selection.programme?.title ?? selection.channel.title)
@@ -1559,14 +1705,14 @@ private struct FrequencyRoot: View {
                         Text(programme.timeRange)
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(Palette.muted)
-                        #if os(iOS)
+                        #if !os(tvOS)
                         if let account, selection.channel.id.hasPrefix("xc:"),
                            programme.end > Int64(Date.now.timeIntervalSince1970) {
                             RecordAction(client: recorder, job: Recording(
                                 provider: account.recordingProvider, channel: selection.channel.id,
                                 station: selection.channel.title, title: programme.title,
                                 start: programme.start, end: programme.end
-                            ), open: { showingRecordings = true })
+                            ), open: openRecorder, handlingKeys: $recordingActionFocused)
                             .id(programme.id)
                         }
                         #endif
@@ -1584,6 +1730,11 @@ private struct FrequencyRoot: View {
         }
         .padding(18)
         .background(Palette.surface)
+        #if os(macOS)
+        .onChange(of: detailFocus) { _, control in
+            if control != nil && keyboardTarget == .guideRail { keyboardTarget = .guide }
+        }
+        #endif
     }
 
     private func player(_ selection: Selection, margin: CGFloat) -> some View {
@@ -1591,7 +1742,11 @@ private struct FrequencyRoot: View {
                          backTitle: destination == .guide ? "Back to guide" : "Back to channels") {
             playing = nil
         }
-            .onDisappear { detailPlayFocused = detail != nil }
+            .onDisappear {
+                if detail != nil {
+                    detailFocus = keyboardTarget == .guideRail ? nil : .player
+                }
+            }
     }
 }
 

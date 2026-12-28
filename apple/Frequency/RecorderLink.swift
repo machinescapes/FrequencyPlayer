@@ -18,6 +18,22 @@ struct Recording: Codable, Identifiable, Sendable {
     var status: Status = .scheduled
     var reason: String?
     var segments = 0
+    // Missing metadata means a pre-MP4 recording. Never migrate it on load.
+    struct Output: Codable, Sendable {
+        var filename: String
+        var bytes: Int64?
+        var retryAt: Int64?
+        var attempts = 0
+        var failure: String?
+    }
+    var output: Output?
+    var finalising: Bool { playable && output != nil && output?.bytes == nil && output?.failure == nil }
+    var label: String {
+        if finalising { return "Finalising" }
+        if output?.failure != nil { return "MP4 failed" }
+        if output?.bytes != nil { return status == .completed ? "Ready" : "Partial" }
+        return status.rawValue.capitalized
+    }
 
     var id: String { "\(provider)-\(channel)-\(start)" }
     var from: Int64 { start - 120 }
@@ -50,13 +66,17 @@ enum RecorderRequest: Codable {
     case list
     case schedule(Recording)
     case cancel(String)
+    case delete([String])
     case media(String, String)
+    case mp4(String, offset: Int64, count: Int)
 }
 
 struct RecorderReply: Codable {
     var jobs: [Recording] = []
     var data: Data?
     var error: String?
+    var supportsDelete: Bool?
+    var failedIDs: [String]?
 }
 
 struct RecorderLink: Codable, Equatable, Sendable {

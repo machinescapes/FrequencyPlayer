@@ -291,6 +291,45 @@
 - Added a Mac preview window to the stack above #31. It rehosts the active channel, does not retune when the user browses, closes with Escape or Command-W, and dismisses when opening full screen or changing provider. iPhone, iPad, and Apple TV retain full screen. The iOS Silent-mode policy is unchanged.
 - `./init.sh` and `pnpm run check` passed (73/73). macOS arm64, iOS Simulator and tvOS Simulator built. `PopOutProbe` exercised repeated native windows, window-scoped Escape and Command-W, an advancing local HLS stream, and retained item/mute state. Mac XCTest did not start execution in this session; end-to-end UI and screenshot evidence are still pending.
 
-### FRQ-16 — On Demand draft
+### FRQ-07 — My Recordings (#34)
 
-- Proposed shared KSPlayer playback for XC films and series. Awaiting approval. Provider unverified. Baseline ./init.sh passed 73/73.
+Mac and paired iOS devices share a recording library. The fixture verified the Mac loopback playlist and segment after stopping the agent. Debug builds passed for macOS, iOS and tvOS. Chrome rendered Watch, Listen, All and Guide with a saved schedule fallback. See docs/screenshots/frq-07/web.png. Web checks passed 73/73. Physical pairing remains unverified.
+
+- PR #35 review fixes use SQLite WAL, busy timeouts, and a read-only library connection. RecorderProbe saved progress while a read transaction was held open. The library now receives native keyboard events. The iPhone and iPad simulator trials passed recording, cancellation, playback, pause and return to the library. See docs/screenshots/frq-07/iphone-playback.png.
+- Codex re-review of 115af6a returned no findings. Both CI jobs passed. Final library screenshot in docs/screenshots/frq-07/ipad-library.png.
+
+### FRQ-14 — Mac Guide recording proposal
+
+- Draft based on #35. Confirmed the previous Mac debug product lacked My Recordings and launched the PR build with pnpm run mac. Mac Guide recording awaits approval.
+- Expanded the draft to cover playback seeking, individual deletion and Select All. Existing files and jobs untouched.
+
+### FRQ-14 — Mac recording, playback and deletion (#36)
+
+- Approved and implemented on top of #35. macOS, iOS and tvOS builds passed. RecorderProbe verified Mac scheduling and cancellation, protected active jobs, partial deletion failures, restart recovery and seeking during pause and playback. The initial iPhone run exposed stale state after cancellation. After isolating row identities the full simulator test passed, including timeline, selection, confirmation and empty library. See docs/screenshots/frq-14/.
+- Web checks passed 73/73. Chrome rendered Watch, Listen, All and Guide, with fallback schedules. Actual login item registration, physical pairing and real-provider capture are unverified.
+- PR #37 fixed Guide focus tracking across Record, status and Cancel recording. The signed Mac app relaunched. iPhone test 143 passed selection, deselection, cancellation and confirmed deletion of a disposable recording. See docs/screenshots/frq-14/mac-settings.png (simulated off state) and recording-selection.png.
+- FRQ-14 Mac deletion controls remain visible during helper negotiation. An older running helper omitted deletion support. After updating and restarting it idle, the signed app reported deletion enabled with one saved recording. No live media changed. Web checks 73/73 and iOS build passed.
+
+### FRQ-15 — Automatic MP4 (#39)
+
+- Added a Mac-only FFmpeg build, persisted finalisation queue, verified MP4 publication and cleanup, Finder, local file playback and authenticated ranged playback. Existing recordings remain HLS.
+- Mac, iOS and tvOS Debug builds passed. RecorderProbe passed local and paired AVPlayer playback and seeks, active-job protection, restart and legacy playback. QuickTime opened the fixture. Chrome rendered Watch, Listen, All and Guide. See docs/screenshots/frq-15/web.png. Web checks passed 73/73.
+- FRQ-15 signed helper, low-space retry, failed remux fallback and deletion while finalising passed. Isolated iPhone simulator test passed recording, partial MP4 status, playback, seeking and deletion. Evidence in docs/screenshots/frq-15/.
+- PR #41 review fixed cancellation progress reconciliation. Codex re-review was clean on e77cd64. Signed Mac app and idle agent restarted on that build. Low available disk space can prevent new captures.
+
+### FRQ-12 — Guide channel column (#28)
+
+- Reproduced the wide-layout bug: channel clicks left the keyboard row behind and the preview sidebar took arrow keys. The rail now keeps focus, scrolls vertically with the schedule and updates the sidebar. Right enters the current programme on the same row. A compact sheet still owns its keys.
+- `./init.sh` and `pnpm run check` passed 73/73. iPad Simulator failed before the fix, then passed `testGuideChannelColumnKeepsArrowFocus`, shared preview audio and linked scroll tests. Apple TV Simulator passed `testUKGuideRoundTrip`. Signed Mac build-for-testing passed. An isolated SwiftUI Mac harness invoked the actual BBC Two HD row action and posted AppKit Down/Up/Right events; it observed Channel 4, BBC Two HD and sidebar dismissal. Mac XCTest click automation is not claimed. See `docs/screenshots/frq-12/ipad-guide-channel-keyboard.png`.
+- Relaunched the signed Mac build directly into Guide, verified foreground PID 3083. No iPad hardware deployment, feed changes or Silent-mode changes. The broader #28 audit is still open.
+
+### FRQ-12 — #33 Codex follow-up (#28)
+
+- #33 merged after #32 had already reached main. Integrated the missing channel keyboard changes and corrected the review finding: native Mac focus on close, full screen, speaker or pop-out releases the channel column. Clicking the channel column takes it back.
+- `pnpm run check` passed (73/73); Mac build-for-testing and tvOS Simulator build passed. Two iPad simulator UI tests passed (channel arrows and shared speaker preference). In a temporary Mac fixture app, AppKit key-view traversal followed by Space toggled mute, Right/Left moved between the buttons, and Space on pop-out opened a separate preview without launching full screen. The automated focus test used NSWindow.selectNextKeyView because synthetic Tab did not advance in this session. Mac XCTest built but was not run. Physical keyboard testing and the broader #28 audit remain open.
+- #40 wide iPad rail selection now clears stale preview focus. Generic iOS build and ./init.sh passed.
+- #40 iPad Pro 11-inch Simulator testGuideChannelColumnKeepsArrowFocus passed activation, full-screen Back, Down/Up and Right. Simulator Return and Escape injection were unreliable. Verify physical keyboard separately.
+
+### FRQ-17 — Movies and TV Shows on Demand (#43)
+
+- Draft plan only. Renumbered to avoid the FRQ-16 KSPlayer collision. Implementation awaits approval and merge of #42. Current navigation includes recording controls and has no separate Home destination.

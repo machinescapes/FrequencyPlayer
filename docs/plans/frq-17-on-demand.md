@@ -1,12 +1,12 @@
-# Movies and TV Shows on Demand (FRQ-16)
+# Movies and TV Shows on Demand (FRQ-17)
 
 ## Context
 
-Another player shows films, series and other video collections with the same login. Frequency requests live channels today. Verify account access separately from actual playback. Build the native Apple feature after the KSPlayer integration on feat/frq-14-apple-ksplayer. Leave the PWA and recording player unchanged.
+Another player shows films, series and other video collections with the same login. Frequency requests live channels today. Verify account access separately from actual playback. Build the native Apple feature after the KSPlayer integration in [PR #42](https://github.com/machinescapes/FrequencyPlayer/pull/42) (FRQ-16) is accepted and merged. Leave the PWA and recording player unchanged.
 
 ## What Gets Built
 
-    Home    Channels    Guide    [On Demand]
+    Channels    Guide    [On Demand]    Recordings (where available)
 
     [Movies]   TV Shows                  Search
     Continue Watching
@@ -20,7 +20,7 @@ Another player shows films, series and other video collections with the same log
 - Show On Demand for signed-in XC accounts. Offer category selection in Source setup and on first visit, with explicitly adult-labelled categories off by default. Hide confirmed empty sections. Show an explanatory empty state if neither exists. Retry failed sections independently.
 - Use dark, focusable shelves with text fallbacks for missing posters. Keep other video collections under their provider labels in Movies. Show Recently Added only with reliable dates. See all opens a grid sortable by provider order, title or date when available. Search both enabled libraries. Preserve focus, scroll and filters on Back. Stack controls on compact screens.
 - Open details without autoplay. Show available artwork, synopsis, year, genre, runtime, credits and rating. Movies offer Play or Resume and Start Over. Shows add season selection, ordered episode rows including specials, progress and a next-episode action at completion.
-- Show Continue Watching on Home and On Demand when unfinished items exist. Defer watchlists, downloads, external metadata and cross-device sync.
+- Show Continue Watching in On Demand when unfinished items exist. Reuse that shelf on Home when a Home destination exists. Preserve the recorder and Source setup controls, including their keyboard and remote navigation. Defer watchlists, downloads, external metadata and cross-device sync.
 
 ## Implementation Steps
 
