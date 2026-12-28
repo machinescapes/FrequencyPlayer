@@ -141,7 +141,7 @@ On Mac, open **Recordings** to enable the recording agent and show a pairing cod
 
 This is an opt-in trial for authorised, clear live HLS MPEG-TS streams. Keep the Mac logged in, awake, and connected. Compatibility with the intended provider, physical-device pairing, and unattended capture with the Mac locked are not yet verified.
 
-## IPTV playback trial (FRQ-14)
+## IPTV playback trial (FRQ-16)
 
 The Xcode app targets use KSPlayer 2.3.4 (KSMEPlayer) for live TV. Launch with
 `--native-iptv` to compare AVPlayer on the same device. Saved recordings and
@@ -154,7 +154,7 @@ decoded frame does not guarantee that the screen is displaying it correctly.
 Live skips reopen direct M3U8 media playlists at the nearest segment. The
 available window is estimated from a playlist snapshot. Master playlists and
 streams without a readable window may lack skip and Go Live controls.
-Compare on physical devices using the [acceptance checklist](../docs/plans/frq-14-apple-ksplayer.md).
+Compare on physical devices using the [acceptance checklist](../docs/plans/frq-16-apple-ksplayer.md).
 Keep the native option until manual acceptance. The tested KSPlayer and
 FFmpegKit releases both include GPLv3 licenses. Review distribution terms
 before shipping.

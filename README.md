@@ -4,7 +4,7 @@ A dark, touch-friendly radio listening room built with **Remix 3 SPA APIs**. Use
 
 ## Native Apple design review
 
-Apple live TV is trialling [KSPlayer with an AVPlayer comparison option](apple/README.md#iptv-playback-trial-frq-14). Real-provider acceptance is pending on Mac, iPhone, iPad and Apple TV.
+Apple live TV is trialling [KSPlayer with an AVPlayer comparison option](apple/README.md#iptv-playback-trial-frq-16). Real-provider acceptance is pending on Mac, iPhone, iPad and Apple TV.
 
 The Apple guide checks live listings against the device clock every minute and on return to the app. The frozen review guide uses the device’s local time of day on the sample date.
 

@@ -291,7 +291,7 @@
 - Added a Mac preview window to the stack above #31. It rehosts the active channel, does not retune when the user browses, closes with Escape or Command-W, and dismisses when opening full screen or changing provider. iPhone, iPad, and Apple TV retain full screen. The iOS Silent-mode policy is unchanged.
 - `./init.sh` and `pnpm run check` passed (73/73). macOS arm64, iOS Simulator and tvOS Simulator built. `PopOutProbe` exercised repeated native windows, window-scoped Escape and Command-W, an advancing local HLS stream, and retained item/mute state. Mac XCTest did not start execution in this session; end-to-end UI and screenshot evidence are still pending.
 
-### FRQ-14 — KSPlayer evaluation (#38)
+### FRQ-16 — KSPlayer evaluation (#38)
 
 - Approved, in progress. KSPlayer 2.3.4 decoded live fixture video (avc1/AAC, 320×184 at 30 fps). The Mac IPTVProbe passed cancellation, preview audio, view rehosting, pause/resume, paused segment rewind and Go Live. Standalone native XCProbe passed.
 - Debug arm64 builds passed for Mac, generic iOS (iPhone/iPad) and generic tvOS with signing off. Disk limits required local release sources for KSPlayer 2.3.4 and FFmpegKit 6.1.5, including Git-verified device slices. Regenerated the remote XcodeGen project afterward. Clean remote resolution and signing remain unverified.

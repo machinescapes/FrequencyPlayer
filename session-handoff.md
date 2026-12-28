@@ -7,7 +7,7 @@
 
 ## Changed This Session
 
-- Code or behavior added: FRQ-14 live playback trial with first-picture detection, retries and shared rendering.
+- Code or behavior added: FRQ-16 live playback trial with first-picture detection, retries and shared rendering.
 - Infrastructure or harness changes: XcodeGen package, Mac static stub handling and IPTVProbe.
 
 ## Broken Or Unverified
@@ -18,7 +18,7 @@
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: FRQ-14 in progress, issue #38.
+- Highest-priority unfinished feature: FRQ-16 in progress, issue #38.
 - Why it is next: Reported black video needs real-provider testing.
 - What counts as passing: Manual confirmation on Mac, iPhone, iPad and Apple TV.
 - What must not change during that step: Keep native comparison and recording paths.
@@ -29,7 +29,7 @@
 - Verification: pnpm run check and native matrix per frequency-progress.md.
 - Focused debug command: node apple/Scripts/xc-fixture.mjs and IPTVProbe per apple/README.md.
 - ./init.sh ℹ pass 73
-- FRQ-14 approved, in_progress. Issue #38 opened. Only 2.7 GiB free, use sequential builds.
+- FRQ-16 approved, in_progress. Issue #38 opened. Only 2.7 GiB free, use sequential builds.
 - Stopped remote SwiftPM resolution to avoid exhausting disk on FFmpegKit git history. Testing identical source archives locally.
 - xcodebuild Frequency macOS platform=macOS,arch=arm64 Debug exited 143 (/tmp/ks14macOS.log)
 - pnpm run check exited 0 ℹ pass 73
@@ -53,4 +53,9 @@
 - Standalone XCProbe.swift native comparison FREQUENCY_XC_FIXTURE_PORT=44148 /tmp/ksnative14 exited 0
 - pnpm run check exited 0 ℹ pass 73
 - xcodebuild Frequency tvOS generic/platform=tvOS Debug exited 0 (/tmp/ks14tvOS.log)
-- 81251f1 committed FRQ-14 integration and fixture validation.
+- 81251f1 committed FRQ-16 integration and fixture validation.
+- Merged #35.
+- Retargeted #37 and requested review.
+- #17 b283529 updated to main and ready. #40 ef41e92 fixed iPad focus. Both ./init.sh passed, #40 iOS build passed, requested Codex re-reviews.
+- #17 removed dead eslint.config.js, pnpm run build passed, pushed 146b7fd. Resolved addressed #17 and #40 threads.
+- Renumbered #38 to FRQ-16 to avoid the recording feature ID.

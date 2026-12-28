@@ -342,11 +342,11 @@
       ]
     },
     {
-      "id": "frq-14-apple-ksplayer",
-      "title": "FRQ-14 Apple IPTV playback with KSPlayer",
+      "id": "frq-16-apple-ksplayer",
+      "title": "FRQ-16 Apple IPTV playback with KSPlayer",
       "status": "in_progress",
       "type": "feature",
-      "plan": "docs/plans/frq-14-apple-ksplayer.md",
+      "plan": "docs/plans/frq-16-apple-ksplayer.md",
       "plan_status": "approved",
       "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/38",
       "summary": "Verify FHD video on Mac, iPhone, iPad and Apple TV before permanent adoption."

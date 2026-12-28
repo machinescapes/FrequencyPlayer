@@ -210,7 +210,7 @@ known live-catalogue drift are documented in `docs/tv-feeds.md` and
 `docs/tv-feed-browser-evidence.md`. Production offline manifests include every JS
 chunk, including lazy HLS/XMLTV modules. Streams remain uncached.
 
-## Apple IPTV trial (FRQ-14)
+## Apple IPTV trial (FRQ-16)
 
 XcodeGen links KSPlayer to the native apps and IPTVProbe. ChannelPlayback owns
 source selection, retries and transport. IPTVSession owns the FFmpeg decoder

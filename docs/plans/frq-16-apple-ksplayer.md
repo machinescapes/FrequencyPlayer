@@ -1,4 +1,4 @@
-# Adopt KSPlayer for Apple IPTV playback (FRQ-14)
+# Adopt KSPlayer for Apple IPTV playback (FRQ-16)
 
 ## Context
 BBC 1 FHD and other channels play audio against black video in Frequency while working in other apps. SD and some FHD streams work. The cause is unconfirmed. Evaluate KSPlayer on Mac, iPhone, iPad and Apple TV before permanent adoption.
