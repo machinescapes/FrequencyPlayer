@@ -30,3 +30,5 @@
 - Focused debug command: node apple/Scripts/xc-fixture.mjs once fixture coverage is extended.
 - After integration ./init.sh passed 73/73, git diff --cached --check origin/main passed and all 15 feature IDs were unique.
 - 40a10a2 integrated main and renumbered the plan. Draft PR #44 open for review against main.
+
+- ./init.sh passed 73/73. FRQ-17 approved and in_progress. Integrating #42 locally while manual playback acceptance is pending.

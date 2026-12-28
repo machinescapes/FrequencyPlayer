@@ -150,6 +150,32 @@ Local playback works with the recorder off. Scheduling, cancellation and deletio
 
 This is an opt-in trial for authorised, clear live HLS MPEG-TS streams. Keep the Mac logged in, awake, and connected. Compatibility with the intended provider, physical-device pairing, and unattended capture with the Mac locked are not yet verified.
 
+## IPTV playback trial (FRQ-16)
+
+The Xcode app targets use KSPlayer 2.3.4 (KSMEPlayer) for live TV. Launch with
+`--native-iptv` to compare AVPlayer on the same device. Saved recordings and
+standalone Swift probes continue to use AVPlayer. KSPlayer requests hardware
+decoding first. A failed start or 12 seconds without a decoded picture triggers
+a software attempt before the next provider candidate. The Playback log records
+codec, size, frame rate and the hardware request when a picture arrives. A
+decoded frame does not guarantee that the screen is displaying it correctly.
+
+Live skips reopen direct M3U8 media playlists at the nearest segment. The
+available window is estimated from a playlist snapshot. Master playlists and
+streams without a readable window may lack skip and Go Live controls.
+Compare on physical devices using the [acceptance checklist](../docs/plans/frq-16-apple-ksplayer.md).
+Keep the native option until manual acceptance. The tested KSPlayer and
+FFmpegKit releases both include GPLv3 licenses. Review distribution terms
+before shipping.
+
+Start `node apple/Scripts/xc-fixture.mjs` from the repository root. In a second
+terminal run the Mac integration probe with the same package as the app.
+
+```sh
+cd apple
+xcodegen generate
+xcodebuild -scheme IPTVProbe -configuration Debug -derivedDataPath .build/iptv -destination 'platform=macOS' build
+.build/iptv/Build/Products/Debug/IPTVProbe
 ### Automatic MP4 recording
 
 The Mac recorder saves incoming video in short segments. After a new recording stops, **Finalising** means the helper is combining those segments into an MP4 without re-encoding. **Ready** and **Partial** recordings support Play, seeking and **Show in Finder** on the Mac. A partial recording only contains the material received. Each recording has its own directory under Application Support/Frequency/Recordings, so identical programme titles do not collide.

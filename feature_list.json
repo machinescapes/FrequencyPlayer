@@ -416,12 +416,22 @@
       "next_steps": []
     },
     {
+      "id": "frq-16-apple-ksplayer",
+      "title": "FRQ-16 Apple IPTV playback with KSPlayer",
+      "status": "in_progress",
+      "type": "feature",
+      "plan": "docs/plans/frq-16-apple-ksplayer.md",
+      "plan_status": "approved",
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/38",
+      "summary": "Verify FHD video on Mac, iPhone, iPad and Apple TV before permanent adoption."
+    },
+    {
       "id": "frq-17-on-demand",
       "title": "FRQ-17 Movies and TV Shows on Demand",
-      "status": "not_started",
+      "status": "in_progress",
       "type": "feature",
       "plan": "docs/plans/frq-17-on-demand.md",
-      "plan_status": "draft",
+      "plan_status": "approved",
       "summary": "Browse and resume XC movies and series using the shared KSPlayer integration.",
       "summary_of_intent": "User: \u201cI would imagine there would be a new section for TV and movies\u201d",
       "scope": [
@@ -432,8 +442,7 @@
         "browser": "not_run"
       },
       "next_steps": [
-        "Read the implementation plan at docs/plans/frq-17-on-demand.md before starting work.",
-        "Await explicit plan approval and the merge of KSPlayer PR #42."
+        "Verify the stacked implementation on Apple devices before merging after #42."
       ],
       "github_issue": 43,
       "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/43"
