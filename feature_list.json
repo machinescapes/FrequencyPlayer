@@ -1,6 +1,6 @@
 {
   "project": "frequency",
-  "last_updated": "2026-12-26",
+  "last_updated": "2026-12-27",
   "backlog_note": "2026-10-24: harness adopted from unscatteredweb; repo standardised on pnpm. Two TV-catalogue features planned and approved by the user. Do frq-02 (config) first: frq-01's ordering reads the `pin` field it adds.",
   "rules": {
     "single_active_feature": false,
@@ -339,6 +339,27 @@
         27,
         28,
         29
+      ]
+    },
+    {
+      "id": "frq-16-on-demand",
+      "title": "FRQ-16 Movies and TV Shows on Demand",
+      "status": "not_started",
+      "type": "feature",
+      "plan": "docs/plans/frq-16-on-demand.md",
+      "plan_status": "draft",
+      "summary": "Browse and resume XC movies and series using the shared KSPlayer integration.",
+      "summary_of_intent": "User: “I would imagine there would be a new section for TV and movies”",
+      "scope": [
+        "Apple XC catalogue, On Demand navigation and shared playback"
+      ],
+      "verification": {
+        "check": "baseline passed 73/73",
+        "browser": "not_run"
+      },
+      "next_steps": [
+        "Read the implementation plan at docs/plans/frq-16-on-demand.md before starting work.",
+        "Await explicit approval and the Apple KSPlayer integration."
       ]
     }
   ]

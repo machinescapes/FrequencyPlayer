@@ -290,3 +290,7 @@
 
 - Added a Mac preview window to the stack above #31. It rehosts the active channel, does not retune when the user browses, closes with Escape or Command-W, and dismisses when opening full screen or changing provider. iPhone, iPad, and Apple TV retain full screen. The iOS Silent-mode policy is unchanged.
 - `./init.sh` and `pnpm run check` passed (73/73). macOS arm64, iOS Simulator and tvOS Simulator built. `PopOutProbe` exercised repeated native windows, window-scoped Escape and Command-W, an advancing local HLS stream, and retained item/mute state. Mac XCTest did not start execution in this session; end-to-end UI and screenshot evidence are still pending.
+
+### FRQ-16 — On Demand draft
+
+- Proposed shared KSPlayer playback for XC films and series. Awaiting approval. Provider unverified. Baseline ./init.sh passed 73/73.
