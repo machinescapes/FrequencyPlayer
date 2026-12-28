@@ -47,6 +47,10 @@ targets:
   Frequency macOS:
     templates: [Frequency]
     platform: macOS
+    postBuildScripts:
+      - name: Bundle local MP4 remuxer
+        script: /bin/bash "$SRCROOT/Scripts/build-remuxer.sh"
+        basedOnDependencyAnalysis: false
     sources:
       - path: wtf.frequency.recorder.plist
         buildPhase:

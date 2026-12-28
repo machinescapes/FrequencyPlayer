@@ -14,10 +14,12 @@ struct RecorderProbe {
         if CommandLine.arguments.count == 1 {
             try await verifyDelayedStart(account: account, at: root)
         }
-        let service = try RecorderService(directory: root) { input in
+        let tool = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent(".build/Remux/Helpers/ffmpeg")
+        let service = try RecorderService(directory: root, tool: tool, resolve: { input in
             guard input.provider == account.recordingProvider else { throw RecorderIssue.unavailable }
             return account
-        }
+        })
         let link = RecorderLink.create()
         let server = Task { try await service.serve(link) }
         defer { server.cancel() }
@@ -54,27 +56,46 @@ struct RecorderProbe {
         guard let active = live.jobs.first, active.segments > 0 else {
             throw RecorderIssue(live.jobs.first?.reason ?? "Missing live segments")
         }
+        let snapshot = root.appendingPathComponent("legacy-fixture")
+        try FileManager.default.copyItem(at: root.appendingPathComponent(job.id), to: snapshot)
         let rejected = try await link.request(.delete([job.id]))
         precondition(rejected.failedIDs == [job.id] && rejected.jobs.first?.active == true)
         let result = try await mac.request(.cancel(job.id))
         precondition(result.jobs.first?.status == .cancelled)
-        let index = try await link.request(.media(job.id, "index.m3u8"))
-        let text = String(decoding: index.data ?? Data(), as: UTF8.self)
-        let clips = text.components(separatedBy: "\n").filter { $0.hasSuffix(".ts") }
-        precondition(!text.contains("demo") && Set(clips).count == clips.count && clips.count >= 2)
-        let media = try await link.request(.media(job.id, clips[0]))
-        precondition(media.data?.first == 0x47)
         let library = RecordingSource.local(root)
-        let savedJobs = try await library.request(.list)
-        guard let local = savedJobs.jobs.first, local.playable else { throw RecorderIssue.unavailable }
+        var local = try await library.request(.list).jobs[0]
+        for _ in 0..<100 where local.finalising {
+            try await Task.sleep(for: .milliseconds(150))
+            local = try await library.request(.list).jobs[0]
+        }
+        guard let size = local.output?.bytes else { throw RecorderIssue("No published MP4: \(String(describing: local.output))") }
+        let file = try RecordingMP4.url(local, in: root)
+        let contents = try FileManager.default.contentsOfDirectory(atPath: file.deletingLastPathComponent().path)
+        precondition(contents == [file.lastPathComponent])
+        let bridge = try PlaybackBridge(source: .paired(link), job: local)
+        let remote = try await bridge.start()
+        var request = URLRequest(url: remote)
+        request.setValue("bytes=0-15", forHTTPHeaderField: "Range")
+        let (prefix, rangeResponse) = try await URLSession.shared.data(for: request)
+        precondition((rangeResponse as? HTTPURLResponse)?.statusCode == 206 && prefix.count == 16)
+        precondition(String(decoding: prefix[4..<8], as: UTF8.self) == "ftyp")
+        request.setValue("bytes=-8", forHTTPHeaderField: "Range")
+        let (suffix, _) = try await URLSession.shared.data(for: request)
+        let bytes = try Data(contentsOf: file)
+        precondition(bytes.count == size && suffix == bytes.suffix(8))
+        request.setValue("bytes=\(size)-", forHTTPHeaderField: "Range")
+        let (_, invalid) = try await URLSession.shared.data(for: request)
+        precondition((invalid as? HTTPURLResponse)?.statusCode == 416)
+        try await verifyPlayback(local, url: remote)
+        withExtendedLifetime(bridge) {}
         server.cancel()
-        let source = RecordingSource.local(root, local)
-        let bridge = try PlaybackBridge(source: source, job: local)
-        let url = try await bridge.start()
-        let (playlist, _) = try await URLSession.shared.data(from: url)
-        precondition(playlist == index.data)
-        let (segment, _) = try await URLSession.shared.data(from: url.deletingLastPathComponent().appendingPathComponent(clips[0]))
-        precondition(segment == media.data)
+        try await verifyPlayback(local, url: file)
+        print("Verified authenticated ranges, MP4 cleanup and direct playback with recorder stopped")
+        try await verifyRecovery(local, root: root, tool: tool)
+    }
+
+    @MainActor
+    static func verifyPlayback(_ local: Recording, url: URL) async throws {
         let playback = ChannelPlayback()
         let channel = Channel(ordinal: 0, id: local.id, title: local.title, category: local.station, hasGuide: false)
         playback.playRecording(channel, url: url)
@@ -97,9 +118,88 @@ struct RecorderProbe {
         precondition(playback.player.currentTime().seconds > window.start + 1.1)
         print("Paused and playing timeline seeks passed")
         playback.stop()
+    }
+
+    static func verifyRecovery(_ captured: Recording, root: URL, tool: URL) async throws {
+        let files = FileManager.default
+        let directory = root.appendingPathComponent("restart")
+        let store = try RecordingStore(directory: directory)
+        var job = captured
+        job.status = .completed
+        job.output = RecordingMP4.output(for: job)
+        let folder = directory.appendingPathComponent(job.id)
+        try files.copyItem(at: root.appendingPathComponent("legacy-fixture"), to: folder)
+        job.segments = try RecordingFiles(directory: folder).count
+        try store.save(job)
+        var legacy = Recording(provider: job.provider, channel: "xc:914", station: job.station,
+                               title: "Legacy", start: job.start, end: job.end)
+        legacy.status = .partial
+        legacy.segments = job.segments
+        try store.save(legacy)
+        let old = directory.appendingPathComponent(legacy.id)
+        try files.copyItem(at: folder, to: old)
+        let recovered = try RecorderService(directory: directory, tool: tool)
+        try await recovered.tick()
+        for _ in 0..<100 {
+            if try store.load().contains(where: { $0.output?.bytes != nil }) { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let list = try store.load()
+        precondition(list.first(where: { $0.id == job.id })?.output?.bytes != nil)
+        let bridge = try PlaybackBridge(source: .local(directory, legacy), job: legacy)
+        let url = try await bridge.start()
+        let (playlist, _) = try await URLSession.shared.data(from: url)
+        let original = try Data(contentsOf: old.appendingPathComponent("index.m3u8"))
+        precondition(playlist == original)
+        let text = String(decoding: playlist, as: UTF8.self)
+        let clips = text.components(separatedBy: "\n").filter { $0.hasSuffix(".ts") }
+        precondition(!text.contains("demo") && Set(clips).count == clips.count && clips.count >= 2)
+        let (segment, _) = try await URLSession.shared.data(from: url.deletingLastPathComponent().appendingPathComponent(clips[0]))
+        precondition(segment.first == 0x47)
         withExtendedLifetime(bridge) {}
-        print("Passed local playback bridge with recorder stopped")
-        print("Passed sliding live window, cancellation and media retrieval")
+        print("Recovered pending conversion and retained legacy playlist and clips")
+        let failureRoot = root.appendingPathComponent("retry")
+        let failureStore = try RecordingStore(directory: failureRoot)
+        let source = failureRoot.appendingPathComponent(job.id)
+        try files.copyItem(at: old, to: source)
+        try failureStore.save(job)
+        // Crash after committing the final clip but before the progress callback.
+        var stale = job
+        stale.status = .cancelled
+        stale.segments = 0
+        try failureStore.save(stale)
+        let low = try RecorderService(directory: failureRoot, tool: tool, availableSpace: { _ in 0 })
+        try await low.tick()
+        for _ in 0..<50 {
+            if try failureStore.load().first?.output?.retryAt != nil { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let deferred = try failureStore.load().first
+        precondition(deferred?.segments == job.segments && deferred?.status == .cancelled)
+        precondition(deferred?.output?.retryAt != nil && deferred?.output?.attempts == 0)
+        precondition(files.fileExists(atPath: source.appendingPathComponent("index.m3u8").path))
+        job.output?.attempts = 2
+        try failureStore.save(job)
+        let broken = try RecorderService(directory: failureRoot, tool: root.appendingPathComponent("missing"))
+        try await broken.tick()
+        for _ in 0..<50 {
+            if try failureStore.load().first?.output?.failure != nil { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let retained = try failureStore.load().first
+        precondition(retained?.output?.failure != nil && retained?.playable == true)
+        precondition(files.fileExists(atPath: source.appendingPathComponent(clips[0]).path))
+        job.output = RecordingMP4.output(for: job)
+        try failureStore.save(job)
+        let deleting = try RecorderService(directory: failureRoot, tool: tool)
+        try await deleting.tick()
+        try await Task.sleep(for: .milliseconds(40))
+        let deleted = await deleting.handle(.delete([job.id]))
+        precondition(deleted.jobs.isEmpty && deleted.failedIDs == [])
+        try await Task.sleep(for: .milliseconds(500))
+        let afterDeletion = try failureStore.load()
+        precondition(afterDeletion.isEmpty && !files.fileExists(atPath: source.path))
+        print("Low space, failed conversion fallback and deletion during finalisation passed")
     }
 
     static func verifyDeletion(_ job: Recording, at root: URL) async throws {

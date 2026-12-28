@@ -35,7 +35,8 @@ final class FrequencyUITests: XCTestCase {
         XCTAssertTrue(cancel.waitForExistence(timeout: 8))
         cancel.tap()
         let play = app.buttons["recording.play"]
-        XCTAssertTrue(play.waitForExistence(timeout: 8))
+        XCTAssertTrue(play.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Partial"].exists, "Stopped capture should publish a partial MP4")
         capture("recorder-library")
         play.tap()
         let toggle = app.buttons["player.toggle"]

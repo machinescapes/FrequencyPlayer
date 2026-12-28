@@ -356,6 +356,21 @@
       "scope": ["apple/Frequency", "apple/Scripts", "apple/UITests"],
       "verification": { "check": "73/73 passed", "browser": "Chrome Watch, Listen, All and Guide. See docs/screenshots/frq-14/web.png", "native": "Mac RecorderProbe and iPhone simulator passed. Verified live Mac deletion capability after restarting the older helper. See docs/screenshots/frq-14/recording-timeline.png." },
       "next_steps": ["Read the approved plan at docs/plans/frq-14-mac-guide-recording.md."]
+    },
+    {
+      "id": "frq-15-mp4",
+      "title": "Automatically finalise new recordings as MP4",
+      "status": "in_progress",
+      "type": "feature",
+      "plan": "docs/plans/frq-15-mp4.md",
+      "plan_status": "approved",
+      "github_issue": 39,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/39",
+      "summary": "Automatically remux and verify new captures on Mac. Preserve playback on Mac and paired devices.",
+      "summary_of_intent": "User: 'Please implement the plan.' No migration or manual conversion controls.",
+      "scope": ["apple"],
+      "verification": {"check": "73/73 passed", "native": "Mac RecorderProbe and Apple Debug builds passed", "browser": "Watch, Listen, All and Guide rendered. docs/screenshots/frq-15/web.png"},
+      "next_steps": ["Read docs/plans/frq-15-mp4.md."]
     }
   ]
 }
