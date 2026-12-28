@@ -63,3 +63,6 @@
 - XCUI Escape left the offline player visible. Testing dismissal with Back on simulator, retaining Escape on device.
 - xcodebuild test Frequency iOS iPad testGuideChannelColumnKeepsArrowFocus exited 65 (see /tmp/guide40testlog).
 - xcodebuild test Frequency iOS iPad testGuideChannelColumnKeepsArrowFocus exited 0 (see /tmp/guide40backlog).
+
+- Integrated latest base. See frequency-progress.md for merged features.
+- Integrated #17. ./init.sh passed 73/73 after full-screen fix.
