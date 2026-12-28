@@ -73,3 +73,10 @@
 
 - Integrated latest base. See frequency-progress.md for merged features.
 - #40 fd6f71a iPad regression passed with Back after failed Escape injection. Addressed review thread. Re-review requested.
+- xcodebuild IPTVProbe platform=macOS,arch=arm64 Debug exited 0 (/tmp/ks14IPTVProbe.log)
+- FREQUENCY_XC_FIXTURE_PORT=44148 /tmp/ks14/Build/Products/Debug/IPTVProbe exited 0
+- xcodebuild Frequency macOS platform=macOS,arch=arm64 Debug exited 0 (/tmp/ks14macOS.log)
+- pnpm run build integrated branch exited 0 ℹ pass 73
+- xcodebuild Frequency iOS generic/platform=iOS Debug exited 0 (/tmp/ks14iOS.log)
+- xcodebuild Frequency tvOS generic/platform=tvOS Debug exited 0 (/tmp/ks14tvOS.log)
+- Final integrated matrix passed and xcodegen generate restored the remote dependency.
