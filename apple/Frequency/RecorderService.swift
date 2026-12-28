@@ -126,6 +126,7 @@ actor RecorderService {
     private var task: Task<Void, Never>?
     private var current: String?
     private let tool: URL
+    private let availableSpace: @Sendable (URL) throws -> Int64
     private var converting: String?
     private var worker: Task<Void, Never>?
     private var now: Int64 { Int64(Date.now.timeIntervalSince1970) }
@@ -141,14 +142,25 @@ actor RecorderService {
         return account
     }
 
-    init(directory: URL, tool: URL = RecordingMP4.executable, resolve: @escaping Resolve = RecorderService.provider) throws {
+    init(directory: URL, tool: URL = RecordingMP4.executable,
+         availableSpace: @escaping @Sendable (URL) throws -> Int64 = { try RecordingMP4.capacity($0) },
+         resolve: @escaping Resolve = RecorderService.provider) throws {
         store = try RecordingStore(directory: directory)
         jobs = Dictionary(uniqueKeysWithValues: try store.load().map { ($0.id, $0) })
         try store.recoverDeletions(remaining: Set(jobs.keys))
         self.resolve = resolve
         self.tool = tool
-        for job in jobs.values where job.output != nil {
+        self.availableSpace = availableSpace
+        for var job in jobs.values where job.output != nil {
             let url = try RecordingMP4.url(job, in: directory)
+            let folder = url.deletingLastPathComponent()
+            if job.status == .cancelled, job.output?.bytes == nil,
+               FileManager.default.fileExists(atPath: folder.appendingPathComponent("index.m3u8").path),
+               let count = try? RecordingFiles(directory: folder).count, count > job.segments {
+                job.segments = count
+                try store.save(job)
+                jobs[job.id] = job
+            }
             let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
             let published = size != nil && size.map(Int64.init) == job.output?.bytes
             try? RecordingMP4.cleanup(url.deletingLastPathComponent(), fragments: published)
@@ -261,7 +273,8 @@ actor RecorderService {
             worker = nil
         }
         do {
-            let size = try await RecordingMP4.prepare(job, in: root, tool: tool, temporary: temporary)
+            let size = try await RecordingMP4.prepare(job, in: root, tool: tool, temporary: temporary,
+                                                      availableSpace: availableSpace)
             try Task.checkCancellation()
             guard var latest = jobs[job.id], latest.finalising else { return }
             let url = try RecordingMP4.url(job, in: root)
@@ -312,7 +325,15 @@ actor RecorderService {
         } catch {
             issue = (error as? RecorderIssue)?.message ?? "Capture stopped. Check Mac storage and connection."
         }
-        guard var result = jobs[job.id], result.status == .recording else { return }
+        guard var result = jobs[job.id] else { return }
+        // Cancellation can land after an atomic manifest update but before its
+        // progress callback. Use the final on-disk clip count in that window.
+        if let count = try? RecordingFiles(directory: folder).count { result.segments = count }
+        if result.status == .cancelled {
+            do { try save(result) } catch { NSLog("Could not persist cancelled recording progress") }
+            return
+        }
+        guard result.status == .recording else { return }
         result.reason = issue
         result.status = result.segments == 0 ? .failed : (issue == nil ? .completed : .partial)
         do { try save(result) } catch { NSLog("Frequency could not persist the final recording state.") }

@@ -16,10 +16,10 @@ struct RecorderProbe {
         }
         let tool = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent(".build/Remux/Helpers/ffmpeg")
-        let service = try RecorderService(directory: root, tool: tool) { input in
+        let service = try RecorderService(directory: root, tool: tool, resolve: { input in
             guard input.provider == account.recordingProvider else { throw RecorderIssue.unavailable }
             return account
-        }
+        })
         let link = RecorderLink.create()
         let server = Task { try await service.serve(link) }
         defer { server.cancel() }
@@ -158,6 +158,48 @@ struct RecorderProbe {
         precondition(segment.first == 0x47)
         withExtendedLifetime(bridge) {}
         print("Recovered pending conversion and retained legacy playlist and clips")
+        let failureRoot = root.appendingPathComponent("retry")
+        let failureStore = try RecordingStore(directory: failureRoot)
+        let source = failureRoot.appendingPathComponent(job.id)
+        try files.copyItem(at: old, to: source)
+        try failureStore.save(job)
+        // Crash after committing the final clip but before the progress callback.
+        var stale = job
+        stale.status = .cancelled
+        stale.segments = 0
+        try failureStore.save(stale)
+        let low = try RecorderService(directory: failureRoot, tool: tool, availableSpace: { _ in 0 })
+        try await low.tick()
+        for _ in 0..<50 {
+            if try failureStore.load().first?.output?.retryAt != nil { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let deferred = try failureStore.load().first
+        precondition(deferred?.segments == job.segments && deferred?.status == .cancelled)
+        precondition(deferred?.output?.retryAt != nil && deferred?.output?.attempts == 0)
+        precondition(files.fileExists(atPath: source.appendingPathComponent("index.m3u8").path))
+        job.output?.attempts = 2
+        try failureStore.save(job)
+        let broken = try RecorderService(directory: failureRoot, tool: root.appendingPathComponent("missing"))
+        try await broken.tick()
+        for _ in 0..<50 {
+            if try failureStore.load().first?.output?.failure != nil { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let retained = try failureStore.load().first
+        precondition(retained?.output?.failure != nil && retained?.playable == true)
+        precondition(files.fileExists(atPath: source.appendingPathComponent(clips[0]).path))
+        job.output = RecordingMP4.output(for: job)
+        try failureStore.save(job)
+        let deleting = try RecorderService(directory: failureRoot, tool: tool)
+        try await deleting.tick()
+        try await Task.sleep(for: .milliseconds(40))
+        let deleted = await deleting.handle(.delete([job.id]))
+        precondition(deleted.jobs.isEmpty && deleted.failedIDs == [])
+        try await Task.sleep(for: .milliseconds(500))
+        let afterDeletion = try failureStore.load()
+        precondition(afterDeletion.isEmpty && !files.fileExists(atPath: source.path))
+        print("Low space, failed conversion fallback and deletion during finalisation passed")
     }
 
     static func verifyDeletion(_ job: Recording, at root: URL) async throws {

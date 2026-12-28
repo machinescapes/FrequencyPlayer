@@ -314,3 +314,4 @@ Mac and paired iOS devices share a recording library. The fixture verified the M
 
 - Added a Mac-only FFmpeg build, persisted finalisation queue, verified MP4 publication and cleanup, Finder, local file playback and authenticated ranged playback. Existing recordings remain HLS.
 - Mac, iOS and tvOS Debug builds passed. RecorderProbe passed local and paired AVPlayer playback and seeks, active-job protection, restart and legacy playback. QuickTime opened the fixture. Chrome rendered Watch, Listen, All and Guide. See docs/screenshots/frq-15/web.png. Web checks passed 73/73.
+- FRQ-15 signed helper, low-space retry, failed remux fallback and deletion while finalising passed. Isolated iPhone simulator test passed recording, partial MP4 status, playback, seeking and deletion. Evidence in docs/screenshots/frq-15/.

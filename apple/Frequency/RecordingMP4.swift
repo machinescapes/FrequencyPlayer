@@ -4,6 +4,11 @@ import Foundation
 
 enum RecordingMP4 {
     static let executable = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/ffmpeg")
+    static func capacity(_ folder: URL) throws -> Int64 {
+        let values = try folder.resourceValues(forKeys: [.volumeAvailableCapacityKey])
+        return Int64(values.volumeAvailableCapacity ?? 0)
+    }
+
     static let noSpace = RecorderIssue("Waiting for free space on the Mac.")
     static let invalid = RecorderIssue("Could not verify the MP4. Original footage retained.")
 
@@ -52,7 +57,8 @@ enum RecordingMP4 {
 
     // Run only on the generated local VOD manifest. Reject URI-bearing tags and
     // filenames outside the capture format before passing anything to FFmpeg.
-    static func prepare(_ job: Recording, in root: URL, tool: URL, temporary: URL) async throws -> Int64 {
+    static func prepare(_ job: Recording, in root: URL, tool: URL, temporary: URL,
+                        availableSpace: @Sendable (URL) throws -> Int64) async throws -> Int64 {
         let final = try url(job, in: root)
         let folder = final.deletingLastPathComponent()
         let playlist = folder.appendingPathComponent("index.m3u8")
@@ -80,8 +86,7 @@ enum RecordingMP4 {
             // A previous run may have renamed the verified file just before a crash.
             return try await verify(final, expected: duration)
         }
-        guard let free = try folder.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity,
-              Int64(free) > bytes + bytes / 10 + 256_000_000 else { throw noSpace }
+        guard try availableSpace(folder) > bytes + bytes / 10 + 256_000_000 else { throw noSpace }
         try Task.checkCancellation()
         let process = Process()
         process.executableURL = tool

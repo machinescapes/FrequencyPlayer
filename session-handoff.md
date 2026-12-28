@@ -29,3 +29,15 @@
 - Probe reached successful MP4 publication and playback but failed because the 4s legacy fixture had only one 10s clip. Retain a multi-clip test snapshot. Space below 200MB, free disposable build products.
 - bash /tmp/fr15probe.sh exited 0
 - QuickTime Player opened the 472693-byte disposable MP4 (open -g and lsof). AVPlayer verified seek/play.
+- e0e7ed2 implemented FRQ-15.
+- bash /tmp/fr15-ios-test 1 exited 0
+- Opened draft https://github.com/machinescapes/FrequencyPlayer/pull/41 on #37.
+- Signed xcodebuild Frequency macOS via /tmp/fr15signed exited 0
+- bash /tmp/fr15probe.sh exited 0
+- Verified signed Mac bundle including Helpers/ffmpeg, simulated zero available storage, missing remuxer and deletion mid-conversion. Isolated simulator test passed. No existing media changed.
+- Signed xcodebuild Frequency macOS via /tmp/fr15signed exited 0
+- bash /tmp/fr15probe.sh exited 0
+- Codex #41 identified cancellation between manifest publication and progress save. Reconcile both at capture exit and after restart.
+- Signed xcodebuild Frequency macOS via /tmp/fr15signed exited 0
+- pnpm run check after review exited 0
+- bash /tmp/fr15probe.sh exited 0
