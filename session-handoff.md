@@ -46,3 +46,5 @@
 - Rebuilt and ran IPTVProbe exit 0
 - ./init.sh passed 73/73 on resuming FRQ-17. Preserving in-flight implementation and evidence.
 - /tmp/od17verify (OnDemandProbe.swift) passed including TV Shows only relaunch and unfinished episode retention.
+- edc2022 committed FRQ-17 implementation and test evidence.
+- Updated draft #44 to target #42 and describe the approved implementation.
