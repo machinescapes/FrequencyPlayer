@@ -438,6 +438,7 @@
         "Apple XC catalogue, On Demand navigation and shared playback"
       ],
       "verification": {
+        "ipad": "Build 44 (19fb689), physical iPad Pro. User confirmed real provider catalogue results and playback.",
         "check": "73/73, Mac and simulator builds, IPTVProbe, OnDemandProbe and iOS UI test passed",
         "browser": "Chrome Watch Channels and Guide smoke passed. Native evidence in docs/screenshots/frq-17/."
       },

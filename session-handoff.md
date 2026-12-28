@@ -2,7 +2,7 @@
 
 ## Verified Now
 
-- What is currently working: XC fixture browsing and playback in #44, stacked on #42.
+- What is currently working: User-confirmed provider browsing and playback on physical iPad build 44 in #44, stacked on #42.
 - What verification actually ran: Native Debug builds, provider and playback probes, iOS UI tests, Chrome smoke and 73 web tests. Details below.
 
 ## Changed This Session
@@ -13,13 +13,13 @@
 ## Broken Or Unverified
 
 - Known defect: No confirmed fixture regression. Provider metadata and seek support vary.
-- Unverified path: Physical devices, real provider access, full Apple TV remote and Mac keyboard workflows.
+- Unverified path: Physical Mac, iPhone and Apple TV provider playback, cross-launch resume, keyboard and remote workflows.
 - Risk for the next session: Merge KSPlayer #42 before #44. Preserve independent recording playback.
 
 ## Next Best Step
 
 - Highest-priority unfinished feature: FRQ-17 (#43).
-- Why it is next: Confirm the real account supports both catalogues and formats.
+- Why it is next: Review #44 and complete remaining hardware acceptance.
 - What counts as passing: Verify the plan matrix on all four Apple device types.
 - What must not change during that step: Live playback, recording controls and the web app.
 
@@ -54,3 +54,4 @@
 - Standalone PopOutProbe exited 0.
 - RecorderProbe on local fixture exited 0.
 - 11b7829 recorded episode progress and iPhone verification. Both CI checks passed for f1fbd5b. Follow-up probe evidence only.
+- ./init.sh exit 0 on #44 review refresh. User confirmed the real provider returned titles and played them on iPad build 44.
