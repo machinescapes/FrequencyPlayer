@@ -52,3 +52,6 @@
 
 - Harness 6 could not synthesize Tab traversal with keyboard navigation disabled. Harness 7 used NSWindow.selectNextKeyView and passed rail, audio, arrow and pop-out checks on the final code. Both iPad tests passed.
 - 9344b56 committed the #33 sidebar review correction and Mac UI test.
+
+- Integrated latest base. See frequency-progress.md for merged features.
+- #40 ./init.sh and xcodebuild Frequency iOS generic device exited 0 after clearing stale detail focus on selection.

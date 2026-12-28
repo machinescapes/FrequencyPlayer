@@ -1,5 +1,7 @@
 import Foundation
 import Network
+import SQLite3
+import AVFoundation
 
 @main
 struct RecorderProbe {
@@ -23,7 +25,8 @@ struct RecorderProbe {
         if CommandLine.arguments.count == 2 {
             // Simulator only. Give the test app a disposable QR payload, never the user's pairing.
             let file = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("trial.json")
-            try JSONEncoder().encode(link).write(to: file, options: [.withoutOverwriting])
+            let fixture = RecorderLink(service: link.service, name: "Test Mac", secret: link.secret)
+            try JSONEncoder().encode(fixture).write(to: file, options: [.withoutOverwriting])
             defer { try? FileManager.default.removeItem(at: file) }
             try await Task.sleep(for: .seconds(600))
             return
@@ -31,6 +34,7 @@ struct RecorderProbe {
         let now = Int64(Date.now.timeIntervalSince1970)
         let job = Recording(provider: account.recordingProvider, channel: "xc:911", station: "Fixture",
                             title: "Scheduled trial", start: now + 123, end: now + 140)
+        try verifyConcurrentRead(job, at: root.appendingPathComponent("concurrency"))
         let saved = try await link.request(.schedule(job))
         precondition(saved.jobs.first?.status == .scheduled)
         let retry = try await link.request(.schedule(job))
@@ -56,7 +60,49 @@ struct RecorderProbe {
         precondition(!text.contains("demo") && Set(clips).count == clips.count && clips.count >= 2)
         let media = try await link.request(.media(job.id, clips[0]))
         precondition(media.data?.first == 0x47)
+        let library = RecordingSource.local(root)
+        let savedJobs = try await library.request(.list)
+        guard let local = savedJobs.jobs.first, local.playable else { throw RecorderIssue.unavailable }
+        server.cancel()
+        let source = RecordingSource.local(root, local)
+        let bridge = try PlaybackBridge(source: source, job: local)
+        let url = try await bridge.start()
+        let (playlist, _) = try await URLSession.shared.data(from: url)
+        precondition(playlist == index.data)
+        let (segment, _) = try await URLSession.shared.data(from: url.deletingLastPathComponent().appendingPathComponent(clips[0]))
+        precondition(segment == media.data)
+        let playback = ChannelPlayback()
+        let channel = Channel(ordinal: 0, id: local.id, title: local.title, category: local.station, hasGuide: false)
+        playback.playRecording(channel, url: url)
+        playback.player.isMuted = true
+        for _ in 0..<100 {
+            if playback.player.currentTime().seconds > 0.5 { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        precondition(playback.player.currentTime().seconds > 0.5, "Local Mac recording did not advance")
+        playback.stop()
+        withExtendedLifetime(bridge) {}
+        print("Passed local playback bridge with recorder stopped")
         print("Passed sliding live window, cancellation and media retrieval")
+    }
+
+    static func verifyConcurrentRead(_ job: Recording, at directory: URL) throws {
+        let writer = try RecordingStore(directory: directory)
+        try writer.save(job)
+        var reader: OpaquePointer?
+        defer { sqlite3_close(reader) }
+        let path = directory.appendingPathComponent("jobs.sqlite").path
+        guard sqlite3_open_v2(path, &reader, SQLITE_OPEN_READONLY, nil) == SQLITE_OK,
+              sqlite3_exec(reader, "BEGIN; SELECT job FROM jobs", nil, nil, nil) == SQLITE_OK else {
+            throw RecorderIssue("Failed to hold a library snapshot.")
+        }
+        var progress = job
+        progress.status = .recording
+        progress.segments = 1
+        try writer.save(progress)
+        let updated = try RecordingStore.library(at: directory)
+        precondition(updated.first?.segments == 1)
+        print("Saved capture progress while a library read transaction remained open")
     }
 
     static func verifyDelayedStart(account: XCAccount, at root: URL) async throws {

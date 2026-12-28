@@ -291,6 +291,13 @@
 - Added a Mac preview window to the stack above #31. It rehosts the active channel, does not retune when the user browses, closes with Escape or Command-W, and dismisses when opening full screen or changing provider. iPhone, iPad, and Apple TV retain full screen. The iOS Silent-mode policy is unchanged.
 - `./init.sh` and `pnpm run check` passed (73/73). macOS arm64, iOS Simulator and tvOS Simulator built. `PopOutProbe` exercised repeated native windows, window-scoped Escape and Command-W, an advancing local HLS stream, and retained item/mute state. Mac XCTest did not start execution in this session; end-to-end UI and screenshot evidence are still pending.
 
+### FRQ-07 — My Recordings (#34)
+
+Mac and paired iOS devices share a recording library. The fixture verified the Mac loopback playlist and segment after stopping the agent. Debug builds passed for macOS, iOS and tvOS. Chrome rendered Watch, Listen, All and Guide with a saved schedule fallback. See docs/screenshots/frq-07/web.png. Web checks passed 73/73. Physical pairing remains unverified.
+
+- PR #35 review fixes use SQLite WAL, busy timeouts, and a read-only library connection. RecorderProbe saved progress while a read transaction was held open. The library now receives native keyboard events. The iPhone and iPad simulator trials passed recording, cancellation, playback, pause and return to the library. See docs/screenshots/frq-07/iphone-playback.png.
+- Codex re-review of 115af6a returned no findings. Both CI jobs passed. Final library screenshot in docs/screenshots/frq-07/ipad-library.png.
+
 ### FRQ-12 — Guide channel column (#28)
 
 - Reproduced the wide-layout bug: channel clicks left the keyboard row behind and the preview sidebar took arrow keys. The rail now keeps focus, scrolls vertically with the schedule and updates the sidebar. Right enters the current programme on the same row. A compact sheet still owns its keys.
@@ -301,3 +308,4 @@
 
 - #33 merged after #32 had already reached main. Integrated the missing channel keyboard changes and corrected the review finding: native Mac focus on close, full screen, speaker or pop-out releases the channel column. Clicking the channel column takes it back.
 - `pnpm run check` passed (73/73); Mac build-for-testing and tvOS Simulator build passed. Two iPad simulator UI tests passed (channel arrows and shared speaker preference). In a temporary Mac fixture app, AppKit key-view traversal followed by Space toggled mute, Right/Left moved between the buttons, and Space on pop-out opened a separate preview without launching full screen. The automated focus test used NSWindow.selectNextKeyView because synthetic Tab did not advance in this session. Mac XCTest built but was not run. Physical keyboard testing and the broader #28 audit remain open.
+- #40 wide iPad rail selection now clears stale preview focus. Generic iOS build and ./init.sh passed.

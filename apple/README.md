@@ -139,6 +139,8 @@ To profile the full UI, replace the bundled fixture with a generated stress fixt
 
 ## Recorder trial on your home network
 
-On Mac, open **Recordings** to enable the recording agent and show a pairing code. On iPhone or iPad, open **Recordings** and pair with the Mac on the same network. In Guide, open a supported provider programme and choose the recording action. The app confirms a schedule only after the Mac acknowledges it. Open **Recordings** to see status, cancel, or play captured material.
+On Mac, open **My Recordings → Recorder settings** to enable the recording agent and show a pairing code. On iPhone or iPad, open **Recorder settings** (the record icon) and pair with the Mac on the same network. In Guide, open a supported provider programme and choose the recording action. The app confirms a schedule only after the Mac acknowledges it. Open **My Recordings** beside Guide to play saved programmes, cancel active jobs or check recording history. On narrow screens look for the stacked play icon.
+
+The Mac can play saved files with the agent disabled. Paired devices need the Mac online for playback. If it disconnects, the last list stays visible until you reconnect or unpair. Partial and cancelled recordings with saved segments remain playable. Back returns to the library.
 
 This is an opt-in trial for authorised, clear live HLS MPEG-TS streams. Keep the Mac logged in, awake, and connected. Compatibility with the intended provider, physical-device pairing, and unattended capture with the Mac locked are not yet verified.
