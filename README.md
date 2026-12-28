@@ -123,3 +123,5 @@ Updated station views: [desktop](docs/screenshots/stations-desktop.png) · [mobi
 ### My Recordings on Apple devices
 
 Schedule from Guide on Mac without a phone, or use a paired iPhone or iPad. Open **My Recordings** beside Guide to play, seek, or delete saved programmes individually or in bulk. See [recorder setup and playback](apple/README.md#recorder-trial-on-your-home-network).
+
+The Mac recorder automatically prepares new recordings as MP4 files. See [automatic MP4 recording](apple/README.md#automatic-mp4-recording) for playback, storage and build details.

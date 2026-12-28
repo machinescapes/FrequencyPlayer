@@ -125,6 +125,9 @@ actor RecorderService {
     private let resolve: Resolve
     private var task: Task<Void, Never>?
     private var current: String?
+    private let tool: URL
+    private var converting: String?
+    private var worker: Task<Void, Never>?
     private var now: Int64 { Int64(Date.now.timeIntervalSince1970) }
 
     static func provider(_ job: Recording) async throws -> XCAccount {
@@ -138,11 +141,18 @@ actor RecorderService {
         return account
     }
 
-    init(directory: URL, resolve: @escaping Resolve = RecorderService.provider) throws {
+    init(directory: URL, tool: URL = RecordingMP4.executable, resolve: @escaping Resolve = RecorderService.provider) throws {
         store = try RecordingStore(directory: directory)
         jobs = Dictionary(uniqueKeysWithValues: try store.load().map { ($0.id, $0) })
         try store.recoverDeletions(remaining: Set(jobs.keys))
         self.resolve = resolve
+        self.tool = tool
+        for job in jobs.values where job.output != nil {
+            let url = try RecordingMP4.url(job, in: directory)
+            let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+            let published = size != nil && size.map(Int64.init) == job.output?.bytes
+            try? RecordingMP4.cleanup(url.deletingLastPathComponent(), fragments: published)
+        }
     }
 
     private func save(_ job: Recording) throws {
@@ -163,13 +173,15 @@ actor RecorderService {
                 }
                 if jobs[input.id]?.active == true { break }
                 _ = try await resolve(input)
-                if let existing = jobs[input.id], existing.status != .cancelled { break }
+                if let existing = jobs[input.id], existing.status != .cancelled || existing.playable { break }
+                guard current != input.id, converting != input.id else { throw RecorderIssue.unavailable }
                 guard input.end > now else { throw RecorderIssue("Programme has ended.") }
                 guard !jobs.values.contains(where: { $0.active && $0.from < input.until && input.from < $0.until }) else {
                     throw RecorderIssue("Another recording overlaps, including the two-minute padding.")
                 }
                 try LiveCapture.space(at: store.directory, seconds: input.until - max(input.from, now))
                 var job = input
+                job.output = nil
                 job.segments = 0
                 job.status = .scheduled
                 job.reason = nil
@@ -186,10 +198,15 @@ actor RecorderService {
                         continue
                     }
                     do {
+                        if converting == id { worker?.cancel() }
                         try store.delete(job)
                         jobs.removeValue(forKey: id)
                     } catch { failed.append(id) }
                 }
+            case .mp4(let id, let offset, let count):
+                guard let job = jobs[id], job.playable else { throw RecorderIssue.unavailable }
+                let data = try RecordingMP4.chunk(job, in: store.directory, offset: offset, count: count)
+                return RecorderReply(data: data)
             case .media(let id, let file):
                 guard let job = jobs[id] else { throw RecorderIssue.unavailable }
                 return try RecordingStore.media(job, file: file, directory: store.directory)
@@ -214,11 +231,60 @@ actor RecorderService {
                 continue
             }
             if job.status == .recording || now > job.start + 1 { job.reason = "Recording started late or resumed." }
+            worker?.cancel()
+            if job.status == .scheduled { job.output = RecordingMP4.output(for: job) }
             job.status = .recording
             try save(job)
             current = job.id
             task = Task { await capture(job, folder: folder) }
-            break
+            return
+        }
+        startNextConversion()
+    }
+
+    private func startNextConversion() {
+        guard worker == nil, current == nil,
+              !jobs.values.contains(where: { $0.active && $0.from <= now + 30 }),
+              let job = jobs.values.filter({ $0.finalising && ($0.output?.retryAt ?? 0) <= now })
+                .min(by: { $0.start < $1.start }) else { return }
+        converting = job.id
+        worker = Task(priority: .utility) { await finalise(job) }
+    }
+
+    private func finalise(_ job: Recording) async {
+        let root = store.directory
+        let folder = root.appendingPathComponent(job.id)
+        let temporary = folder.appendingPathComponent(".remux-" + UUID().uuidString + ".mp4")
+        defer {
+            try? FileManager.default.removeItem(at: temporary)
+            converting = nil
+            worker = nil
+        }
+        do {
+            let size = try await RecordingMP4.prepare(job, in: root, tool: tool, temporary: temporary)
+            try Task.checkCancellation()
+            guard var latest = jobs[job.id], latest.finalising else { return }
+            let url = try RecordingMP4.url(job, in: root)
+            if FileManager.default.fileExists(atPath: temporary.path) {
+                try FileManager.default.moveItem(at: temporary, to: url)
+            }
+            latest.output?.bytes = size
+            latest.output?.retryAt = nil
+            try save(latest)
+            // SQLite points at the verified file before removing any source data.
+            try? RecordingMP4.cleanup(folder, fragments: true)
+        } catch {
+            guard !Task.isCancelled, var latest = jobs[job.id], latest.finalising,
+                  var output = latest.output else { return }
+            if (error as? RecorderIssue)?.message == RecordingMP4.noSpace.message {
+                output.retryAt = now + 300
+            } else {
+                output.attempts += 1
+                if output.attempts >= 3 { output.failure = RecordingMP4.invalid.message }
+                else { output.retryAt = now + Int64(30 * output.attempts) }
+            }
+            latest.output = output
+            do { try save(latest) } catch { NSLog("Could not persist MP4 retry state") }
         }
     }
 

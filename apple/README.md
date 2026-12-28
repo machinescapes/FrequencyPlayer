@@ -147,3 +147,17 @@ On Mac, choose **My Recordings** beside Guide or press **⌘3**. Open **Recorder
 Local playback works with the recorder off. Scheduling, cancellation and deletion require a running helper. Update the Mac recorder if deletion is missing on paired devices. Paired playback needs the Mac online. If it disconnects, the current list stays visible until you reconnect or unpair.
 
 This is an opt-in trial for authorised, clear live HLS MPEG-TS streams. Keep the Mac logged in, awake, and connected. Compatibility with the intended provider, physical-device pairing, and unattended capture with the Mac locked are not yet verified.
+
+### Automatic MP4 recording
+
+The Mac recorder saves incoming video in short segments. After a new recording stops, **Finalising** means the helper is combining those segments into an MP4 without re-encoding. **Ready** and **Partial** recordings support Play, seeking and **Show in Finder** on the Mac. A partial recording only contains the material received. Each recording has its own directory under Application Support/Frequency/Recordings, so identical programme titles do not collide.
+
+Capture takes priority. Leave enough room for a second copy while finalising. Low disk space delays conversion, and temporary failures retry automatically. If conversion cannot be verified after three attempts, the library shows **MP4 failed** and retains the original playable segments. Deleting an entry removes its media, including any in-progress conversion. Existing saved recordings stay in their original format. Update the Mac helper and paired app together for MP4 playback.
+
+The first Mac build downloads the checksum-pinned FFmpeg 7.1.6 source from ffmpeg.org. The build compiles a file-only executable, signs it and bundles it under Contents/Helpers. Contents/Resources/FFmpeg contains the unmodified source archive, LGPL 2.1 text and build script. No system FFmpeg install is required. To run the isolated probe, start the fixture on port 44187, then run from apple/:
+
+```sh
+Scripts/build-remuxer.sh
+xcrun swiftc -parse-as-library $(ls Frequency/*.swift | grep -v FrequencyApp.swift) Scripts/RecorderProbe.swift -o /tmp/frequency-recorder-probe
+/tmp/frequency-recorder-probe
+```

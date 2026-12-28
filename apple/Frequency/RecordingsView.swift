@@ -22,6 +22,9 @@ enum RecordingSource: Sendable {
             switch command {
             case .list:
                 return RecorderReply(jobs: try RecordingStore.library(at: folder))
+            case .mp4(let id, let offset, let count):
+                guard let selection, selection.id == id else { throw RecorderIssue.unavailable }
+                return RecorderReply(data: try RecordingMP4.chunk(selection, in: folder, offset: offset, count: count))
             case .media(let id, let file):
                 guard let selection, selection.id == id else { throw RecorderIssue.unavailable }
                 return try RecordingStore.media(selection, file: file, directory: folder)
@@ -160,13 +163,13 @@ struct RecordAction: View {
     #endif
 
     var body: some View {
-        let saved = client.jobs.first { $0.id == job.id && $0.status != .cancelled }
+        let saved = client.jobs.first { $0.id == job.id && ($0.status != .cancelled || $0.playable) }
         let now = Int64(Date.now.timeIntervalSince1970)
         let label = job.start <= now ? "Record from now" : "Record"
         VStack(alignment: .leading, spacing: 8) {
             if let saved {
                 HStack {
-                    Button(saved.status.rawValue.capitalized, action: open).focused($actionFocused, equals: .primary)
+                    Button(saved.label, action: open).focused($actionFocused, equals: .primary)
                     if saved.active {
                         Button("Cancel recording", role: .destructive) {
                             Task { await client.send(.cancel(job.id)) }
@@ -454,8 +457,12 @@ struct RecordingsView: View {
         VStack(alignment: .leading, spacing: 5) {
             Text(job.title).font(.headline)
             Text(job.station + " · " + job.time).font(.subheadline).foregroundStyle(Palette.muted)
-            Text(job.status.rawValue.capitalized + (job.playable && job.status != .completed && job.status != .partial ? " · Partial recording" : ""))
+            Text(job.label)
                 .font(.caption.bold()).foregroundStyle(Palette.accent)
+            if let failure = job.output?.failure { Text(failure).font(.footnote).foregroundStyle(.orange) }
+            if job.finalising && job.output?.retryAt != nil {
+                Text("Waiting to retry automatically").font(.footnote).foregroundStyle(Palette.muted)
+            }
             if let reason = job.reason { Text(reason).font(.footnote).foregroundStyle(Palette.muted) }
         }
     }
@@ -490,10 +497,18 @@ struct RecordingsView: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
         } else if job.playable {
             HStack(spacing: 10) {
-                Button { playing = job } label: { Label("Play", systemImage: "play.fill") }
+                if job.finalising {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button { playing = job } label: { Label("Play", systemImage: "play.fill") }
                     .buttonStyle(ControlStyle(primary: true)).accessibilityIdentifier("recording.play")
                     .disabled(!client.connected)
+                }
                 #if os(macOS)
+                if job.output?.bytes != nil, let url = try? RecordingMP4.url(job, in: RecorderAgent.folder) {
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                        .buttonStyle(ControlStyle())
+                }
                 deleteButton(job)
                 #else
                 if client.canDelete { deleteButton(job) }

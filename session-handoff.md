@@ -1,26 +1,31 @@
 # Session Handoff
 
 ## Verified Now
-- Updated the idle helper and confirmed live Mac deletion enabled with one saved video. One scheduled job and one partial recording remain intact.
+- Apple builds, Mac RecorderProbe, QuickTime file open, pnpm run check 73/73, Chrome smoke passed.
 
 ## Changed This Session
-- FRQ-14 shows a labelled Delete button beside Play, Select above the list and an explanation if the helper is unavailable.
+- FRQ-15 on #37 adds automatic verified MP4 remux for new captures, storage recovery and ranged playback.
 
 ## Broken Or Unverified
-- No real media deleted. Prior helper had been launched from a different debug deployment. Avoid restarting the agent during capture.
+- Low disk space. Real provider playback and hardware pairing unverified. Do not migrate previous recordings.
 
 ## Next Best Step
-- Keep PR #37 stacked on #35 and verify release upgrades against an older installed agent.
+- Verify simulator trial and review feedback. Preserve legacy HLS support and the Mac capture schedule.
 
 ## Commands
-- ./init.sh, pnpm run check, signed Mac build and iOS build passed. Debug --recordings opens the library.
-- #37 missing Delete and Select reported. Enabled service, one partial and one scheduled. Preserve both.
+- ./init.sh, pnpm run check, pnpm run dev and apple/Scripts/build-remuxer.sh. See apple/README.md for the fixture probe.
 - ./init.sh exited 0
-- launchctl and lsof confirmed an older helper in the prior temporary deployment. Same signing identity and launch plist, no supportsDelete.
-- Upgraded registered Mac helper in place while idle. Original app backed up at /private/tmp/fr14-helper.5XAaiB/previous.app.
-- launchctl kickstart refreshed idle helper. New PID 34354 loaded the current signed build and both jobs remain.
-- pnpm run check exited 0
-- Signed xcodebuild Frequency macOS via /tmp/fr14deletebuild exited 0
-- open -n Frequency.app --args --recordings confirmed live Mac UI state: delete enabled = true, saved = 1. No destructive action taken.
+- FRQ-15 approved and in_progress on #37. Issue #39. Existing recordings excluded.
+- Built pinned FFmpeg 7.1.6. Under 1 GB free. Cleaning only prior disposable test outputs.
+- xcodebuild -scheme Frequency macOS -sdk macosx Debug exited 65
+- First Mac build omitted new file because XcodeGen ran before file creation. Regenerating.
+- xcodebuild -scheme Frequency macOS -sdk macosx Debug exited 0
 - xcodebuild -scheme Frequency iOS -sdk iphonesimulator Debug exited 0
-- Signed xcodebuild Frequency macOS via /tmp/fr14deletebuild exited 0
+- xcodebuild -scheme Frequency tvOS -sdk appletvsimulator Debug exited 0
+- bash /tmp/fr15probe.sh exited 1
+- pnpm run dev + node /tmp/fr15-browser.cjs exited 0
+- pnpm run check exited 0
+- bash /tmp/fr15probe.sh exited 133
+- Probe reached successful MP4 publication and playback but failed because the 4s legacy fixture had only one 10s clip. Retain a multi-clip test snapshot. Space below 200MB, free disposable build products.
+- bash /tmp/fr15probe.sh exited 0
+- QuickTime Player opened the 472693-byte disposable MP4 (open -g and lsof). AVPlayer verified seek/play.
