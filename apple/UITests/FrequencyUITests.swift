@@ -687,6 +687,22 @@ final class FrequencyUITests: XCTestCase {
         let title = app.staticTexts["details.channel"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         XCTAssertEqual(title.label, "BBC Two HD")
+        #if os(iOS)
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        let back = app.buttons["player.back"]
+        #if targetEnvironment(simulator)
+        // Simulator Return injection can be dropped. Space also activates the rail.
+        if !back.waitForExistence(timeout: 2) { app.typeKey(" ", modifierFlags: []) }
+        #endif
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        #if targetEnvironment(simulator)
+        // Exercise the same full-screen dismissal when XCUI drops Escape.
+        back.tap()
+        #else
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        #endif
+        XCTAssertTrue(back.waitForNonExistence(timeout: 5))
+        #endif
         app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
         XCTAssertTrue(title.wait(for: \.label, toEqual: "Channel 4", timeout: 3))
         capture("guide-channel-keyboard")

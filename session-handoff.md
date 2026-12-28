@@ -58,3 +58,8 @@
 
 - Integrated latest base. See frequency-progress.md for merged features.
 - Integrated #41. pnpm run check and xcodebuild Frequency iOS generic arm64 passed.
+- First iPad run dropped Return before full-screen entry. Added existing simulator-only Space fallback for activation.
+- xcodebuild test Frequency iOS iPad testGuideChannelColumnKeepsArrowFocus exited 65 (see /tmp/guide40testlog).
+- XCUI Escape left the offline player visible. Testing dismissal with Back on simulator, retaining Escape on device.
+- xcodebuild test Frequency iOS iPad testGuideChannelColumnKeepsArrowFocus exited 65 (see /tmp/guide40testlog).
+- xcodebuild test Frequency iOS iPad testGuideChannelColumnKeepsArrowFocus exited 0 (see /tmp/guide40backlog).

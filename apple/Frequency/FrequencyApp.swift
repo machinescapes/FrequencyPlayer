@@ -1742,7 +1742,11 @@ private struct FrequencyRoot: View {
                          backTitle: destination == .guide ? "Back to guide" : "Back to channels") {
             playing = nil
         }
-            .onDisappear { if detail != nil { detailFocus = .player } }
+            .onDisappear {
+                if detail != nil {
+                    detailFocus = keyboardTarget == .guideRail ? nil : .player
+                }
+            }
     }
 }
 
