@@ -55,3 +55,6 @@
 
 - Integrated latest base. See frequency-progress.md for merged features.
 - #40 ./init.sh and xcodebuild Frequency iOS generic device exited 0 after clearing stale detail focus on selection.
+
+- Integrated latest base. See frequency-progress.md for merged features.
+- Integrated #41. pnpm run check and xcodebuild Frequency iOS generic arm64 passed.
