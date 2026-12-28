@@ -189,3 +189,21 @@ Scripts/build-remuxer.sh
 xcrun swiftc -parse-as-library $(ls Frequency/*.swift | grep -v FrequencyApp.swift) Scripts/RecorderProbe.swift -o /tmp/frequency-recorder-probe
 /tmp/frequency-recorder-probe
 ```
+
+## Movies and TV shows (FRQ-17)
+
+Sign in with an XC account, then open **On Demand** (the film icon on compact screens). Choose categories on first use. You can change them in **Source setup → On Demand categories** or with the sliders button. Explicitly adult-labelled categories start unchecked. This depends on provider labels and is not a parental lock.
+
+Browse **Movies** or **TV Shows**, search across the enabled libraries or use **See all** to sort a shelf. Open a title for details and choose Play, Resume or Start Over. A series may include Specials and multiple seasons. Continue Watching is local to this device and account. The player saves progress every 15 seconds, on pause and on exit, and counts a title as complete at 95% or on successful completion. Seek controls depend on the stream. Live TV and recordings keep their existing playback paths.
+
+### Fixture verification
+
+From the repository root, start `node apple/Scripts/xc-fixture.mjs`. In a second terminal run the catalogue and storage probe.
+
+```sh
+cd apple
+xcrun swiftc -parse-as-library Frequency/{XCProvider,XCGuide,XCLineup,GuideStore,OnDemandLibrary,OnDemandProvider}.swift Scripts/OnDemandProbe.swift -lsqlite3 -o /tmp/frequency-vod-probe
+/tmp/frequency-vod-probe
+```
+
+Run `FrequencyUITests/testOnDemandCatalogueAndPlayback` on iPhone and iPad simulators. For interactive Debug checks pass `--xc-fixture --od-fixture --od-open`. The fixture uses the existing Big Buck Bunny test segment credited in `test/fixtures/tv/README.md`. Use an authorised account on hardware to check format support, seek accuracy, episode transitions and remote navigation before release.

@@ -2,33 +2,47 @@
 
 ## Verified Now
 
-- What is currently working: Integrated main cf7db3d into the native On Demand plan branch.
-- What verification actually ran: ./init.sh passed 73/73 before integration.
+- What is currently working: XC fixture browsing and playback in #44, stacked on #42.
+- What verification actually ran: Native Debug builds, provider and playback probes, iOS UI tests, Chrome smoke and 73 web tests. Details below.
 
 ## Changed This Session
 
-- Code or behavior added: Planning only. FRQ-17 is not_started and the plan remains draft. Opened issue #43.
-- Infrastructure or harness changes: Renamed the branch and plan to avoid the FRQ-16 KSPlayer collision. Preserved main's recording and Guide updates.
+- Code or behavior added: FRQ-17 approved and in progress. Added native movie and episode browsing, search, playback and device progress.
+- Infrastructure or harness changes: Extended the local provider fixture and added OnDemandProbe and UI coverage.
 
 ## Broken Or Unverified
 
-- Known defect: None identified in this documentation change.
-- Unverified path: XC provider catalogue, entitlement, playback and resume.
-- Risk for the next session: KSPlayer PR #42 is still a draft. Home is not present on main.
+- Known defect: No confirmed fixture regression. Provider metadata and seek support vary.
+- Unverified path: Physical devices, real provider access, full Apple TV remote and Mac keyboard workflows.
+- Risk for the next session: Merge KSPlayer #42 before #44. Preserve independent recording playback.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: FRQ-17 On Demand.
-- Why it is next: Review the proposed movie and series flows before implementation.
-- What counts as passing: Explicit plan approval and the verification matrix in docs/plans/frq-17-on-demand.md.
-- What must not change during that step: Live TV, recorder controls, recordings and web playback.
+- Highest-priority unfinished feature: FRQ-17 (#43).
+- Why it is next: Confirm the real account supports both catalogues and formats.
+- What counts as passing: Verify the plan matrix on all four Apple device types.
+- What must not change during that step: Live playback, recording controls and the web app.
 
 ## Commands
 
 - Startup: ./init.sh
-- Verification: pnpm run check
-- Focused debug command: node apple/Scripts/xc-fixture.mjs once fixture coverage is extended.
-- After integration ./init.sh passed 73/73, git diff --cached --check origin/main passed and all 15 feature IDs were unique.
-- 40a10a2 integrated main and renumbered the plan. Draft PR #44 open for review against main.
+- Verification: pnpm run check and native Xcode schemes.
+- Focused debug command: node apple/Scripts/xc-fixture.mjs and the probes in apple/README.md.
 
 - ./init.sh passed 73/73. FRQ-17 approved and in_progress. Integrating #42 locally while manual playback acceptance is pending.
+- 45a8f35 integrated reviewed KSPlayer base into FRQ-17.
+- Standalone typecheck found ambiguous black background, qualified Color.black. Resolved remote KSPlayer 2.3.4 and FFmpegKit 6.1.5.
+- xcodebuild Frequency macOS platform=macOS,arch=arm64 Debug exited 0.
+- xcodebuild Frequency iOS generic/platform=iOS Simulator Debug exited 0.
+- swiftc OnDemandProbe and FREQUENCY_XC_FIXTURE_PORT=44175 /tmp/od17probe exited 0.
+- xcodebuild Frequency tvOS generic/platform=tvOS Simulator Debug exited 0.
+- pnpm run check exited 0.
+- Chrome Watch channels exited 0 /tmp/od17-channels.png
+- Chrome Watch guide exited 0 /tmp/od17-guide.png
+- tvOS simulator launched with --xc-fixture --od-fixture --od-open. Verified default categories via /tmp/odtv.png.
+- xcodebuild test Frequency iOS testOnDemandCatalogueAndPlayback on 0D6B899B-493A-46FB-80BA-55C0A6FC4D67 exited 0.
+- xcodebuild test Frequency iOS testOnDemandCatalogueAndPlayback on F7AC6A1B-A16C-48F4-8C0B-2512927E18D6 exited 0.
+- xcodebuild IPTVProbe platform=macOS,arch=arm64 Debug exited 0.
+- Rebuilt and ran IPTVProbe exit 0
+- ./init.sh passed 73/73 on resuming FRQ-17. Preserving in-flight implementation and evidence.
+- /tmp/od17verify (OnDemandProbe.swift) passed including TV Shows only relaunch and unfinished episode retention.

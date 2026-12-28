@@ -25,6 +25,50 @@ createServer((request, response) => {
   if (mode === 'redirect') return response.writeHead(302, { Location: 'https://example.invalid/player_api.php' }).end()
   if (path === '/player_api.php' && !authenticated) return json({ user_info: { auth: 0 } })
   if (mode === 'action-only' && !action) return send(200, 'text/html', '<html>Provider landing page</html>')
+  if (path === '/player_api.php' && action === 'get_vod_categories') {
+    if (mode === 'invalid-streams') return send(503, 'text/plain', 'Unavailable')
+    if (mode === 'action-only') return json([])
+    return json([{ category_id: 1, category_name: 'Cinema' }, { category_id: 2, category_name: 'Adult 18+' }])
+  }
+  if (path === '/player_api.php' && action === 'get_series_categories') {
+    return json([{ category_id: '1', category_name: 'Documentaries' }])
+  }
+  if (path === '/player_api.php' && action === 'get_vod_streams') {
+    if (url.searchParams.get('category_id') !== '1') return json([])
+    if (mode === 'large') return json(Array.from({ length: 5000 }, (_, i) =>
+      ({ stream_id: i + 1, name: 'Movie ' + i, container_extension: 'ts' })))
+    return json([
+      { stream_id: '10', name: 'Big Buck Bunny', added: now - 900, container_extension: 'ts' },
+      { stream_id: 11, name: 'Missing format' },
+      { stream_id: 12, name: 'Offline title', container_extension: 'mp4' }
+    ])
+  }
+  if (path === '/player_api.php' && action === 'get_vod_info') {
+    return json(url.searchParams.get('vod_id') === '10'
+      ? { info: { year: '2008', plot: 'A short film by the Blender Foundation.', genre: 'Animation', duration: '00:00:10' } }
+      : { info: {} })
+  }
+  if (path === '/player_api.php' && action === 'get_series') {
+    return json([{ series_id: 10, name: 'Field Notes', category_id: '1' }])
+  }
+  if (path === '/player_api.php' && action === 'get_series_info') {
+    const episode = (id, number, title) => ({ id, episode_num: number, title, container_extension: 'ts' })
+    return json({ info: { plot: 'A test series.' }, episodes: {
+      0: [episode(20, 1, 'Behind the scenes')],
+      1: [episode(22, 2, 'Forest'), episode('21', 1, 'Mountains')],
+      2: [episode(23, 1, 'Coast')]
+    } })
+  }
+  if (/^\/(movie|series)\/demo\/demo-pass\/(10|2[0-3])\.ts$/.test(path)) {
+    const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '')
+    response.setHeader('Accept-Ranges', 'bytes')
+    if (!range) return send(200, 'video/mp2t', sample)
+    const start = Number(range[1])
+    const end = Math.min(sample.length - 1, range[2] ? Number(range[2]) : sample.length - 1)
+    if (start > end) return send(416, 'text/plain', '')
+    response.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + sample.length)
+    return send(206, 'video/mp2t', sample.subarray(start, end + 1))
+  }
   if (path === '/player_api.php' && action === 'get_live_categories') {
     return json([
       { category_id: 100, category_name: 'Sports' },

@@ -341,3 +341,5 @@ Mac and paired iOS devices share a recording library. The fixture verified the M
 ### FRQ-17 — On Demand (#43)
 
 - Approved for implementation on the #42 branch. Merge order remains #42 then #44.
+- Implemented the native XC browser, selection, details, progress and KSPlayer on-demand mode on top of #42. Remote SwiftPM resolution succeeded. Mac, iOS Simulator and tvOS Simulator Debug builds passed. OnDemandProbe passed 5,000-title cache, category, account isolation, season, progress and error checks. IPTVProbe passed live playback and transport.
+- iPhone and iPad simulator UI tests passed fixture playback, pause, Back, series, season selection and cross-library search. tvOS simulator category selection screen inspected. See docs/screenshots/frq-17/. Chrome Watch Channels and Guide smoke screenshots at /tmp/od17-channels.png and /tmp/od17-guide.png. pnpm run check passed 73/73. Physical provider and remote acceptance outstanding.

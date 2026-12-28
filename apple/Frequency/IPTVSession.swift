@@ -13,6 +13,8 @@ final class IPTVSession: MediaPlayerDelegate {
     let engine: KSMEPlayer
     let options: KSOptions
     let stream: ChannelStream
+    let mode: ChannelPlayback.Mode
+    private(set) var seekingPosition = false
     let offset: Double
     let software: Bool
     private var segments: [Double] = []
@@ -23,7 +25,7 @@ final class IPTVSession: MediaPlayerDelegate {
     // FFmpeg does not expose the sliding HLS seek range. Reopen a media
     // playlist at the nearest segment when the viewer skips behind live.
     func pictureReady() {
-        guard engine.duration == 0, stream.url.pathExtension.lowercased() == "m3u8" else { return }
+        guard mode == .live, engine.duration == 0, stream.url.pathExtension.lowercased() == "m3u8" else { return }
         started = .now
         firstPosition = engine.currentPlaybackTime
         var request = URLRequest(url: stream.url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
@@ -71,7 +73,8 @@ final class IPTVSession: MediaPlayerDelegate {
     private var seeking = 0
     private var hosts: [UIView] = []
 
-    init(stream: ChannelStream, muted: Bool, software: Bool, point: (Int, Double)) {
+    init(stream: ChannelStream, mode: ChannelPlayback.Mode, muted: Bool, software: Bool, point: (Int, Double)) {
+        self.mode = mode
         self.stream = stream
         self.software = software
         offset = point.1
@@ -81,7 +84,7 @@ final class IPTVSession: MediaPlayerDelegate {
         if let agent = stream.userAgent { config.userAgent = agent }
         config.formatContextOptions["protocol_whitelist"] = "http,https,tcp,tls,crypto"
         config.formatContextOptions["rw_timeout"] = 10_000_000
-        config.formatContextOptions["live_start_index"] = point.0
+        if mode == .live { config.formatContextOptions["live_start_index"] = point.0 }
         config.hardwareDecode = !software
         options = config
         engine = KSMEPlayer(url: stream.url, options: config)
@@ -109,15 +112,17 @@ final class IPTVSession: MediaPlayerDelegate {
     func changeBuffering(player: some MediaPlayerProtocol, progress: Int) {}
     func playBack(player: some MediaPlayerProtocol, loopCount: Int) {}
     func finish(player: some MediaPlayerProtocol, error: Error?) {
-        finished?(error == nil && hasPicture && engine.duration > 0)
+        finished?(error == nil && hasPicture && (mode == .onDemand || engine.duration > 0))
     }
 
     func seek(_ seconds: Double, resume: Bool) {
         seeking += 1
+        seekingPosition = true
         let generation = seeking
         engine.seek(time: seconds) { [weak self] _ in
             Task { @MainActor in
                 guard let self, generation == self.seeking else { return }
+                self.seekingPosition = false
                 if resume { self.engine.play() } else { self.engine.pause() }
             }
         }

@@ -438,8 +438,8 @@
         "Apple XC catalogue, On Demand navigation and shared playback"
       ],
       "verification": {
-        "check": "baseline passed 73/73",
-        "browser": "not_run"
+        "check": "73/73, Mac and simulator builds, IPTVProbe, OnDemandProbe and iOS UI test passed",
+        "browser": "Chrome Watch Channels and Guide smoke passed. Native evidence in docs/screenshots/frq-17/."
       },
       "next_steps": [
         "Verify the stacked implementation on Apple devices before merging after #42."
