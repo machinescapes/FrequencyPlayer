@@ -2,57 +2,55 @@
 
 ## Verified Now
 
-- What is currently working: FRQ-12 #31 preview controls are mergeable; hosted Quality and Codex review completed without findings. #26 Mac pop-out is stacked on its branch.
-- What verification actually ran: `./init.sh` and `pnpm run check` (73/73), Debug builds on Mac/iOS Simulator/tvOS Simulator, and `PopOutProbe` using a local live HLS stream with native-window Escape and Command-W.
+- What is currently working: KSPlayer live fixture and native comparison.
+- What verification actually ran: 73 tests, Chrome Watch smoke, arm64 Debug builds and two Mac probes.
 
 ## Changed This Session
 
-- Code or behavior added: Mac-only separate preview window with pinned playback, a button to bring it forward, close/restore, and cleanup on full-screen promotion or provider changes. Full screen remains the only iOS/tvOS expansion action.
-- Infrastructure or harness changes: Added an AppKit/HLS probe and a Mac XCTest path. Used an isolated worktree; did not switch the user’s shared checkout or deploy to their installed app.
+- Code or behavior added: FRQ-14 live playback trial with first-picture detection, retries and shared rendering.
+- Infrastructure or harness changes: XcodeGen package, Mac static stub handling and IPTVProbe.
 
 ## Broken Or Unverified
 
-- Known defect: Mac XCTest runner launched but did not reach the test body, with and without signing. The probe validates window event dispatch and item continuity but not end-to-end app focus or screen appearance.
-- Unverified path: Mac click/resize/focus golden path, Guide pop-out return, and signed physical iPad playback. Screenshot could not be captured from this session.
-- Risk for the next session: Keep #26 draft until end-to-end tests/evidence. Respect iPhone Silent mode; do not change audio session for system PiP.
+- Known defect: Live skips are segment-aligned and require a readable direct media playlist.
+- Unverified path: BBC 1 FHD and physical Apple devices, clean remote package resolution and signing.
+- Risk for the next session: Low disk space. Local release sources were used for validation. Both tested dependencies carry GPLv3 licenses.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: Finish #26 app UI verification; stack the native accessibility audit and fixes (#28), then feed search (#29).
-- Why it is next: The pop-out adds a focused surface that must be covered by the keyboard/accessibility audit.
-- What counts as passing: Pass real Mac click, Escape, window controls, UI focus restoration and background channel browsing; then verify the remaining stack with native evidence.
-- What must not change during that step: Preserve audio/session policy and provider settings. Do not plan separately requested inline preview resizing before the stack is tested.
+- Highest-priority unfinished feature: FRQ-14 in progress, issue #38.
+- Why it is next: Reported black video needs real-provider testing.
+- What counts as passing: Manual confirmation on Mac, iPhone, iPad and Apple TV.
+- What must not change during that step: Keep native comparison and recording paths.
 
 ## Commands
 
-- Startup: `./init.sh` on Node 26; `cd apple && xcodegen generate`.
-- Verification: `pnpm run check`; Mac/iOS/tvOS Debug builds; see `apple/README.md` for `PopOutProbe`.
-- Focused debug command: Run `testPreviewPopOutKeepsChannelAndReturnsToOrigin` from the `Frequency macOS` scheme in an interactive Xcode session.
-
-### Work log
-
-- `./init.sh` passed on the #31 branch base, 73/73 tests.
-
-- macOS pop-out Debug build exited 0.
-
-- PopOutProbe passed against local live HLS (same item and playback advances through repeated windows; no audio preference changes).
-
-- iOS Simulator fallback Debug build exited 0.
-
-- tvOS Simulator fallback Debug build exited 0.
-
-- Pop-out `pnpm run check` exited 0; 73 tests in `check.log`.
-
-- Mac XCTest runner launched but did not start tests after two minutes. The standalone accessory probe could not become the key app; adjusted it to test direct, window-number-scoped event dispatch.
-
-- Final PopOutProbe passed live HLS, Escape and Cmd-W event dispatch to the pop-out window, and same-item playback.
-
-- Signed Mac XCTest retry also did not reach test execution; stopped the stalled local runner. Native window screenshot capture was unavailable.
-
-- Signed Mac app/XCTest run exited 143 (`mac-popout-signed.log`).
-
-- Final `pnpm run check` passed (73/73).
-
-- Final macOS arm64 Debug build passed.
-
-- `bb559b9` committed the Mac pop-out and its integration probe.
+- Startup: ./init.sh.
+- Verification: pnpm run check and native matrix per frequency-progress.md.
+- Focused debug command: node apple/Scripts/xc-fixture.mjs and IPTVProbe per apple/README.md.
+- ./init.sh ℹ pass 73
+- FRQ-14 approved, in_progress. Issue #38 opened. Only 2.7 GiB free, use sequential builds.
+- Stopped remote SwiftPM resolution to avoid exhausting disk on FFmpegKit git history. Testing identical source archives locally.
+- xcodebuild Frequency macOS platform=macOS,arch=arm64 Debug exited 143 (/tmp/ks14macOS.log)
+- pnpm run check exited 0 ℹ pass 73
+- xcodebuild Frequency macOS platform=macOS,arch=arm64 Debug exited 74 (/tmp/ks14macOS.log)
+- Chrome headless Watch channels exited 0 /tmp/ks14-channels.png
+- Chrome headless Watch guide exited 0 /tmp/ks14-guide.png
+- FFmpegKit archive timed out. Recovering missing files from the pinned Git tree. Chrome confirmed Watch Channels and Guide.
+- xcodebuild Frequency macOS platform=macOS,arch=arm64 Debug exited 65 (/tmp/ks14macOS.log)
+- xcodebuild Frequency macOS platform=macOS,arch=arm64 Debug exited 65 (/tmp/ks14macOS.log)
+- xcodebuild Frequency macOS platform=macOS,arch=arm64 Debug exited 65 (/tmp/ks14macOS.log)
+- Xcode 27 validation rejects flat macOS stubs for static FFmpegKit libraries. Verified archive type and no dynamic references with file and otool.
+- xcodebuild Frequency macOS platform=macOS,arch=arm64 Debug exited 0 (/tmp/ks14macOS.log)
+- xcodebuild IPTVProbe platform=macOS,arch=arm64 Debug exited 0 (/tmp/ks14IPTVProbe.log)
+- FREQUENCY_XC_FIXTURE_PORT=44148 /tmp/ks14/Build/Products/Debug/IPTVProbe exited 0
+- xcodebuild IPTVProbe platform=macOS,arch=arm64 Debug exited 0 (/tmp/ks14IPTVProbe.log)
+- FREQUENCY_XC_FIXTURE_PORT=44148 /tmp/ks14/Build/Products/Debug/IPTVProbe exited 0
+- xcodebuild IPTVProbe platform=macOS,arch=arm64 Debug exited 0 (/tmp/ks14IPTVProbe.log)
+- FREQUENCY_XC_FIXTURE_PORT=44148 /tmp/ks14/Build/Products/Debug/IPTVProbe exited 0
+- xcodebuild Frequency macOS platform=macOS,arch=arm64 Debug exited 0 (/tmp/ks14macOS.log)
+- xcodebuild Frequency iOS generic/platform=iOS Debug exited 0 (/tmp/ks14iOS.log)
+- Standalone XCProbe.swift native comparison FREQUENCY_XC_FIXTURE_PORT=44148 /tmp/ksnative14 exited 0
+- pnpm run check exited 0 ℹ pass 73
+- xcodebuild Frequency tvOS generic/platform=tvOS Debug exited 0 (/tmp/ks14tvOS.log)
+- 81251f1 committed FRQ-14 integration and fixture validation.
