@@ -214,7 +214,8 @@
       "type": "feature",
       "plan": "docs/plans/frq-07-mac-recorder.md",
       "plan_status": "approved",
-      "summary": "Home network single-programme recording and iOS playback.",
+      "summary": "Home network single-programme recording and My Recordings on Mac and paired iOS.",
+      "library_issue": 34,
       "summary_of_intent": "Schedule on iPhone or iPad, record on a Mac at home. Schedule a single programme, confirm it recorded and play it back on iOS.",
       "scope": [
         "apple/ \u2014 Mac agent and iOS scheduling and playback"

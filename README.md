@@ -119,3 +119,7 @@ The current browser check also verified first-use favourites setup, the empty-fa
 See [content source research](docs/sources.md) for verified endpoints and BBC/Global limitations.
 
 Updated station views: [desktop](docs/screenshots/stations-desktop.png) · [mobile](docs/screenshots/stations-mobile.png).
+
+### My Recordings on Apple devices
+
+On Mac and paired iPhones and iPads, open **My Recordings** beside Guide to play saved programmes and check upcoming recordings. See [recorder setup and playback](apple/README.md#recorder-trial-on-your-home-network).

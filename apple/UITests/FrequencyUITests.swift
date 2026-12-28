@@ -24,8 +24,12 @@ final class FrequencyUITests: XCTestCase {
         app.terminate()
         Thread.sleep(forTimeInterval: 15)
         app.launch()
+        let close = app.buttons["details.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 8))
+        close.tap()
         let recordings = app.buttons["nav.recordings"]
         XCTAssertTrue(recordings.waitForExistence(timeout: 8))
+        XCTAssertEqual(recordings.label, "My Recordings")
         recordings.tap()
         let cancel = app.buttons["Cancel recording"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 8))
@@ -40,6 +44,9 @@ final class FrequencyUITests: XCTestCase {
         capture("recorder-playback")
         toggle.tap()
         XCTAssertEqual(toggle.label, "Play")
+        XCTAssertFalse(app.buttons["player.live"].exists)
+        app.buttons["player.back"].tap()
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
     }
     #endif
 

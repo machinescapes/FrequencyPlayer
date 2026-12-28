@@ -1,4 +1,4 @@
-#if os(iOS)
+#if !os(tvOS)
 import Network
 import SwiftUI
 
@@ -8,7 +8,7 @@ final class PlaybackBridge {
     let listener: NWListener
     private let token = UUID().uuidString
 
-    init(link: RecorderLink, job: Recording) throws {
+    init(source: RecordingSource, job: Recording) throws {
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         listener = try NWListener(using: parameters)
@@ -30,7 +30,7 @@ final class PlaybackBridge {
                     guard parts.count == 3, parts[0] == "GET" || parts[0] == "HEAD",
                           parts[1].hasPrefix("/\(token)/") else { throw RecorderIssue.unavailable }
                     let file = String(parts[1].dropFirst(token.count + 2))
-                    guard let data = try await link.request(.media(job.id, file)).data else { throw RecorderIssue.unavailable }
+                    guard let data = try await source.request(.media(job.id, file)).data else { throw RecorderIssue.unavailable }
                     let type = file.hasSuffix(".ts") ? "video/mp2t" : "application/vnd.apple.mpegurl"
                     var response = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(data.count)\r\n"
                     response += "Cache-Control: no-store\r\nConnection: close\r\n\r\n"
@@ -58,26 +58,38 @@ final class PlaybackBridge {
 
 struct RecordingPlayer: View {
     let job: Recording
-    let link: RecorderLink
-    @Environment(\.dismiss) private var dismiss
+    let source: RecordingSource
+    let dismiss: () -> Void
     @State private var playback = ChannelPlayback()
     @State private var bridge: PlaybackBridge?
     @State private var problem: String?
 
     var body: some View {
         let channel = Channel(ordinal: 0, id: job.id, title: job.title, category: job.station, hasGuide: false)
-        FullScreenPlayer(playback: playback, channel: channel, margin: 18, backTitle: "Recordings") { dismiss() }
+        FullScreenPlayer(playback: playback, channel: channel, margin: 18, backTitle: "My Recordings", recording: true) { dismiss() }
             .overlay {
                 if let problem { Text(problem).padding().background(.black) }
             }
             .task {
                 do {
-                    let server = try PlaybackBridge(link: link, job: job)
+                    let server = try PlaybackBridge(source: source, job: job)
                     let url = try await server.start()
                     try Task.checkCancellation()
                     bridge = server
                     playback.playRecording(channel, url: url)
-                } catch { problem = "Could not open this recording. Reconnect to the Mac and retry." }
+                } catch { problem = "Could not open this recording. Return to My Recordings and retry." }
+            }
+            .background {
+                HardwareKeyboard(active: true) { key in
+                    switch key {
+                    case .escape: dismiss()
+                    case .activate: playback.togglePlayback()
+                    case .left: playback.skip(seconds: -10)
+                    case .right: playback.skip(seconds: 10)
+                    default: return false
+                    }
+                    return true
+                }
             }
             .onDisappear { playback.stop(); bridge = nil }
     }

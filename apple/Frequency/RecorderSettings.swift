@@ -42,7 +42,7 @@ struct RecorderSettings: View {
                 Label(connected ? "Ready on \(link.name)" : "Waiting for recorder", systemImage: "desktopcomputer")
                 if showingCode, let code = qr(link) {
                     Image(nsImage: code).interpolation(.none).resizable().frame(width: 220, height: 220)
-                    Text("Scan in Frequency → Recordings on your iPhone or iPad. Anyone with this code can control recordings.")
+                    Text("Scan in Frequency → Recorder settings on your iPhone or iPad. Anyone with this code can control recordings.")
                 }
                 Button(showingCode ? "Hide pairing code" : "Pair iPhone or iPad") { showingCode.toggle() }
                     .disabled(!connected)
