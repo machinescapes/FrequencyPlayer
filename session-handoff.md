@@ -54,3 +54,6 @@
 - Integrated latest base. See frequency-progress.md for merged features.
 - ./init.sh after merging main exited 0
 - FRQ-10 passing. Removed obsolete ESLint config. pnpm run build passed.
+
+- Integrated latest base. See frequency-progress.md for merged features.
+- pnpm run build passed with #41 and FRQ-10.

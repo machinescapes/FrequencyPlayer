@@ -343,6 +343,54 @@
       ]
     },
     {
+      "id": "frq-14-mac-guide-recording",
+      "github_issue": 36,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/36",
+      "title": "Record from Mac Guide and simplify recorder controls",
+      "status": "in_progress",
+      "type": "feature",
+      "plan_status": "approved",
+      "plan": "docs/plans/frq-14-mac-guide-recording.md",
+      "summary": "Schedule on Mac without a phone, refine recorder settings, seek through recordings and delete individual or selected recordings.",
+      "summary_of_intent": "User also requested playback navigation, individual deletion and Select All. User: 'the mac app should be able to record a well. that record menu needs tidying up. it looks amateur. make it look professional. i can't see my recordings on the mac app'",
+      "scope": [
+        "apple/Frequency",
+        "apple/Scripts",
+        "apple/UITests"
+      ],
+      "verification": {
+        "check": "73/73 passed",
+        "browser": "Chrome Watch, Listen, All and Guide. See docs/screenshots/frq-14/web.png",
+        "native": "Mac RecorderProbe and iPhone simulator passed. Verified live Mac deletion capability after restarting the older helper. See docs/screenshots/frq-14/recording-timeline.png."
+      },
+      "next_steps": [
+        "Read the approved plan at docs/plans/frq-14-mac-guide-recording.md."
+      ]
+    },
+    {
+      "id": "frq-15-mp4",
+      "title": "Automatically finalise new recordings as MP4",
+      "status": "in_progress",
+      "type": "feature",
+      "plan": "docs/plans/frq-15-mp4.md",
+      "plan_status": "approved",
+      "github_issue": 39,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/39",
+      "summary": "Automatically remux and verify new captures on Mac. Preserve playback on Mac and paired devices.",
+      "summary_of_intent": "User: 'Please implement the plan.' No migration or manual conversion controls.",
+      "scope": [
+        "apple"
+      ],
+      "verification": {
+        "check": "73/73 passed",
+        "native": "Mac RecorderProbe and Apple Debug builds passed",
+        "browser": "Watch, Listen, All and Guide rendered. docs/screenshots/frq-15/web.png"
+      },
+      "next_steps": [
+        "Read docs/plans/frq-15-mp4.md."
+      ]
+    },
+    {
       "id": "frq-10-ts7-oxlint",
       "title": "FRQ-10 Adopt TypeScript 7 and replace ESLint with oxlint",
       "status": "passing",

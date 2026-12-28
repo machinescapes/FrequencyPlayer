@@ -73,6 +73,11 @@ final class ChannelPlayback {
         }
     }
 
+    func seekRecording(to seconds: Double) {
+        guard seconds.isFinite, let window = seekWindow else { return }
+        skip(seconds: seconds - window.position)
+    }
+
     func skip(seconds: Double) {
         guard let window = seekWindow else { return }
         let target = min(max(window.start, window.position + seconds), window.end)
@@ -225,6 +230,7 @@ struct FullScreenPlayer: View {
 
     @State private var visible = true
     @State private var interaction = 0
+    @State private var scrubTime: Double?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     #if os(tvOS)
     @FocusState private var closeFocused: Bool
@@ -256,7 +262,7 @@ struct FullScreenPlayer: View {
                 .onMoveCommand { _ in reveal() }
                 #else
                 .onTapGesture {
-                    if ready && visible { visible = false } else { reveal() }
+                    if ready && visible && scrubTime == nil { visible = false } else { reveal() }
                 }
                 #endif
 
@@ -286,6 +292,9 @@ struct FullScreenPlayer: View {
                     .background(LinearGradient(colors: [.black.opacity(0.8), .clear],
                                                startPoint: .top, endPoint: .bottom))
                     Spacer(minLength: 0)
+                    #if !os(tvOS)
+                    if recording && ready { recordingTimeline }
+                    #endif
                     if ready { transport }
                 }
                 .transition(.opacity)
@@ -295,7 +304,7 @@ struct FullScreenPlayer: View {
         .onChange(of: ready) { _, _ in reveal() }
         .onChange(of: voiceOver) { _, _ in reveal() }
         .task(id: interaction) {
-            guard ready, playback.action == .pause, !voiceOver else { return }
+            guard ready, scrubTime == nil, playback.action == .pause, !voiceOver else { return }
             try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.2)) { visible = false }
@@ -309,6 +318,64 @@ struct FullScreenPlayer: View {
         }
         #endif
     }
+
+    #if !os(tvOS)
+    private func timestamp(_ seconds: Double) -> String {
+        let total = Int(max(0, seconds))
+        if total >= 3600 { return String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60) }
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    private var recordingTimeline: some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+            let window = playback.seekWindow
+            let start = window?.start ?? 0
+            let duration = (window?.end ?? 0) - start
+            let elapsed = min(duration, max(0, (scrubTime ?? window?.position ?? start) - start))
+            HStack(spacing: 14) {
+                Text(timestamp(elapsed))
+                GeometryReader { geometry in
+                    let width = max(1, geometry.size.width)
+                    let offset = width * CGFloat(elapsed / max(1, duration))
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.white.opacity(0.32)).frame(height: 5)
+                        Capsule().fill(Palette.accent).frame(width: offset, height: 5)
+                        Circle().fill(.white).frame(width: 14, height: 14).offset(x: offset - 7)
+                    }
+                    .frame(height: 44)
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            if scrubTime == nil { reveal() }
+                            scrubTime = start + duration * Double(min(1, max(0, value.location.x / width)))
+                        }
+                        .onEnded { value in
+                            playback.seekRecording(to: start + duration * Double(min(1, max(0, value.location.x / width))))
+                            scrubTime = nil
+                            reveal()
+                        })
+                }
+                .frame(height: 44)
+                Text(window == nil ? "–:––" : timestamp(duration))
+            }
+            .font(.subheadline.monospacedDigit().weight(.medium))
+            .padding(.horizontal, 18)
+            .background(.black.opacity(0.7), in: Capsule())
+            .padding(.horizontal, margin)
+            .frame(maxWidth: 900)
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("recording.timeline")
+            .accessibilityLabel("Recording position")
+            .accessibilityValue(timestamp(elapsed) + " of " + timestamp(duration))
+            .accessibilityAdjustableAction { direction in
+                reveal()
+                playback.skip(seconds: direction == .increment ? 10 : -10)
+            }
+            .disabled(window == nil)
+            .padding(.bottom, 12)
+        }
+    }
+    #endif
 
     private var transport: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { _ in
