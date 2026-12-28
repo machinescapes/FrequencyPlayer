@@ -51,3 +51,6 @@
 - pnpm run check passed 73/73 after the TV Shows selection and episode progress fixes in edc2022.
 - f1fbd5b pushed. Codex review request for #44 hit the GitHub integration usage limit. Local review and regressions continuing.
 - xcodebuild test -scheme "Frequency iOS" -destination "platform=iOS Simulator,id=F7AC6A1B-A16C-48F4-8C0B-2512927E18D6" -derivedDataPath /tmp/od17dd COMPILER_INDEX_STORE_ENABLE=NO -parallel-testing-enabled NO "-only-testing:Frequency iOS UI Tests/FrequencyUITests/testOnDemandCatalogueAndPlayback" passed on the updated branch.
+- Standalone PopOutProbe exited 0.
+- RecorderProbe on local fixture exited 0.
+- 11b7829 recorded episode progress and iPhone verification. Both CI checks passed for f1fbd5b. Follow-up probe evidence only.
