@@ -135,6 +135,7 @@ final class ChannelPlayback {
                 restartLive(session, behind: window.end - target, paused: action == .play)
                 return
             }
+            if target < window.end { ended = false }
             session.seek(target, resume: action == .pause)
             if action != .pause { action = target >= window.end ? .replay : .play }
             return

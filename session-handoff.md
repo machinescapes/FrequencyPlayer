@@ -55,3 +55,7 @@
 - RecorderProbe on local fixture exited 0.
 - 11b7829 recorded episode progress and iPhone verification. Both CI checks passed for f1fbd5b. Follow-up probe evidence only.
 - ./init.sh exit 0 on #44 review refresh. User confirmed the real provider returned titles and played them on iPad build 44.
+- 64132d9 recorded iPad verification. #44 marked ready for review. CI passed. Codex P2 found stale completion after backward seek.
+- xcodebuild IPTVProbe platform=macOS,arch=arm64 Debug exited 0.
+- IPTVProbe completion and rewind exited 0.
+- pnpm run check passed 73/73 after review fix.
