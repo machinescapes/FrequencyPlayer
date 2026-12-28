@@ -1,0 +1,108 @@
+name: Frequency
+options:
+  deploymentTarget:
+    iOS: "18.0"
+    tvOS: "18.0"
+    macOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_CFBundleDisplayName: Frequency
+    INFOPLIST_FILE: Frequency-Private.plist
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targetTemplates:
+  Frequency:
+    type: application
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+    sources:
+      - path: Frequency
+      - path: Fixture/UK.sqlite
+        buildPhase: resources
+    dependencies:
+      - sdk: libsqlite3.tbd
+targets:
+  Frequency iOS:
+    templates: [Frequency]
+    platform: iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: wtf.frequency.design.ios
+        PRODUCT_NAME: Frequency
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_FILE: Frequency-iOS.plist
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+  Frequency tvOS:
+    templates: [Frequency]
+    platform: tvOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: wtf.frequency.design.tvos
+        PRODUCT_NAME: Frequency
+        TARGETED_DEVICE_FAMILY: "3"
+  Frequency macOS:
+    templates: [Frequency]
+    platform: macOS
+    sources:
+      - path: wtf.frequency.recorder.plist
+        buildPhase:
+          copyFiles:
+            destination: wrapper
+            subpath: Contents/Library/LaunchAgents
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: wtf.frequency.design.mac
+        PRODUCT_NAME: Frequency
+  Frequency iOS UI Tests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Frequency iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: wtf.frequency.design.ios.uitests
+  Frequency tvOS UI Tests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources: [UITests]
+    dependencies:
+      - target: Frequency tvOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: wtf.frequency.design.tvos.uitests
+  Frequency macOS UI Tests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [UITests]
+    dependencies:
+      - target: Frequency macOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: wtf.frequency.design.mac.uitests
+schemes:
+  Frequency iOS:
+    build:
+      targets:
+        Frequency iOS: all
+        Frequency iOS UI Tests: [test]
+    test:
+      targets: [Frequency iOS UI Tests]
+  Frequency tvOS:
+    build:
+      targets:
+        Frequency tvOS: all
+        Frequency tvOS UI Tests: [test]
+    test:
+      targets: [Frequency tvOS UI Tests]
+  Frequency macOS:
+    build:
+      targets:
+        Frequency macOS: all
+        Frequency macOS UI Tests: [test]
+    test:
+      targets: [Frequency macOS UI Tests]

@@ -5,6 +5,8 @@
     "packageManager": "pnpm@12.23.0",
     "scripts": {
         "dev": "NODE_ENV=development node --watch --import remix/node-tsx server.ts",
+        "mac": "node apple/Scripts/run-mac.mjs",
+        "mac:watch": "pnpm run mac --watch",
         "test": "node --test test/*.test.js",
         "typecheck": "tsc --noEmit",
         "lint": "oxlint app server.ts scripts test",

@@ -8,6 +8,16 @@ pnpm install
 '''
 
 [[actions]]
+name = "Run Mac"
+icon = "run"
+command = "pnpm run mac"
+
+[[actions]]
+name = "Watch Mac"
+icon = "tool"
+command = "pnpm run mac:watch"
+
+[[actions]]
 name = "Dev"
 icon = "tool"
 command = "pnpm run dev"

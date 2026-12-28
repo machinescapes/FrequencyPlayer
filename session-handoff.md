@@ -50,3 +50,6 @@
 - PR #16 opened for feat/frq-08-dependency-upgrade (Closes #15). Quality check PASS 29s and 21s; CI resolved .node-version to 26 and ran node v26.13.1. No merge requested.
 - 2026-11-28 frq-10: TS 7 probe of typescript@7.0.2 exports confirmed root -> ./lib/version.cjs, API under ./unstable/*. Branched chore/frq-10-ts7-oxlint off feat/frq-08. typescript 7.0.2 + oxlint 1.95.0 installed; eslint/typescript-eslint removed. Found oxlint defaults warn-and-exit-0, so categories.correctness=error pinned. check 73/73, build 118.0kb, static smoke 29/291/204 no page errors.
 - Blocked: `git rm eslint.config.js` denied by sandbox (also rm, mv). File left tracked; flagged for user.
+
+- Integrated latest base. See frequency-progress.md for merged features.
+- ./init.sh after merging main exited 0

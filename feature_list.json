@@ -1,6 +1,6 @@
 {
   "project": "frequency",
-  "last_updated": "2026-11-28",
+  "last_updated": "2026-12-26",
   "backlog_note": "2026-10-24: harness adopted from unscatteredweb; repo standardised on pnpm. Two TV-catalogue features planned and approved by the user. Do frq-02 (config) first: frq-01's ordering reads the `pin` field it adds.",
   "rules": {
     "single_active_feature": false,
@@ -137,7 +137,7 @@
     {
       "id": "frq-05-tv-feed-management",
       "title": "FRQ-05 TV feeds, channel verification and XMLTV",
-      "status": "in_progress",
+      "status": "passing",
       "type": "feature",
       "plan": "docs/plans/frq-05-tv-feed-management.md",
       "plan_status": "approved",
@@ -156,16 +156,82 @@
         "browser": "Real Chrome via scripts/browser-tv-feeds.mjs: development localhost:44100 and built static localhost:44101; desktop 1440x1000 and mobile 390x844. Imports, optional feeds/filters, bulk/individual choices, actual HLS verification/fallback, manual guide/group mapping, refresh/new/error retention, XMLTV URL/gzip upload, cancellation, preferred stream after reload, settings transfer, external tabs, Listen/All/search and offline reload all pass; no application page errors. 36 screenshots docs/screenshots/frq-05-{dev,static}-*.png; captions/coverage docs/tv-feed-browser-evidence.md. PR review regressions: scripts/browser-tv-review.mjs passes in development and static Chrome; removal persists across feed/country/reload, timer/visible/online built-in/custom guide refresh, request deduplication, cache-on-failure and uploaded guide preservation. Twelve additional screenshots docs/screenshots/frq-05-review-{dev,static}-*.png.",
         "limits": "Not every live upstream channel verified; real iOS Safari, physical controller/TV not checked.",
         "ci": "Quality passed on head 524c032: runs 44473789622 and 44473795189; ./init.sh recheck passes 73/73.",
-        "review": "Rechecked all review/inline/conversation comments: no new findings or Claude output. Both Codex threads valid, fixed in cdfe497, replied and resolved: 4625042529 and 4625042538."
+        "review": "Rechecked all review/inline/conversation comments: no new findings or Claude output. Both Codex threads valid, fixed in cdfe497, replied and resolved: 4625042529 and 4625042538.",
+        "live_header_investigation": "2026-11-19: Sky Sports F1 manifest returns 403 with default/UA-only/page referrer, 200 valid HLS with declared stmify.com Referer (even with frequency.wtf Origin). Parser discards http-* metadata/EXTVLCOPT. Browser referrer restrictions prevent a frontend-only arbitrary-referrer fix. Full live playback unverified; ./init.sh passes 73/73.",
+        "merge": "gh pr view 14 confirmed merge on 2026-11-19. Browser and CI evidence above."
       },
       "next_steps": [
-        "Both available review threads are resolved and fix CI is green; review/merge PR #14.",
-        "Keep in_progress until merge, then update status to passing per developer-workflow."
+        "PR #14 merged on 2026-11-19."
       ],
       "github_issue": 13,
       "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/13",
       "github_pr": 14,
       "github_pr_url": "https://github.com/machinescapes/FrequencyPlayer/pull/14"
+    },
+    {
+      "id": "frq-06-apple-uk-design",
+      "github_issue": 20,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/20",
+      "title": "FRQ-06 Frequency for Apple platforms",
+      "status": "in_progress",
+      "type": "feature",
+      "plan": "docs/plans/frq-06-apple-uk-design.md",
+      "plan_status": "approved",
+      "summary": "Native Apple player with a bundled UK guide, XC sign-in, saved channel selections, reordering and setup transfer.",
+      "summary_of_intent": "I would like to get the design confirmed first so maybe it can be mocked up with the channel list and epg before implementing it full.",
+      "scope": [
+        "apple \u2014 SwiftUI prototype, UK fixture, guide queries and verification"
+      ],
+      "verification": {
+        "check": "./init.sh and pnpm run check passed 73/73 tests with typecheck and lint.",
+        "native": "iPhone, iPad, and Apple TV 27.2 simulator flows passed, including preview and full-screen navigation. Mac build passed. AVPlayer reused the active item on promotion in a live HTTPS HLS sample check. See docs/apple-uk-design-review.md and docs/screenshots/frq-06/.",
+        "storage": "600 queries per stress fixture. 50,000 and 100,000 stored programme records each returned at most 248 per window. Malformed import preserved the existing database.",
+        "xc": "iPhone fixture sign-in, HTTP confirmation, saved account, full XMLTV, short EPG, and return to UK passed. macOS probe played authenticated HTTP HLS and verified the User-Agent, category discovery before a 30 MB lineup, and a category-scoped UK import. The category-first iPhone flow passed. Live iPad verification against the intended provider loaded 462 categories and then a selected 12-channel group.",
+        "lineup": "iPhone and iPad XC fixture tests verified the expandable checkboxes, partial selection, Enabled only, and manual ordering. iPhone verified the saved states after reopening. The local linked-folder round-trip omitted the password. iPhone and iPad simulator tests verified Channels and Guide arrows; iPad verified the right-side preview, explicit full-screen action, and second tap. Apple TV tests and Mac build passed. See docs/screenshots/frq-06/.",
+        "reorder": "iPhone simulator passed drag in Channels, Done, and saved order after relaunch. Apple TV simulator passed long-press entry, Select pickup, arrow movement, Select drop, Done, and saved order after relaunch. Sparse SQLite channel windows passed and returned at most 248 programmes for both stress fixture sizes.",
+        "limits": "Design approved. Intended-provider sign-in and selected channel import verified on iPad Simulator. Intended-provider playback reliability and guide coverage, iCloud Drive propagation, M3U import, live built-in guide refresh, and physical-device verification remain pending.",
+        "feed_trial": "2026-12-25: ./init.sh passed 73/73. Frequency iOS and macOS built. Verified empty XC sign-in on a dedicated iPad simulator and launched the Mac app. New provider playback and guide pending.",
+        "home": "Home UI on isolated iPad Simulator passed adding two favourites, category grouping, relaunch, filtering, preview and full screen, cancel and confirmed removal, empty Home and retained Channels. Mac and tvOS builds passed. See docs/screenshots/frq-06/ipad-home-categories.png and ipad-home-empty.png.",
+        "mac_launch_and_agent": "2026-12-26: pnpm run mac and pnpm run mac:watch launched a single Mac debug copy. Saving Swift restarted it, verified by PID. XCProbe passed the default Frequency/1.0 and custom agent through portal, guide, HLS and advancing playback. Live test awaits an accessible saved account. iOS and tvOS simulator builds passed. pnpm run check 73/73.",
+        "mac_keychain_signing": "Both Mac launch tasks use an installed Apple Development certificate. Rebuilt and launched the shared debug app. codesign verified two builds with different code hashes against the same designated requirement. Keychain approval for the saved provider still awaits user confirmation. pnpm run check passed 73/73.",
+        "local_source": "Mac debug local-source mode compiled and launched via pnpm run mac:watch. A private checkout file prefills sign-in and suppresses the bundled catalogue. LocalSourceCheck validated portal, username, HTTP and built-in agent without sending credentials. Offline review and fixture checks ignored the file. Simulator builds for iOS and tvOS and pnpm run check 73/73 passed. Provider authentication and viewing require the password in the app.",
+        "provider_playback": "Mac live 2026-12-26: account accepted, guide HTTP 200. Early playlist returned 200 but linked media HTTP 777, direct fallback and another channel HTTP 403. Later same-channel AVPlayer comparison succeeded with saved and native User-Agents. ChannelPlayback advanced 10+ seconds on the first channel and after switching to another. No agent, provider or playback changes. Issue intermittent. See frequency-progress.md.",
+        "channel_guide_categories": "2026-12-26: Mac launched via pnpm run mac:watch. iPhone and iPad isolated UI tests passed Channels Favourites, independent selection, Guide favourites entry and relaunch, empty list and category switching. Now/Next verified on iPhone. Apple TV simulator remote passed picker focus and guide round trip. Original channel database ordinals preserved. GuideProbe returned at most 248 records across both stress stores, check 73/73. Evidence docs/screenshots/frq-06/ipad-channels-favourites.png, ipad-guide-favourites.png and iphone-guide-favourites.png.",
+        "guide_clock": "GuideProbe verified 22:15 Vancouver versus 21:15 Los Angeles at 2026-12-27T05:15Z, and live epoch comparison. Provider UI still unverified.",
+        "favourite_order": "2026-12-26: iPhone and iPad simulator tests passed dragging, Cancel, Done, Guide order and listings, relaunch and independent full lineup. Apple TV simulator passed remote reorder and Guide navigation. GuideProbe passed partial and stale rankings and sparse listings. pnpm run check passed 73/73. See docs/screenshots/frq-06/ipad-favourites-edit-order.png and ipad-guide-saved-favourite-order.png.",
+        "full_screen_controls": "2026-12-26: Local macOS AVPlayer probe confirmed that pause held position, both ten-second seeks worked while paused, play resumed and Go Live returned to the moving HLS edge. iPhone and iPad simulators passed finite and live controls on the local portal. Offline and tvOS simulator checks covered Back and Guide. Screenshot docs/screenshots/frq-06/ipad-full-screen-live.png. Mac watch rebuilt and launched. Physical devices and the private feed still need verification. See docs/apple-uk-design-review.md."
+      },
+      "next_steps": [
+        "Review pending Apple full-screen transport changes and verify on physical hardware.",
+        "Read the implementation plan at docs/plans/frq-06-apple-uk-design.md before starting work.",
+        "If failure recurs, identify a specific affected channel and time, compare the same channel with the other client sequentially, and check provider status codes. Verify programme coverage and real devices. Keep credentials in the app, isolate fixtures and preserve earlier simulator selections."
+      ]
+    },
+    {
+      "id": "frq-07-mac-recorder",
+      "title": "FRQ-07 Schedule on iOS and record on Mac",
+      "status": "in_progress",
+      "type": "feature",
+      "plan": "docs/plans/frq-07-mac-recorder.md",
+      "plan_status": "approved",
+      "summary": "Home network single-programme recording and My Recordings on Mac and paired iOS.",
+      "library_issue": 34,
+      "summary_of_intent": "Schedule on iPhone or iPad, record on a Mac at home. Schedule a single programme, confirm it recorded and play it back on iOS.",
+      "scope": [
+        "apple/ \u2014 Mac agent and iOS scheduling and playback"
+      ],
+      "verification": {
+        "check": "73/73 passed in the isolated recorder review worktree",
+        "browser": "Not rerun for this native-only snapshot",
+        "native_build": "macOS, iOS Simulator and tvOS Simulator passed; Mac launch agent present in app bundle",
+        "recorder_probe": "Local fixture passed durable scheduling, deduplication, overlap rejection, live capture, cancellation, and media retrieval; physical device acceptance remains open"
+      },
+      "next_steps": [
+        "Read the approved plan at docs/plans/frq-07-mac-recorder.md.",
+        "Verify locked Mac capture and iOS playback."
+      ],
+      "github_issue": 21,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/21"
     },
     {
       "id": "frq-08-dependency-upgrade",
@@ -217,6 +283,63 @@
       },
       "next_steps": [
         "Create an approved plan at docs/plans/frq-09-post-upgrade-fixes.md before starting work - implementation is blocked until plan_status is 'approved'."
+      ]
+    },
+    {
+      "id": "frq-11-apple-channels",
+      "title": "FRQ-11 Unify Apple Channels and keyboard navigation",
+      "status": "in_progress",
+      "github_issue": 24,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/24",
+      "type": "feature",
+      "plan": "docs/plans/frq-11-apple-channels.md",
+      "plan_status": "approved",
+      "summary": "Square TV-readable cards, grouped All channels and Favourites, mixed-input navigation, and autoplaying previews with a shared Channels and Guide audio toggle.",
+      "summary_of_intent": "User: \u2018the Home and Channels view should be merged and called \"Channels\"\u2019; \u2018navigation should be ensured to be working from touch to the keyboard arrow navigation/enter.\u2019",
+      "scope": [
+        "apple/ \u2014 native Channels browsing and focus"
+      ],
+      "verification": {
+        "check": "73/73 passed; macOS, iOS Simulator, and tvOS Simulator built",
+        "browser": "Not rerun for this native-only in-progress change",
+        "native_ui": "iPhone grouping and square tiles, Apple TV remote preview/playback navigation and iPad mixed input passed on simulators; Return injection did not activate in iPhone XCTest, so physical keyboard verification remains open. Screenshots in docs/screenshots/frq-11/.",
+        "preview_audio": "Local XC/HLS probe verified retune, mute without player reset, and audible full-screen promotion; iPhone, iPad, and tvOS simulators verified their audio controls. iPhone Simulator verified sharing between Channels and Guide, and tvOS Simulator verified the Guide toggle with the remote. Physical-device playback is pending.",
+        "device_install": "Signed Frequency 0.1 build 3 from 08a00dc installed and launched in place on the connected iPad Pro; physical playback not tested.",
+        "guide_scroll": "iPhone and iPad simulators verified vertical gestures over both columns, horizontal swipes over the programme grid only, and channel tap after scrolling; tvOS Guide round trip passed. See docs/screenshots/frq-11/iphone-guide-rail-scroll.png."
+      },
+      "next_steps": [
+        "Read the implementation plan at docs/plans/frq-11-apple-channels.md before starting work.",
+        "Verify mixed-input navigation and preview playback on physical Apple devices before closing FRQ-11."
+      ]
+    },
+    {
+      "id": "frq-12-apple-preview-navigation-search",
+      "title": "FRQ-12 Native preview, accessibility and feed search",
+      "status": "in_progress",
+      "type": "feature",
+      "plan": "docs/plans/frq-12-apple-preview-navigation-search.md",
+      "plan_status": "approved",
+      "summary": "Plan native pop-out playback, preview controls, accessibility and keyboard fixes, and full active-feed channel search with favourites and Now/Next.",
+      "summary_of_intent": "User: \"Being able to display the picture popped out. Put the full screen and audio toggles as icons more within the preview. Keyboard nav doesn\u2019t work consistently. Full audit of accessibility. Escape, arrow, tab keys should work (eg escape to close popout). Search should be available which searches all channels within feed. You should be able to add it to favourites and you see what\u2019s on now/next etc.\"",
+      "scope": [
+        "apple/ \u2014 native preview, accessibility and feed search; no web changes"
+      ],
+      "verification": {
+        "check": "73/73 passed for #27 preview controls",
+        "browser": "Not applicable: native-only; see native preview tests",
+        "preview_controls": "macOS Debug built; two targeted tests each passed on iPhone, iPad and tvOS simulators. See docs/screenshots/frq-12/. Hardware testing and remaining tracks pending.",
+        "mac_pop_out": "Mac Debug, iOS Simulator and tvOS Simulator built; PopOutProbe passed native-window close and same AVPlayerItem across advancing local HLS. Mac XCTest/screenshot and physical-device playback remain unverified."
+      },
+      "next_steps": [
+        "Read the implementation plan at docs/plans/frq-12-apple-preview-navigation-search.md before starting work.",
+        "Stack and verify #27 preview controls, #26 pop-out, #28 accessibility, and #29 feed search."
+      ],
+      "github_issue": 26,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/26",
+      "related_github_issues": [
+        27,
+        28,
+        29
       ]
     },
     {
