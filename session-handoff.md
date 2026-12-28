@@ -59,3 +59,6 @@
 - #17 b283529 updated to main and ready. #40 ef41e92 fixed iPad focus. Both ./init.sh passed, #40 iOS build passed, requested Codex re-reviews.
 - #17 removed dead eslint.config.js, pnpm run build passed, pushed 146b7fd. Resolved addressed #17 and #40 threads.
 - Renumbered #38 to FRQ-16 to avoid the recording feature ID.
+- #37 clean Codex review and merged.
+- Retargeted #41 to main.
+- #41 merged after #37. Clean review, docs-only follow-up.
