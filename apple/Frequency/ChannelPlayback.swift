@@ -21,7 +21,31 @@ final class ChannelPlayback {
 
     private(set) var action: Action = .play
     let player = AVPlayer()
-    private var recording = false
+    enum Mode { case live, onDemand, recording }
+    private(set) var mode: Mode = .live
+    private var resumePosition = 0.0
+    private(set) var ended = false
+
+    var progress: (position: Double, duration: Double)? {
+        guard state == .available, mode == .onDemand else { return nil }
+        #if canImport(KSPlayer)
+        if let session {
+            guard !session.seekingPosition else { return nil }
+            return (session.engine.currentPlaybackTime, session.engine.duration)
+        }
+        #endif
+        return nil
+    }
+
+    func playTitle(_ channel: Channel, stream: ChannelStream, resume: Double) {
+        stop()
+        mode = .onDemand
+        resumePosition = resume
+        channelID = channel.id
+        player.isMuted = false
+        sources = [stream]
+        tryNextSource()
+    }
     private(set) var missingVideo = false
     #if canImport(KSPlayer)
     private(set) var session: IPTVSession?
@@ -51,7 +75,7 @@ final class ChannelPlayback {
         #if canImport(KSPlayer)
         if let engine = session?.engine {
             guard state == .available else { return nil }
-            if engine.duration == 0 { return session?.liveWindow }
+            if engine.duration <= 0 { return mode == .live ? session?.liveWindow : nil }
             guard engine.seekable else { return nil }
             return SeekWindow(start: 0, position: engine.currentPlaybackTime, end: engine.duration, live: false)
         }
@@ -76,7 +100,7 @@ final class ChannelPlayback {
             switch action {
             case .pause: session.engine.pause()
             case .play: session.engine.play()
-            case .replay: session.seek(0, resume: true)
+            case .replay: ended = false; session.seek(0, resume: true)
             }
             action = action == .pause ? .play : .pause
             return
@@ -111,6 +135,7 @@ final class ChannelPlayback {
                 restartLive(session, behind: window.end - target, paused: action == .play)
                 return
             }
+            if target < window.end { ended = false }
             session.seek(target, resume: action == .pause)
             if action != .pause { action = target >= window.end ? .replay : .play }
             return
@@ -145,7 +170,7 @@ final class ChannelPlayback {
     func tune(_ channel: Channel, store: GuideStore, preview: Bool, previewAudioEnabled: Bool = false) {
         setPreviewAudioEnabled(!preview || previewAudioEnabled)
         Self.log.notice("Channel activation requested, preview: \(preview, privacy: .public)")
-        if channel.id == channelID, state == .available || state == .connecting {
+        if mode == .live, channel.id == channelID, state == .available || state == .connecting {
             if preview && state == .available && action != .pause { togglePlayback() }
             return
         }
@@ -175,7 +200,7 @@ final class ChannelPlayback {
     func playRecording(_ channel: Channel, url: URL) {
         stop()
         channelID = channel.id
-        recording = true
+        mode = .recording
         player.isMuted = false
         sources = [ChannelStream(url: url)]
         tryNextSource()
@@ -183,7 +208,9 @@ final class ChannelPlayback {
     #endif
 
     func stop() {
-        recording = false
+        mode = .live
+        ended = false
+        resumePosition = 0
         missingVideo = false
         request?.cancel()
         resetItem()
@@ -221,7 +248,7 @@ final class ChannelPlayback {
         Self.log.notice("Opening stream candidate, format: \(format, privacy: .public)")
         state = .connecting
         #if canImport(KSPlayer)
-        if !recording && !ProcessInfo.processInfo.arguments.contains("--native-iptv") {
+        if mode == .onDemand || (mode == .live && !ProcessInfo.processInfo.arguments.contains("--native-iptv")) {
             startIPTV(stream, software: false)
             return
         }
@@ -286,11 +313,12 @@ final class ChannelPlayback {
 
     private func startIPTV(_ stream: ChannelStream, software: Bool,
                            point: (Int, Double) = (-1, 0), paused: Bool = false) {
-        let current = IPTVSession(stream: stream, muted: player.isMuted || paused, software: software, point: point)
+        let current = IPTVSession(stream: stream, mode: mode, muted: player.isMuted || paused, software: software, point: point)
         session = current
         current.finished = { [weak self, weak current] ended in
             guard let self, let current, session === current else { return }
             if ended {
+                self.ended = true
                 timeout?.cancel()
                 state = .available
                 action = .replay
@@ -305,6 +333,10 @@ final class ChannelPlayback {
                 if current.hasPicture {
                     Self.log.notice("KSPlayer first picture \(current.diagnostics, privacy: .public)")
                     current.pictureReady()
+                    if mode == .onDemand, resumePosition > 0, current.engine.seekable,
+                       current.engine.duration > resumePosition {
+                        current.seek(resumePosition, resume: true)
+                    }
                     if paused {
                         current.engine.pause()
                         current.engine.isMuted = player.isMuted
@@ -338,6 +370,8 @@ struct FullScreenPlayer: View {
     let margin: CGFloat
     let backTitle: String
     var recording = false
+    var retryTitle: (() -> Void)?
+    var nextEpisode: (() -> Void)?
     let close: () -> Void
 
     @State private var visible = true
@@ -405,8 +439,16 @@ struct FullScreenPlayer: View {
                                                startPoint: .top, endPoint: .bottom))
                     Spacer(minLength: 0)
                     #if !os(tvOS)
-                    if recording && ready { recordingTimeline }
+                    if (recording || playback.mode == .onDemand) && ready { recordingTimeline }
+                    #else
+                    if playback.mode == .onDemand && ready { demandClock }
                     #endif
+                    if playback.state == .unavailable, let retryTitle {
+                        Button("Retry", action: retryTitle).buttonStyle(ControlStyle(primary: true))
+                    }
+                    if playback.ended, let nextEpisode {
+                        Button("Next episode", action: nextEpisode).buttonStyle(ControlStyle(primary: true))
+                    }
                     if ready { transport }
                 }
                 .transition(.opacity)
@@ -431,13 +473,26 @@ struct FullScreenPlayer: View {
         #endif
     }
 
-    #if !os(tvOS)
     private func timestamp(_ seconds: Double) -> String {
-        let total = Int(max(0, seconds))
+        let total = seconds.isFinite ? Int(min(1e9, max(0, seconds))) : 0
         if total >= 3600 { return String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60) }
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 
+    #if os(tvOS)
+    private var demandClock: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            if let window = playback.seekWindow {
+                HStack {
+                    Text(timestamp(window.position))
+                    ProgressView(value: min(window.end, max(0, window.position)), total: window.end)
+                    Text("−" + timestamp(window.end - window.position))
+                }
+                .monospacedDigit().padding(.horizontal, margin)
+            }
+        }
+    }
+    #else
     private var recordingTimeline: some View {
         TimelineView(.periodic(from: .now, by: 0.25)) { _ in
             let window = playback.seekWindow
@@ -468,7 +523,7 @@ struct FullScreenPlayer: View {
                         })
                 }
                 .frame(height: 44)
-                Text(window == nil ? "–:––" : timestamp(duration))
+                Text(window == nil ? "–:––" : (recording ? timestamp(duration) : "−" + timestamp(duration - elapsed)))
             }
             .font(.subheadline.monospacedDigit().weight(.medium))
             .padding(.horizontal, 18)
@@ -477,7 +532,7 @@ struct FullScreenPlayer: View {
             .frame(maxWidth: 900)
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("recording.timeline")
-            .accessibilityLabel("Recording position")
+            .accessibilityLabel(recording ? "Recording position" : "Playback position")
             .accessibilityValue(timestamp(elapsed) + " of " + timestamp(duration))
             .accessibilityAdjustableAction { direction in
                 reveal()

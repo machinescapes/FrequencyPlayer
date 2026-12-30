@@ -60,6 +60,8 @@ struct XCSetup: View {
     private enum FileIntent { case setup, folder }
     #endif
 
+    @State private var demandSettings = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -87,6 +89,9 @@ struct XCSetup: View {
             .padding(24)
             .frame(maxWidth: 650, alignment: .leading)
             .frame(maxWidth: .infinity)
+        }
+        .sheet(isPresented: $demandSettings) {
+            if let account { OnDemandView(account: account, setup: true).id(account.cacheKey) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let categoryAccount {
@@ -181,6 +186,10 @@ struct XCSetup: View {
             Button(account == nil ? "Browse channel categories" : "Edit channel list") { submit() }
                 .buttonStyle(ControlStyle())
                 .accessibilityIdentifier("xc.categories")
+            if account != nil {
+                Button("On Demand categories") { demandSettings = true }
+                    .buttonStyle(ControlStyle()).accessibilityIdentifier("xc.demand")
+            }
         }
         .disabled(busy)
     }

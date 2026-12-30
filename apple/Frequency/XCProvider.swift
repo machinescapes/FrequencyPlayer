@@ -72,7 +72,7 @@ struct XCAccount: Codable, Equatable, Sendable {
     private static let allowedComponent = CharacterSet(charactersIn:
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
 
-    private func escape(_ value: String) -> String {
+    func escape(_ value: String) -> String {
         value.addingPercentEncoding(withAllowedCharacters: Self.allowedComponent) ?? ""
     }
 
@@ -104,7 +104,7 @@ struct XCAccount: Codable, Equatable, Sendable {
 }
 
 enum XCRequestStage: String {
-    case signIn = "sign-in", channels = "live channel", categories = "channel category", guide = "guide"
+    case onDemand = "on-demand", signIn = "sign-in", channels = "live channel", categories = "channel category", guide = "guide"
 }
 
 enum XCResponseIssue: Equatable {
@@ -404,7 +404,7 @@ struct XCClient {
         }
     }
 
-    private func download(_ endpoint: String, stage: XCRequestStage, parameters: [URLQueryItem], limit: Int) async throws -> URL {
+    func download(_ endpoint: String, stage: XCRequestStage, parameters: [URLQueryItem], limit: Int) async throws -> URL {
         guard let url = account.endpoint(endpoint, parameters: parameters) else { throw XCError.invalidAccount }
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil

@@ -49,5 +49,19 @@ struct IPTVProbe {
         print("KSPlayer live preview, rehosting, audio, pause/resume, rewind and Go Live passed. \(diagnostics)")
         playback.stop()
         precondition(playback.session == nil && playback.state == .idle)
+
+        let episode = Channel(ordinal: 0, id: "episode:21", title: "Mountains", category: "Series", hasGuide: false)
+        let url = account.portal.appendingPathComponent("series/demo/demo-pass/21.ts")
+        playback.playTitle(episode, stream: ChannelStream(url: url, userAgent: account.effectiveUserAgent), resume: 0)
+        for _ in 0..<250 where !playback.ended { try await Task.sleep(for: .milliseconds(100)) }
+        precondition(playback.ended && playback.action == .replay, "Fixture must play to completion")
+        playback.skip(seconds: -10)
+        precondition(!playback.ended && playback.action == .play, "Rewind must clear completion")
+        for _ in 0..<50 where playback.progress == nil { try await Task.sleep(for: .milliseconds(100)) }
+        playback.togglePlayback()
+        try await Task.sleep(for: .seconds(1))
+        guard let clock = playback.progress else { throw XCError.invalidResponse }
+        precondition(!playback.ended && clock.position > 0 && clock.position < clock.duration * 0.95)
+        print("On Demand finished, rewound and resumed with incomplete progress.")
     }
 }
