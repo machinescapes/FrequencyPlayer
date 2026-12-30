@@ -414,6 +414,39 @@
         "negative_controls": "tsc 7.0.2 rejects a wrong assignment with TS2322 and accepts valid code; oxlint exits 1 on a correctness error with categories.correctness=error and exits 0 with defaults (defaults only warn, which is why the category is pinned)"
       },
       "next_steps": []
+    },
+    {
+      "id": "frq-16-apple-ksplayer",
+      "title": "FRQ-16 Apple IPTV playback with KSPlayer",
+      "status": "in_progress",
+      "type": "feature",
+      "plan": "docs/plans/frq-16-apple-ksplayer.md",
+      "plan_status": "approved",
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/38",
+      "summary": "Verify FHD video on Mac, iPhone, iPad and Apple TV before permanent adoption."
+    },
+    {
+      "id": "frq-17-on-demand",
+      "title": "FRQ-17 Movies and TV Shows on Demand",
+      "status": "in_progress",
+      "type": "feature",
+      "plan": "docs/plans/frq-17-on-demand.md",
+      "plan_status": "approved",
+      "summary": "Browse and resume XC movies and series using the shared KSPlayer integration.",
+      "summary_of_intent": "User: \u201cI would imagine there would be a new section for TV and movies\u201d",
+      "scope": [
+        "Apple XC catalogue, On Demand navigation and shared playback"
+      ],
+      "verification": {
+        "ipad": "Build 44 (19fb689), physical iPad Pro. User confirmed real provider catalogue results and playback.",
+        "check": "73/73, Mac and simulator builds, IPTVProbe, OnDemandProbe and iOS UI test passed",
+        "browser": "Chrome Watch Channels and Guide smoke passed. Native evidence in docs/screenshots/frq-17/."
+      },
+      "next_steps": [
+        "Verify the stacked implementation on Apple devices before merging after #42."
+      ],
+      "github_issue": 43,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/43"
     }
   ]
 }

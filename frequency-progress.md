@@ -329,3 +329,20 @@ Mac and paired iOS devices share a recording library. The fixture verified the M
 - `pnpm run check` passed (73/73); Mac build-for-testing and tvOS Simulator build passed. Two iPad simulator UI tests passed (channel arrows and shared speaker preference). In a temporary Mac fixture app, AppKit key-view traversal followed by Space toggled mute, Right/Left moved between the buttons, and Space on pop-out opened a separate preview without launching full screen. The automated focus test used NSWindow.selectNextKeyView because synthetic Tab did not advance in this session. Mac XCTest built but was not run. Physical keyboard testing and the broader #28 audit remain open.
 - #40 wide iPad rail selection now clears stale preview focus. Generic iOS build and ./init.sh passed.
 - #40 iPad Pro 11-inch Simulator testGuideChannelColumnKeepsArrowFocus passed activation, full-screen Back, Down/Up and Right. Simulator Return and Escape injection were unreliable. Verify physical keyboard separately.
+
+### FRQ-16 — KSPlayer evaluation (#38)
+
+- Approved, in progress. KSPlayer 2.3.4 decoded live fixture video (avc1/AAC, 320×184 at 30 fps). The Mac IPTVProbe passed cancellation, preview audio, view rehosting, pause/resume, paused segment rewind and Go Live. Standalone native XCProbe passed.
+- Debug arm64 builds passed for Mac, generic iOS (iPhone/iPad) and generic tvOS with signing off. Disk limits required local release sources for KSPlayer 2.3.4 and FFmpegKit 6.1.5, including Git-verified device slices. Regenerated the remote XcodeGen project afterward. Clean remote resolution and signing remain unverified.
+- ./init.sh and pnpm run check passed 73/73. Chrome Watch Channels and Guide screenshots at /tmp/ks14-channels.png and /tmp/ks14-guide.png.
+- Pending physical-device comparison including BBC 1 FHD, software fallback, long playback and distribution review. Direct media playlists have segment-level live seeking. Keep AVPlayer available.
+- Rechecked with the recording stack, Guide focus changes and TypeScript 7 migration. The local-source arm64 Mac, iOS and tvOS builds, IPTVProbe and pnpm run build all passed. The Mac build includes the separate MP4 helper. Remote XcodeGen specification restored.
+
+### FRQ-17 — On Demand (#43)
+
+- Approved for implementation on the #42 branch. Merge order remains #42 then #44.
+- Implemented the native XC browser, selection, details, progress and KSPlayer on-demand mode on top of #42. Remote SwiftPM resolution succeeded. Mac, iOS Simulator and tvOS Simulator Debug builds passed. OnDemandProbe passed 5,000-title cache, category, account isolation, season, progress and error checks. IPTVProbe passed live playback and transport.
+- iPhone and iPad simulator UI tests passed fixture playback, pause, Back, series, season selection and cross-library search. tvOS simulator category selection screen inspected. See docs/screenshots/frq-17/. Chrome Watch Channels and Guide smoke screenshots at /tmp/od17-channels.png and /tmp/od17-guide.png. pnpm run check passed 73/73. Physical provider and remote acceptance outstanding.
+- Rechecked FRQ-17 on iPhone Simulator after fixing TV Shows-only startup and preserving incomplete episodes when another finishes. OnDemandProbe, the iPhone UI test and pnpm run check (73/73) passed.
+- Build 44 (19fb689) installed on the physical iPad Pro. The user confirmed real provider catalogue access and playback. ./init.sh passed 73/73. Other physical devices and resume remain unverified.
+- #44 review fix. A backward seek after completion clears the ended flag. Mac IPTVProbe played an episode to completion, rewound and verified incomplete progress after resuming. pnpm run check passed 73/73.

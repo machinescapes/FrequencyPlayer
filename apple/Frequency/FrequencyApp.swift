@@ -83,6 +83,7 @@ private struct FrequencyRoot: View {
     @State private var recorder = RecorderClient()
     #endif
     @State private var showingSetup = false
+    @State private var showingDemand = false
     private var providerOnly: Bool {
         #if os(macOS) && DEBUG
         XCLocalProvider.file != nil
@@ -167,7 +168,7 @@ private struct FrequencyRoot: View {
         #if !os(tvOS)
         if showingRecordings || destination == .recordings { return true }
         #endif
-        return scenePhase == .background || showingSetup || addingFavourites || pendingRemoval != nil
+        return showingDemand || scenePhase == .background || showingSetup || addingFavourites || pendingRemoval != nil
     }
 
     private struct PreviewRequest: Equatable {
@@ -201,7 +202,7 @@ private struct FrequencyRoot: View {
     @State private var keyboardInUse = false
     @State private var guideKey: GuideKeyEvent?
 
-    private enum KeyboardTarget { case channelsTab, guideTab, recordingsTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, previewAudio, previewFullScreen, previewPopOut, guide, guideRail }
+    private enum KeyboardTarget { case channelsTab, guideTab, demandTab, recordingsTab, sourceTab, channelFilter, addFavourites, reorder, showAll, grid, previewAudio, previewFullScreen, previewPopOut, guide, guideRail }
     @State private var detail: Selection?
     @State private var playing: Selection?
     @FocusState private var guideTabFocused: Bool
@@ -318,6 +319,11 @@ private struct FrequencyRoot: View {
             RecorderPairing(client: recorder)
                 .preferredColorScheme(.dark)
         }
+        #endif
+        #if os(macOS)
+        .sheet(isPresented: $showingDemand) { demandView }
+        #else
+        .fullScreenCover(isPresented: $showingDemand) { demandView }
         #endif
         .sheet(isPresented: $showingSetup) {
             XCSetup(account: account, lineup: lineup, savedChannels: catalogue?.channels ?? [],
@@ -451,7 +457,7 @@ private struct FrequencyRoot: View {
         .task { await restoreCatalogue() }
         #if !os(tvOS)
         .background {
-            HardwareKeyboard(active: !recordingActionFocused && destination != .recordings && !showingSetup && !showingRecordings && !addingFavourites && pendingRemoval == nil, handle: handleKeyboard)
+            HardwareKeyboard(active: !showingDemand && !recordingActionFocused && destination != .recordings && !showingSetup && !showingRecordings && !addingFavourites && pendingRemoval == nil, handle: handleKeyboard)
                 .frame(width: 1, height: 1)
                 .accessibilityHidden(true)
         }
@@ -533,6 +539,21 @@ private struct FrequencyRoot: View {
             return
         }
         #endif
+        #if DEBUG
+        if CommandLine.arguments.contains("--xc-fixture") && CommandLine.arguments.contains("--od-fixture") {
+            do {
+                let port = ProcessInfo.processInfo.environment["FREQUENCY_XC_FIXTURE_PORT"] ?? "44187"
+                let fixture = try XCAccount(portal: "http://127.0.0.1:\(port)/agent", username: "demo",
+                                            password: "demo-pass", userAgent: "Frequency Fixture Client/1.0")
+                let provider = try GuideStore.provider(for: fixture)
+                try await provider.installProvider(channels: XCClient(account: fixture).channels(), guide: nil)
+                account = fixture
+                activate(provider, catalogue: try await provider.catalogue(), live: true)
+                if CommandLine.arguments.contains("--od-open") { openDemand() }
+            } catch { failure = error.localizedDescription }
+            return
+        }
+        #endif
         let review = ProcessInfo.processInfo.arguments.contains("--offline-review")
         let saved = review ? nil : try? XCKeychain.load()
         #if DEBUG
@@ -593,9 +614,22 @@ private struct FrequencyRoot: View {
         }
     }
 
+    @ViewBuilder private var demandView: some View {
+        if let account { OnDemandView(account: account).id(account.cacheKey) }
+    }
+
+    private func openDemand() {
+        guard account != nil, orderDraft == nil, playing == nil else { return }
+        #if os(macOS)
+        popOut.close(restore: false)
+        #endif
+        playback.stop()
+        showingDemand = true
+    }
+
     private func header(margin: CGFloat) -> some View {
         HStack(spacing: 9) {
-            if margin > 15 {
+            if margin > 15 && (account == nil || margin > 24) {
                 Image("FrequencyWordmark")
                     .resizable()
                     .scaledToFit()
@@ -628,6 +662,16 @@ private struct FrequencyRoot: View {
                 .focused($guideTabFocused)
                 #endif
                 .accessibilityAddTraits(destination == .guide ? .isSelected : [])
+            if account != nil {
+                Button(action: openDemand) {
+                    if margin <= 15 { Image(systemName: "film.stack") }
+                    else { Text("On Demand") }
+                }
+                .buttonStyle(ControlStyle(keyboardFocus: keyboardInUse && keyboardTarget == .demandTab))
+                .accessibilityIdentifier("nav.demand")
+                .accessibilityLabel("On Demand")
+                .disabled(orderDraft != nil || savingOrder)
+            }
             #if !os(tvOS)
             recorderButton(compact: margin <= 15)
             #endif
@@ -827,7 +871,7 @@ private struct FrequencyRoot: View {
 
     #if !os(tvOS)
     private func handleKeyboard(_ key: FrequencyKey) -> Bool {
-        guard !showingSetup, !showingRecordings, !addingFavourites, pendingRemoval == nil else { return false }
+        guard !showingDemand, !showingSetup, !showingRecordings, !addingFavourites, pendingRemoval == nil else { return false }
         if savingOrder { return true }
         keyboardInUse = true
         if let orderDraft {
@@ -980,10 +1024,15 @@ private struct FrequencyRoot: View {
         }
         switch (keyboardTarget, key) {
         case (.channelsTab, .right): keyboardTarget = .guideTab; guideTabFocused = true
-        case (.guideTab, .right), (.sourceTab, .left): keyboardTarget = .recordingsTab
+        case (.guideTab, .right): keyboardTarget = account == nil ? .recordingsTab : .demandTab
+        case (.demandTab, .activate), (.demandTab, .down): openDemand()
+        case (.demandTab, .left): keyboardTarget = .guideTab; guideTabFocused = true
+        case (.demandTab, .right), (.sourceTab, .left): keyboardTarget = .recordingsTab
         case (.recordingsTab, .activate): openRecorder()
         case (.recordingsTab, .right): keyboardTarget = .sourceTab; sourceTabFocused = true
-        case (.recordingsTab, .left): keyboardTarget = .guideTab; guideTabFocused = true
+        case (.recordingsTab, .left):
+            keyboardTarget = account == nil ? .guideTab : .demandTab
+            guideTabFocused = account == nil
         case (.guideTab, .left): keyboardTarget = .channelsTab; channelsTabFocused = true
         case (.channelsTab, .activate): destination = .channels
         case (.guideTab, .activate), (.guideTab, .down):

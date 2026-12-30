@@ -21,6 +21,35 @@ final class ChannelPlayback {
 
     private(set) var action: Action = .play
     let player = AVPlayer()
+    enum Mode { case live, onDemand, recording }
+    private(set) var mode: Mode = .live
+    private var resumePosition = 0.0
+    private(set) var ended = false
+
+    var progress: (position: Double, duration: Double)? {
+        guard state == .available, mode == .onDemand else { return nil }
+        #if canImport(KSPlayer)
+        if let session {
+            guard !session.seekingPosition else { return nil }
+            return (session.engine.currentPlaybackTime, session.engine.duration)
+        }
+        #endif
+        return nil
+    }
+
+    func playTitle(_ channel: Channel, stream: ChannelStream, resume: Double) {
+        stop()
+        mode = .onDemand
+        resumePosition = resume
+        channelID = channel.id
+        player.isMuted = false
+        sources = [stream]
+        tryNextSource()
+    }
+    private(set) var missingVideo = false
+    #if canImport(KSPlayer)
+    private(set) var session: IPTVSession?
+    #endif
     private(set) var state: State = .idle
     private(set) var channelID: String?
     @ObservationIgnored private var request: Task<Void, Never>?
@@ -43,6 +72,14 @@ final class ChannelPlayback {
     }
 
     var seekWindow: SeekWindow? {
+        #if canImport(KSPlayer)
+        if let engine = session?.engine {
+            guard state == .available else { return nil }
+            if engine.duration <= 0 { return mode == .live ? session?.liveWindow : nil }
+            guard engine.seekable else { return nil }
+            return SeekWindow(start: 0, position: engine.currentPlaybackTime, end: engine.duration, live: false)
+        }
+        #endif
         guard state == .available, let item = player.currentItem else { return nil }
         let position = item.currentTime().seconds
         for value in item.seekableTimeRanges {
@@ -58,6 +95,17 @@ final class ChannelPlayback {
 
     func togglePlayback() {
         guard state == .available else { return }
+        #if canImport(KSPlayer)
+        if let session {
+            switch action {
+            case .pause: session.engine.pause()
+            case .play: session.engine.play()
+            case .replay: ended = false; session.seek(0, resume: true)
+            }
+            action = action == .pause ? .play : .pause
+            return
+        }
+        #endif
         switch action {
         case .pause:
             // Keep the playlist and its live edge current while the viewer is paused.
@@ -81,6 +129,18 @@ final class ChannelPlayback {
     func skip(seconds: Double) {
         guard let window = seekWindow else { return }
         let target = min(max(window.start, window.position + seconds), window.end)
+        #if canImport(KSPlayer)
+        if let session {
+            if window.live {
+                restartLive(session, behind: window.end - target, paused: action == .play)
+                return
+            }
+            if target < window.end { ended = false }
+            session.seek(target, resume: action == .pause)
+            if action != .pause { action = target >= window.end ? .replay : .play }
+            return
+        }
+        #endif
         if !window.live && player.timeControlStatus == .paused {
             action = target >= window.end ? .replay : .play
         }
@@ -90,18 +150,27 @@ final class ChannelPlayback {
 
     func goLive() {
         guard seekWindow?.canGoLive == true else { return }
+        #if canImport(KSPlayer)
+        if let session {
+            restartLive(session, behind: 0, paused: false)
+            return
+        }
+        #endif
         player.seek(to: .positiveInfinity)
         player.play()
     }
 
     func setPreviewAudioEnabled(_ enabled: Bool) {
         player.isMuted = !enabled
+        #if canImport(KSPlayer)
+        session?.engine.isMuted = !enabled
+        #endif
     }
 
     func tune(_ channel: Channel, store: GuideStore, preview: Bool, previewAudioEnabled: Bool = false) {
-        player.isMuted = preview && !previewAudioEnabled
+        setPreviewAudioEnabled(!preview || previewAudioEnabled)
         Self.log.notice("Channel activation requested, preview: \(preview, privacy: .public)")
-        if channel.id == channelID, state == .available || state == .connecting {
+        if mode == .live, channel.id == channelID, state == .available || state == .connecting {
             if preview && state == .available && action != .pause { togglePlayback() }
             return
         }
@@ -131,6 +200,7 @@ final class ChannelPlayback {
     func playRecording(_ channel: Channel, url: URL) {
         stop()
         channelID = channel.id
+        mode = .recording
         player.isMuted = false
         sources = [ChannelStream(url: url)]
         tryNextSource()
@@ -138,6 +208,10 @@ final class ChannelPlayback {
     #endif
 
     func stop() {
+        mode = .live
+        ended = false
+        resumePosition = 0
+        missingVideo = false
         request?.cancel()
         resetItem()
         sources = []
@@ -146,6 +220,10 @@ final class ChannelPlayback {
     }
 
     private func resetItem() {
+        #if canImport(KSPlayer)
+        session?.stop()
+        session = nil
+        #endif
         timeout?.cancel()
         status?.invalidate()
         status = nil
@@ -169,6 +247,12 @@ final class ChannelPlayback {
         let format = ["m3u8", "ts"].contains(stream.url.pathExtension) ? stream.url.pathExtension : "unspecified"
         Self.log.notice("Opening stream candidate, format: \(format, privacy: .public)")
         state = .connecting
+        #if canImport(KSPlayer)
+        if mode == .onDemand || (mode == .live && !ProcessInfo.processInfo.arguments.contains("--native-iptv")) {
+            startIPTV(stream, software: false)
+            return
+        }
+        #endif
         let options = stream.userAgent.map { [AVURLAssetHTTPUserAgentKey: $0] }
         let item = AVPlayerItem(asset: AVURLAsset(url: stream.url, options: options))
         player.replaceCurrentItem(with: item)
@@ -218,6 +302,66 @@ final class ChannelPlayback {
         }
         player.play()
     }
+
+    #if canImport(KSPlayer)
+    private func restartLive(_ session: IPTVSession, behind seconds: Double, paused: Bool) {
+        let point = session.restartPoint(behind: seconds)
+        resetItem()
+        state = .connecting
+        startIPTV(session.stream, software: session.software, point: point, paused: paused)
+    }
+
+    private func startIPTV(_ stream: ChannelStream, software: Bool,
+                           point: (Int, Double) = (-1, 0), paused: Bool = false) {
+        let current = IPTVSession(stream: stream, mode: mode, muted: player.isMuted || paused, software: software, point: point)
+        session = current
+        current.finished = { [weak self, weak current] ended in
+            guard let self, let current, session === current else { return }
+            if ended {
+                self.ended = true
+                timeout?.cancel()
+                state = .available
+                action = .replay
+            } else {
+                retry(stream, software: software, point: point, paused: paused)
+            }
+        }
+        timeout = Task { [weak self, weak current] in
+            for _ in 0..<120 {
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+                guard let current, let self, session === current else { return }
+                if current.hasPicture {
+                    Self.log.notice("KSPlayer first picture \(current.diagnostics, privacy: .public)")
+                    current.pictureReady()
+                    if mode == .onDemand, resumePosition > 0, current.engine.seekable,
+                       current.engine.duration > resumePosition {
+                        current.seek(resumePosition, resume: true)
+                    }
+                    if paused {
+                        current.engine.pause()
+                        current.engine.isMuted = player.isMuted
+                    }
+                    state = .available
+                    action = paused ? .play : .pause
+                    return
+                }
+            }
+            guard let self, let current, session === current else { return }
+            missingVideo = missingVideo || current.engine.isReadyToPlay
+            retry(stream, software: software, point: point, paused: paused)
+        }
+        current.engine.prepareToPlay()
+    }
+
+    private func retry(_ stream: ChannelStream, software: Bool, point: (Int, Double), paused: Bool) {
+        if !software && state == .connecting {
+            resetItem()
+            startIPTV(stream, software: true, point: point, paused: paused)
+        } else {
+            tryNextSource()
+        }
+    }
+    #endif
 }
 
 struct FullScreenPlayer: View {
@@ -226,6 +370,8 @@ struct FullScreenPlayer: View {
     let margin: CGFloat
     let backTitle: String
     var recording = false
+    var retryTitle: (() -> Void)?
+    var nextEpisode: (() -> Void)?
     let close: () -> Void
 
     @State private var visible = true
@@ -293,8 +439,16 @@ struct FullScreenPlayer: View {
                                                startPoint: .top, endPoint: .bottom))
                     Spacer(minLength: 0)
                     #if !os(tvOS)
-                    if recording && ready { recordingTimeline }
+                    if (recording || playback.mode == .onDemand) && ready { recordingTimeline }
+                    #else
+                    if playback.mode == .onDemand && ready { demandClock }
                     #endif
+                    if playback.state == .unavailable, let retryTitle {
+                        Button("Retry", action: retryTitle).buttonStyle(ControlStyle(primary: true))
+                    }
+                    if playback.ended, let nextEpisode {
+                        Button("Next episode", action: nextEpisode).buttonStyle(ControlStyle(primary: true))
+                    }
                     if ready { transport }
                 }
                 .transition(.opacity)
@@ -319,13 +473,26 @@ struct FullScreenPlayer: View {
         #endif
     }
 
-    #if !os(tvOS)
     private func timestamp(_ seconds: Double) -> String {
-        let total = Int(max(0, seconds))
+        let total = seconds.isFinite ? Int(min(1e9, max(0, seconds))) : 0
         if total >= 3600 { return String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60) }
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 
+    #if os(tvOS)
+    private var demandClock: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            if let window = playback.seekWindow {
+                HStack {
+                    Text(timestamp(window.position))
+                    ProgressView(value: min(window.end, max(0, window.position)), total: window.end)
+                    Text("−" + timestamp(window.end - window.position))
+                }
+                .monospacedDigit().padding(.horizontal, margin)
+            }
+        }
+    }
+    #else
     private var recordingTimeline: some View {
         TimelineView(.periodic(from: .now, by: 0.25)) { _ in
             let window = playback.seekWindow
@@ -356,7 +523,7 @@ struct FullScreenPlayer: View {
                         })
                 }
                 .frame(height: 44)
-                Text(window == nil ? "–:––" : timestamp(duration))
+                Text(window == nil ? "–:––" : (recording ? timestamp(duration) : "−" + timestamp(duration - elapsed)))
             }
             .font(.subheadline.monospacedDigit().weight(.medium))
             .padding(.horizontal, 18)
@@ -365,7 +532,7 @@ struct FullScreenPlayer: View {
             .frame(maxWidth: 900)
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("recording.timeline")
-            .accessibilityLabel("Recording position")
+            .accessibilityLabel(recording ? "Recording position" : "Playback position")
             .accessibilityValue(timestamp(elapsed) + " of " + timestamp(duration))
             .accessibilityAdjustableAction { direction in
                 reveal()
@@ -446,8 +613,19 @@ struct ChannelPicture: View {
         ZStack {
             Color.black
             if playback.channelID == channel.id {
-                PlayerSurface(player: playback.player)
-                    .accessibilityHidden(true)
+                Group {
+                    #if canImport(KSPlayer)
+                    if let session = playback.session {
+                        IPTVSurface(session: session).id(ObjectIdentifier(session))
+                    } else {
+                        PlayerSurface(player: playback.player)
+                    }
+                    #else
+                    PlayerSurface(player: playback.player)
+                    #endif
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
             if playback.channelID != channel.id || playback.state != .available {
                 ViewThatFits(in: .vertical) {
@@ -468,7 +646,7 @@ struct ChannelPicture: View {
             switch playback.state {
             case .connecting: ProgressView().tint(Palette.accent)
             case .unavailable:
-                Text("Stream unavailable")
+                Text(playback.missingVideo ? "No video received" : "Stream unavailable")
                     .font(.caption)
                     .foregroundStyle(Palette.muted)
             default: EmptyView()

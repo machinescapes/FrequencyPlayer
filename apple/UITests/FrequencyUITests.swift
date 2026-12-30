@@ -5,6 +5,53 @@ import UIKit
 
 final class FrequencyUITests: XCTestCase {
     #if os(iOS)
+    @MainActor
+    func testOnDemandCatalogueAndPlayback() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--xc-fixture", "--od-fixture"]
+        app.launch()
+        let demand = app.buttons["nav.demand"]
+        XCTAssertTrue(demand.waitForExistence(timeout: 12))
+        demand.tap()
+        let save = app.buttons["vod.save"]
+        if save.waitForExistence(timeout: 4) {
+            XCTAssertEqual(app.buttons["vod.category.movie:2"].value as? String, "Excluded")
+            save.tap()
+        }
+        let movie = app.buttons.matching(identifier: "vod.title.movie:10").firstMatch
+        XCTAssertTrue(movie.waitForExistence(timeout: 8))
+        capture("on-demand-movies")
+        movie.tap()
+        let play = app.buttons["vod.play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["player.back"].exists)
+        play.tap()
+        let toggle = app.buttons["player.toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15))
+        toggle.tap()
+        XCTAssertFalse(app.buttons["player.live"].exists)
+        app.buttons["player.back"].tap()
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["vod.series"].tap()
+        let show = app.buttons.matching(identifier: "vod.title.series:10").firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 6))
+        show.tap()
+        XCTAssertTrue(app.buttons["vod.episode:21"].waitForExistence(timeout: 5))
+        capture("on-demand-episodes")
+        app.buttons["Season 2"].tap()
+        XCTAssertTrue(app.buttons["vod.episode:23"].waitForExistence(timeout: 4))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["vod.find"].tap()
+        let field = app.textFields["vod.search"]
+        field.tap()
+        field.typeText("Bunny")
+        XCTAssertTrue(movie.waitForExistence(timeout: 4))
+        XCTAssertFalse(show.exists)
+    }
+    #endif
+
+    #if os(iOS)
     #if targetEnvironment(simulator)
     @MainActor
     func testHomeRecorderTrial() throws {
