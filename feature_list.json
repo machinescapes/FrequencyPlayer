@@ -414,6 +414,98 @@
         "negative_controls": "tsc 7.0.2 rejects a wrong assignment with TS2322 and accepts valid code; oxlint exits 1 on a correctness error with categories.correctness=error and exits 0 with defaults (defaults only warn, which is why the category is pinned)"
       },
       "next_steps": []
+    },
+    {
+      "id": "frq-18-on-demand-saving",
+      "title": "FRQ-18 Save an on-demand movie for later playback",
+      "status": "not_started",
+      "type": "feature",
+      "plan": "docs/plans/frq-18-on-demand-saving.md",
+      "plan_status": "draft",
+      "summary": "Save an on-demand movie for later playback",
+      "summary_of_intent": "record on the on-demand movie?",
+      "scope": [
+        "apple \u2014 native Apple apps"
+      ],
+      "verification": {
+        "check": "Planning baseline ./init.sh passed 73/73; implementation not started.",
+        "browser": "not_run \u2014 plans only"
+      },
+      "next_steps": [
+        "Read the implementation plan at docs/plans/frq-18-on-demand-saving.md before starting work.",
+        "Obtain explicit plan approval before implementation."
+      ],
+      "github_issue": 45,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/45"
+    },
+    {
+      "id": "frq-19-apple-tv-typography",
+      "title": "FRQ-19 Reduce oversized Apple TV titles and balance screen density",
+      "status": "not_started",
+      "type": "fix",
+      "plan": "docs/plans/frq-19-apple-tv-typography.md",
+      "plan_status": "draft",
+      "summary": "Reduce oversized Apple TV titles and balance screen density",
+      "summary_of_intent": "The ui on the Apple TV. Title fonts too large etc",
+      "scope": [
+        "apple \u2014 native Apple apps"
+      ],
+      "verification": {
+        "check": "Planning baseline ./init.sh passed 73/73; implementation not started.",
+        "browser": "not_run \u2014 plans only"
+      },
+      "next_steps": [
+        "Read the implementation plan at docs/plans/frq-19-apple-tv-typography.md before starting work.",
+        "Obtain explicit plan approval before implementation."
+      ],
+      "github_issue": 46,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/46"
+    },
+    {
+      "id": "frq-20-adaptive-apple-layouts",
+      "title": "FRQ-20 Rework Apple layouts for screen size and input method",
+      "status": "not_started",
+      "type": "feature",
+      "plan": "docs/plans/frq-20-adaptive-apple-layouts.md",
+      "plan_status": "draft",
+      "summary": "Rework Apple layouts for screen size and input method",
+      "summary_of_intent": "the UX needs reexamining here for screen size.",
+      "scope": [
+        "apple \u2014 native Apple apps"
+      ],
+      "verification": {
+        "check": "Planning baseline ./init.sh passed 73/73; implementation not started.",
+        "browser": "not_run \u2014 plans only"
+      },
+      "next_steps": [
+        "Read the implementation plan at docs/plans/frq-20-adaptive-apple-layouts.md before starting work.",
+        "Obtain explicit plan approval before implementation."
+      ],
+      "github_issue": 47,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/47"
+    },
+    {
+      "id": "frq-21-arrow-navigation-performance",
+      "title": "FRQ-21 Fix sluggish vertical arrow-key and remote navigation",
+      "status": "not_started",
+      "type": "fix",
+      "plan": "docs/plans/frq-21-arrow-navigation-performance.md",
+      "plan_status": "draft",
+      "summary": "Fix sluggish vertical arrow-key and remote navigation",
+      "summary_of_intent": "The movement up and down the screen with the keypad arrows is very slow and sluggish.",
+      "scope": [
+        "apple \u2014 native Apple apps"
+      ],
+      "verification": {
+        "check": "Planning baseline ./init.sh passed 73/73; implementation not started.",
+        "browser": "not_run \u2014 plans only"
+      },
+      "next_steps": [
+        "Read the implementation plan at docs/plans/frq-21-arrow-navigation-performance.md before starting work.",
+        "Obtain explicit plan approval before implementation."
+      ],
+      "github_issue": 48,
+      "github_issue_url": "https://github.com/machinescapes/FrequencyPlayer/issues/48"
     }
   ]
 }

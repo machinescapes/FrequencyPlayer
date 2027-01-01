@@ -329,3 +329,9 @@ Mac and paired iOS devices share a recording library. The fixture verified the M
 - `pnpm run check` passed (73/73); Mac build-for-testing and tvOS Simulator build passed. Two iPad simulator UI tests passed (channel arrows and shared speaker preference). In a temporary Mac fixture app, AppKit key-view traversal followed by Space toggled mute, Right/Left moved between the buttons, and Space on pop-out opened a separate preview without launching full screen. The automated focus test used NSWindow.selectNextKeyView because synthetic Tab did not advance in this session. Mac XCTest built but was not run. Physical keyboard testing and the broader #28 audit remain open.
 - #40 wide iPad rail selection now clears stale preview focus. Generic iOS build and ./init.sh passed.
 - #40 iPad Pro 11-inch Simulator testGuideChannelColumnKeepsArrowFocus passed activation, full-screen Back, Down/Up and Right. Simulator Return and Escape injection were unreliable. Verify physical keyboard separately.
+
+### Apple feedback issue planning
+
+- Created #45 on-demand movie saving (interpretation pending), #46 Apple TV typography, #47 adaptive screen layouts and #48 arrow-navigation latency. Each issue embeds its full draft plan; FRQ-18–FRQ-21 remain not_started with plan_status draft.
+- Plans researched against main and the On Demand changes in #44, which merged into open #42 rather than main. Reserved FRQ-16/17 IDs. Original radioplayerui recorder checkout preserved in place; planning worktree is /Users/dan/workspaces/frequencyplayer-plans.
+- ./init.sh passed typecheck, lint and 73/73 tests. Documentation-only session: no native/browser performance or layout claims. Review plans before implementation; clarify movie-saving meaning and affected hardware during follow-up.
