@@ -40,3 +40,4 @@
 - Created https://github.com/machinescapes/FrequencyPlayer/issues/47; frq-20-adaptive-apple-layouts added as not_started / draft.
 - Created https://github.com/machinescapes/FrequencyPlayer/issues/48; frq-21-arrow-navigation-performance added as not_started / draft.
 - pnpm run check > /tmp/frequency-feedback-check.log 2>&1 passed, 73/73.
+- 341ab7e committed draft plans, issue mappings and session records. git diff --check and plan metadata validation passed.
